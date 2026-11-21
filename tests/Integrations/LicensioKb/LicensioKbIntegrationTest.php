@@ -10,11 +10,12 @@ namespace StatuteSeo\Tests\Integrations\LicensioKb;
 
 use Brain\Monkey\Actions;
 use Mockery;
+use StatuteSeo\Integrations\LicensioKb\ArticleRowAction;
 use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
 
 /**
  * The integration is active only with the KB extension API and tracked KB
- * articles, and registers nothing on the KB registry yet.
+ * articles, and then registers the Edit SEO row action on the KB registry.
  *
  * The tests that define the API constant run in a separate process, so the
  * constant does not leak into other tests.
@@ -104,7 +105,7 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
     }
 
     /**
-     * When active, nothing is registered on the KB registry yet.
+     * When active, the Edit SEO row action is added to the Articles app.
      *
      * @since 1.0.0
      *
@@ -113,9 +114,28 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
      *
      * @return void
      */
-    public function test_registers_nothing_on_the_registry(): void {
+    public function test_registers_the_row_action_when_active(): void {
         $this->define_api();
         $this->track( array( LicensioKbIntegration::POST_TYPE ) );
+        $registry = Mockery::mock( 'Licensio_KB_Extensions' );
+        $registry->shouldReceive( 'add_row_action' )->once()->with( 'articles', ArticleRowAction::KEY, Mockery::type( 'array' ) );
+
+        ( new LicensioKbIntegration() )->register_extensions( $registry );
+    }
+
+    /**
+     * When inactive, nothing is registered on the KB registry.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_registers_nothing_when_inactive(): void {
+        $this->define_api();
+        $this->track( array( 'post' ) );
         $registry = Mockery::mock( 'Licensio_KB_Extensions' );
         $registry->shouldNotReceive( 'add_column', 'add_filter', 'add_bulk_action', 'add_row_action' );
 

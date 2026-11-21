@@ -1,11 +1,12 @@
 /**
- * Tests for the Licensio Knowledge Base drawer bridge and extension registration.
+ * Tests for the Licensio Knowledge Base drawer bridge, row action and extension registration.
  *
  * @since 1.0.0
  */
 import { describe, expect, it, vi } from 'vitest'
 import { SCREEN_TYPES, openSeoDrawer, refreshOnSave } from '@/js/integrations/drawerBridge'
 import { SCREENS, registerExtensions } from '@/js/integrations/licensioKbExtensions'
+import { EDIT_ACTION_KEY, articleRowActions } from '@/js/integrations/articleRowAction'
 
 /**
  * Dispatch a drawer save on a target.
@@ -78,6 +79,31 @@ describe('refreshOnSave', () => {
         expect(ctx.refresh).toHaveBeenCalledWith([3])
     })
 
+    it('keeps one listener per screen however often it is called', () => {
+        const target = new EventTarget()
+        const first = { screen: 'articles', refresh: vi.fn() }
+        const second = { screen: 'articles', refresh: vi.fn() }
+        const stopFirst = refreshOnSave(first, target)
+        const stopSecond = refreshOnSave(second, target)
+
+        saved(target, { id: 12, type: 'post' })
+
+        expect(stopSecond).toBe(stopFirst)
+        expect(first.refresh).not.toHaveBeenCalled()
+        expect(second.refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('listens again after it was stopped', () => {
+        const target = new EventTarget()
+        const ctx = { screen: 'articles', refresh: vi.fn() }
+        refreshOnSave(ctx, target)()
+        refreshOnSave(ctx, target)
+
+        saved(target, { id: 12, type: 'post' })
+
+        expect(ctx.refresh).toHaveBeenCalledTimes(1)
+    })
+
     it('stops listening when the returned function is called', () => {
         const target = new EventTarget()
         const ctx = { screen: 'articles', refresh: vi.fn() }
@@ -91,15 +117,18 @@ describe('refreshOnSave', () => {
 })
 
 describe('registerExtensions', () => {
-    it('registers an empty definition on each KB app screen', () => {
+    it('registers the Edit SEO row action on articles and empty definitions elsewhere', () => {
         const registry = { register: vi.fn() }
 
         expect(registerExtensions(registry)).toBe(true)
 
         expect(SCREENS).toEqual(['articles', 'categories', 'tags'])
-        expect(registry.register.mock.calls).toEqual(
-            SCREENS.map((screen) => [screen, { columns: {}, bulkActions: {}, rowActions: {} }])
-        )
+        expect(registry.register.mock.calls.map(([screen]) => screen)).toEqual(SCREENS)
+        for (const [screen, definition] of registry.register.mock.calls) {
+            expect(definition.columns).toEqual({})
+            expect(definition.bulkActions).toEqual({})
+            expect(Object.keys(definition.rowActions)).toEqual('articles' === screen ? [EDIT_ACTION_KEY] : [])
+        }
     })
 
     it('does nothing when KB has no extension registry', () => {
@@ -109,5 +138,55 @@ describe('registerExtensions', () => {
 
     it('maps articles to posts and the term screens to terms', () => {
         expect(SCREEN_TYPES).toEqual({ articles: 'post', categories: 'term', tags: 'term' })
+    })
+})
+
+describe('articleRowActions', () => {
+    /**
+     * Record the drawer open events on a target.
+     *
+     * @param {EventTarget} target Event target.
+     * @returns {Object[]} The open event details, filled as they arrive.
+     */
+    function opens(target) {
+        const seen = []
+        target.addEventListener('statute-seo:open', (event) => seen.push(event.detail))
+        return seen
+    }
+
+    it('opens the drawer once for the row article', () => {
+        const target = new EventTarget()
+        const seen = opens(target)
+        const ctx = { screen: 'articles', refresh: vi.fn() }
+
+        articleRowActions(target)[EDIT_ACTION_KEY].run({ id: 12, edit_url: 'https://example.test/edit' }, ctx)
+
+        expect(seen).toEqual([{ id: 12, type: 'post' }])
+    })
+
+    it('refreshes the saved row once, however many times the action ran', () => {
+        const target = new EventTarget()
+        const ctx = { screen: 'articles', refresh: vi.fn() }
+        const { run } = articleRowActions(target)[EDIT_ACTION_KEY]
+
+        run({ id: 12, edit_url: 'https://example.test/edit' }, ctx)
+        run({ id: 13, edit_url: 'https://example.test/edit' }, ctx)
+        saved(target, { id: 13, type: 'post' })
+
+        expect(ctx.refresh).toHaveBeenCalledTimes(1)
+        expect(ctx.refresh).toHaveBeenCalledWith([13])
+    })
+
+    it('throws without opening the drawer on a row the user may not edit', () => {
+        const target = new EventTarget()
+        const seen = opens(target)
+        const ctx = { screen: 'articles', refresh: vi.fn() }
+        const { run } = articleRowActions(target)[EDIT_ACTION_KEY]
+
+        expect(() => run({ id: 12, edit_url: '' }, ctx)).toThrow()
+        saved(target, { id: 12, type: 'post' })
+
+        expect(seen).toEqual([])
+        expect(ctx.refresh).not.toHaveBeenCalled()
     })
 })
