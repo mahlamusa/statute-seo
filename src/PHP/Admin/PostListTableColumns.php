@@ -209,8 +209,9 @@ class PostListTableColumns {
      * The chip is wrapped in a hydration container so the list-table-scores
      * JS entry can batch un-scored rows into a single REST call against
      * `/statute-seo/v1/checks/page`. Posts with a cached score render
-     * immediately (no flash); posts without one start as the neutral "No
-     * data" chip and update asynchronously.
+     * immediately (no flash); posts without one, or with one from an older
+     * audit engine version, start as the neutral "No data" chip and update
+     * asynchronously.
      *
      * @since 1.0.0
      *
@@ -220,9 +221,9 @@ class PostListTableColumns {
      */
     private function render_score( int $post_id ): void {
         $can_edit      = current_user_can( 'edit_post', $post_id );
-        $stored_score  = get_post_meta( $post_id, '_statute_seo_score', true );
-        $needs_hydrate = ( '' === $stored_score || ! is_numeric( $stored_score ) ) ? '1' : '0';
-        $renderer_html = ( new ScoreChipRenderer() )->render( $post_id, 'post', $can_edit );
+        $renderer      = new ScoreChipRenderer();
+        $needs_hydrate = null === $renderer->resolve_score( $post_id, 'post' ) ? '1' : '0';
+        $renderer_html = $renderer->render( $post_id, 'post', $can_edit );
 
         printf(
             '<span class="statute-seo-page-score" data-id="%1$d" data-type="post" data-needs-hydration="%2$s">%3$s</span>',

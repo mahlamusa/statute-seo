@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  *      'score'           => 0-100 weighted score,
  *      'criteria'        => [ section => [ {id, label, status, message, weight}, ... ], ... ],
  *      'audited_at'      => unix timestamp,
- *      'engine_version' => '1.0.0',
+ *      'engine_version' => '1.0.1',
  *      'score_breakdown' => [
  *          'by_section'   => [ section => 0-100, ... ],
  *          'total_weight' => float,
@@ -35,9 +35,15 @@ final class AuditEngine {
     /**
      * Engine version, written into every audit-data row.
      *
+     * Raise it when a change makes stored audits score differently, so the
+     * post list re-audits each post with an older version the next time it
+     * shows the post.
+     *
+     * @since 1.0.0
+     *
      * @var string
      */
-    public const ENGINE_VERSION = '1.0.0';
+    public const ENGINE_VERSION = '1.0.1';
 
     /**
      * Default criterion class names (FQCN, used here only as registry keys; resolved with `use` imports).

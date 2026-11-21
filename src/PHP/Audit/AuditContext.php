@@ -1,7 +1,7 @@
 <?php
 namespace StatuteSeo\Audit;
 
-use StatuteSeo\Utils\TitleTemplate;
+use StatuteSeo\Frontend\PostSeoMeta;
 use WP_Post;
 use Elementor\Plugin;
 
@@ -46,14 +46,14 @@ class AuditContext {
     public readonly string $focus_lower;
 
     /**
-     * SEO title as the front end outputs it (custom or from the title template).
+     * Title the post's page outputs.
      *
      * @var string
      */
     public readonly string $seo_title;
 
     /**
-     * Meta description as the front end outputs it (custom or from the description template).
+     * Meta description the post's page outputs, or empty when it prints none.
      *
      * @var string
      */
@@ -106,9 +106,8 @@ class AuditContext {
     /**
      * Build context from a post, pre-computing shared values.
      *
-     * The SEO title and meta description are the ones the front end outputs:
-     * the per-post value with its template tags resolved, or the post type
-     * template from Titles & Meta when the post has no value of its own. Every
+     * The SEO title and meta description are the ones the post's page
+     * outputs, worked out by PostSeoMeta like the front end does. Every
      * scoring path builds this context, so they all score the same text.
      *
      * @since 1.0.0
@@ -118,17 +117,10 @@ class AuditContext {
     public function __construct( WP_Post $post ) {
         $this->locale   = (string) get_locale();
         $this->lang     = substr( $this->locale, 0, 2 );
-        $seo_title      = get_post_meta( $post->ID, '_statute_seo_title', true );
-        $meta_desc      = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
         $focus_keywords = get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
 
-        // Assigned once: seo_title and meta_desc are readonly.
-        $this->seo_title    = is_string( $seo_title ) && '' !== $seo_title
-            ? TitleTemplate::resolve_title_template( $seo_title, $post )
-            : TitleTemplate::resolve_title( $post );
-        $this->meta_desc    = is_string( $meta_desc ) && '' !== $meta_desc
-            ? TitleTemplate::resolve_description_template( $meta_desc, $post )
-            : TitleTemplate::resolve_description( $post );
+        $this->seo_title    = PostSeoMeta::title( $post );
+        $this->meta_desc    = PostSeoMeta::description( $post );
         $this->focus        = self::resolve_focus( $focus_keywords );
         $this->focus_lower  = mb_strtolower( $this->focus );
         $this->slug         = $post->post_name;

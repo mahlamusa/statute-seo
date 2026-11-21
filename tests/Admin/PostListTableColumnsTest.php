@@ -74,6 +74,10 @@ class PostListTableColumnsTest extends TestCase {
         $post->post_excerpt = 'The post excerpt.';
         $post->post_content = '';
         Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_the_title' )->justReturn( $post->post_title );
+        foreach ( array( 'is_paged', 'is_search', 'is_date', 'is_author' ) as $conditional ) {
+            Functions\when( $conditional )->justReturn( false );
+        }
     }
 
     /**

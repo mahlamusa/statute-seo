@@ -36,4 +36,40 @@ final class AuditMetaStore {
             update_post_meta( $post_id, '_statute_seo_score', (int) $audit['score'] );
         }
     }
+
+    /**
+     * Read the stored audit of a post.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array<string, mixed>|null The decoded audit, or null when none is stored.
+     */
+    public static function read( int $post_id ): ?array {
+        $raw = get_post_meta( $post_id, '_statute_seo_audit_data', true );
+        if ( ! is_string( $raw ) || '' === $raw ) {
+            return null;
+        }
+
+        $audit = json_decode( $raw, true );
+
+        return is_array( $audit ) ? $audit : null;
+    }
+
+    /**
+     * Whether a stored audit was made by the current audit engine.
+     *
+     * An audit from an older engine version may score differently, so its
+     * score is not shown and the post list audits the post again.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $audit Stored audit.
+     *
+     * @return bool True when the audit carries the current engine version.
+     */
+    public static function is_current( array $audit ): bool {
+        return isset( $audit['engine_version'] ) && AuditEngine::ENGINE_VERSION === $audit['engine_version'];
+    }
 }
