@@ -1,13 +1,14 @@
 /**
  * Statute SEO - Licensio Knowledge Base extension registration.
  *
- * Registers the Statute SEO handlers on each KB app screen: the Edit SEO row
- * action of the Articles app. The other definitions stay empty until their
- * columns and bulk actions ship.
+ * Registers the Statute SEO handlers on each KB app screen: the SEO column
+ * cells and the Edit SEO row action of the Articles app. The other
+ * definitions stay empty until their bulk actions ship.
  *
  * @since 1.0.0
  */
 import { SCREEN_TYPES } from './drawerBridge'
+import { articleColumns } from './articleColumns'
 import { articleRowActions } from './articleRowAction'
 
 /**
@@ -29,8 +30,9 @@ export function registerExtensions(registry) {
     if (!registry || typeof registry.register !== 'function') return false
 
     for (const screen of SCREENS) {
+        const columns = 'articles' === screen ? articleColumns() : {}
         const rowActions = 'articles' === screen ? articleRowActions() : {}
-        registry.register(screen, { columns: {}, bulkActions: {}, rowActions })
+        registry.register(screen, { columns, bulkActions: {}, rowActions })
     }
 
     return true

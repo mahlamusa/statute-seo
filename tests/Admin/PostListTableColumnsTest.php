@@ -128,4 +128,51 @@ class PostListTableColumnsTest extends TestCase {
 
         $this->assertSame( 'The post excerpt. From Green Thumb.', $this->cell( PostListTableColumns::COL_DESC ) );
     }
+
+    /**
+     * A long description is cut at 60 characters with an ellipsis.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_long_description_is_cut(): void {
+        $this->meta['_statute_seo_meta_description'] = str_repeat( 'abcde ', 12 ) . 'tail';
+
+        $this->assertSame( str_repeat( 'abcde ', 10 ) . '…', $this->cell( PostListTableColumns::COL_DESC ) );
+    }
+
+    /**
+     * The details cell prints the score, focus keyword and schema lines, escaped and joined by line breaks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_details_cell_markup(): void {
+        Functions\when( 'get_post_type' )->justReturn( 'post' );
+        $this->meta['_statute_seo_score']          = '72';
+        $this->meta['_statute_seo_focus_keywords'] = array( '<b>kb</b>', 'help' );
+
+        $this->assertSame(
+            '<div class="statute-seo-list-details">72<br>Keyword: &lt;b&gt;kb&lt;/b&gt;<br>Schema: Article</div>',
+            $this->cell( PostListTableColumns::COL_DETAILS )
+        );
+    }
+
+    /**
+     * Without a score or keyword the details cell says so.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_details_cell_without_score_or_keyword(): void {
+        Functions\when( 'get_post_type' )->justReturn( 'post' );
+
+        $this->assertSame(
+            '<div class="statute-seo-list-details">N/A<br>Keyword: Not Set<br>Schema: Article</div>',
+            $this->cell( PostListTableColumns::COL_DETAILS )
+        );
+    }
 }

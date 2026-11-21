@@ -1,11 +1,14 @@
 /**
  * Tests for the Licensio Knowledge Base drawer bridge, row action and extension registration.
  *
+ * @vitest-environment jsdom
+ *
  * @since 1.0.0
  */
 import { describe, expect, it, vi } from 'vitest'
 import { SCREEN_TYPES, openSeoDrawer, refreshOnSave } from '@/js/integrations/drawerBridge'
 import { SCREENS, registerExtensions } from '@/js/integrations/licensioKbExtensions'
+import { COLUMN_KEYS } from '@/js/integrations/articleColumns'
 import { EDIT_ACTION_KEY, articleRowActions } from '@/js/integrations/articleRowAction'
 
 /**
@@ -117,17 +120,25 @@ describe('refreshOnSave', () => {
 })
 
 describe('registerExtensions', () => {
-    it('registers the Edit SEO row action on articles and empty definitions elsewhere', () => {
+    it('registers the SEO columns and the Edit SEO row action on articles and empty definitions elsewhere', () => {
         const registry = { register: vi.fn() }
 
         expect(registerExtensions(registry)).toBe(true)
 
         expect(SCREENS).toEqual(['articles', 'categories', 'tags'])
         expect(registry.register.mock.calls.map(([screen]) => screen)).toEqual(SCREENS)
-        for (const [screen, definition] of registry.register.mock.calls) {
-            expect(definition.columns).toEqual({})
-            expect(definition.bulkActions).toEqual({})
-            expect(Object.keys(definition.rowActions)).toEqual('articles' === screen ? [EDIT_ACTION_KEY] : [])
+
+        const [, articles] = registry.register.mock.calls[0]
+        expect(Object.keys(articles.columns)).toEqual(Object.values(COLUMN_KEYS))
+        for (const handler of Object.values(articles.columns)) {
+            expect(typeof handler.render).toBe('function')
+        }
+        expect(articles.bulkActions).toEqual({})
+        expect(Object.keys(articles.rowActions)).toEqual([EDIT_ACTION_KEY])
+        expect(typeof articles.rowActions[EDIT_ACTION_KEY].run).toBe('function')
+
+        for (const [, definition] of registry.register.mock.calls.slice(1)) {
+            expect(definition).toEqual({ columns: {}, bulkActions: {}, rowActions: {} })
         }
     })
 
