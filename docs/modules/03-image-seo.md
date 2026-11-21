@@ -8,7 +8,7 @@ order: 3
 excerpt: The Image SEO module fills in alt and title attributes for images that have none, using a format such as the post title. Here is what it changes, what it leaves alone and how it differs from AI alt text.
 plan: free
 screenshots: [modules--image-seo--01-module-card.png, modules--image-seo--02-settings.png]
-updated: 2026-11-14
+updated: 2026-11-21
 ---
 
 Alt text describes an image for people using screen readers and for search engines. The Image SEO module adds alt text, and optionally a title attribute, to images on your pages that have none, using a simple format such as the post title. It changes the page as it is shown; your saved posts and Media Library are not edited.
@@ -82,7 +82,7 @@ The post title is better than nothing, but it describes the post, not the pictur
 
 The editor's "all images have alt" check and the Site Auditor's "images missing alt text" warning read the alt text saved in your content, so text added by Image SEO on the fly does not make them pass.
 
-An empty alt text (`alt=""`) on its own counts as missing. To mark an image as decorative so it does not fail the check, give it an empty alt and also `role="presentation"` (or `role="none"`) or `aria-hidden="true"`, for example in the block's **Edit as HTML** view. The Site Auditor counts images the same way, and copying AI alt text into your posts leaves decorative images alone.
+An empty alt text (`alt=""`) on its own counts as missing. To mark an image as decorative so it does not fail the check, give it an empty alt and also `role="presentation"` (or `role="none"`) or `aria-hidden="true"`. The easy way, from WordPress 7.1, is the Image block's **Mark as decorative** checkbox in the block settings: it saves an empty alt with `role="none"`. Without the checkbox, add the attributes in the block's **Edit as HTML** view. The Site Auditor counts images the same way, and copying AI alt text into your posts leaves decorative images alone.
 
 ## Related
 

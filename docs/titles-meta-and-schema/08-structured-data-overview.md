@@ -22,7 +22,7 @@ Structured data is machine-readable information about a page, written in a forma
 | **WebPage** | posts, pages and other single items | The SEO title, meta description, canonical URL and dates. |
 | **Article** (or BlogPosting, NewsArticle, TechArticle) | posts | The SEO title as headline, description, dates, author, featured image and publisher. Always added to posts; the **Rich Snippet** module adds the **Default article type** setting (BlogPosting, NewsArticle or TechArticle) and other schema types per post. |
 | **BreadcrumbList** | every page except the homepage, while **Breadcrumbs** is on in Settings > General | The breadcrumb trail (Home > Category > Post). See [Add breadcrumbs to your theme](11-breadcrumbs.md). |
-| **FAQPage** | posts with a FAQ section | The questions and answers in the FAQ section. See [FAQ rich results](10-faq-schema.md). |
+| **FAQPage** | posts with a FAQ section | The questions and answers in the FAQ section. See [FAQ sections and FAQPage schema](10-faq-schema.md). |
 | Other types (HowTo, Recipe, Event and more) | chosen per post | The **Schema** tab. See [Choose a schema type for a post](09-schema-types-per-post.md). |
 | **LocalBusiness** | every page | With the Local SEO module. See [Local business details and schema](../integrations/02-local-seo.md). |
 | **Product** | WooCommerce products | With the WooCommerce module. See [WooCommerce SEO](../integrations/01-woocommerce-seo.md). |
@@ -123,5 +123,5 @@ The SEO score's **Valid JSON-LD** check also loads the page and confirms the JSO
 ## Related
 
 - [Choose a schema type for a post](09-schema-types-per-post.md)
-- [FAQ rich results](10-faq-schema.md)
+- [FAQ sections and FAQPage schema](10-faq-schema.md)
 - [Change or extend the JSON-LD graph](../developers/03-schema-graph-filter.md)

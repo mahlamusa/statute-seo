@@ -352,9 +352,9 @@ class WooCommerce {
     /**
      * Build offers schema for a product.
      *
-     * A variable product gets one Offer per purchasable variation, because
-     * Google asks for per-variant offers rather than an AggregateOffer over a
-     * set of variants.
+     * A variable product gets one Offer per purchasable variation with a
+     * price, each with its own price, stock status and URL, on the one
+     * Product node. Variations are not output as a ProductGroup.
      *
      * @since 1.0.0
      *
