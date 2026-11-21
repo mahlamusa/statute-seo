@@ -110,6 +110,7 @@ import VoicePicker from '../components/VoicePicker.vue'
 import { commandEstimates, commandLanguages, commandMaxWords, commandTones, findCommand, inlineCommands, tierLabel } from '../commands'
 import { countWords, creditRangeLabel, estimateFromContext } from '../estimate'
 import { useCloudContext } from '@/js/cloud/cloudContext'
+import '@/css/z-index.css'
 
 const props = defineProps({
     // Controller from `createInlineCommand()`, with reactive state.
@@ -209,7 +210,7 @@ function onMenuKey(event) {
 <style scoped>
 .inline-ai {
     position: fixed;
-    z-index: 999;
+    z-index: var(--statute-seo-z-inline-panel);
     box-sizing: border-box;
     overflow-y: auto;
     padding: 12px;
