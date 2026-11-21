@@ -393,6 +393,19 @@ export function bulkOptimizePosts(postIds, groups, featuredImage = false) {
 }
 
 /**
+ * Queue an SEO audit of several posts, as the Posts list "Run SEO Audit" bulk action does.
+ *
+ * @since 1.0.0
+ *
+ * @param {number[]} postIds Posts to audit, at most 100 per request.
+ * @returns {Promise<{queued: number}>} How many posts were queued.
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
+ */
+export function bulkAuditPosts(postIds) {
+    return postJson('posts/bulk-audit', { post_ids: postIds })
+}
+
+/**
  * Latest AI optimize status of a post.
  *
  * @since 1.0.0

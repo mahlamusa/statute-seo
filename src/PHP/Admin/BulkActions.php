@@ -10,10 +10,9 @@
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\Cloud\CloudErrorMapper;
-use StatuteSeo\Jobs\JobDispatcher;
-use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\Optimize\OptimizeService;
+use StatuteSeo\Services\BulkAuditService;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\TrackedPostTypes;
 use WP_Error;
@@ -352,7 +351,7 @@ class BulkActions {
     }
 
     /**
-     * Queue selected posts for SEO audit via the JobDispatcher.
+     * Queue selected posts for SEO audit via the BulkAuditService.
      *
      * @since 1.0.0
      *
@@ -362,18 +361,7 @@ class BulkActions {
      * @return string Modified redirect URL with count param.
      */
     private function handle_audit( string $redirect_to, array $post_ids ): string {
-        $count = 0;
-        foreach ( $post_ids as $post_id ) {
-            $post_id = absint( $post_id );
-            if ( ! $post_id ) {
-                continue;
-            }
-            // Each iteration has a distinct $post_id, so the dedup query
-            // would never match — skip it to avoid N SELECTs per bulk submit.
-            JobDispatcher::async_unchecked( new RunAuditJob( $post_id ) );
-            ++$count;
-        }
-        return add_query_arg( 'statute_seo_audited', $count, $redirect_to );
+        return add_query_arg( 'statute_seo_audited', ( new BulkAuditService() )->queue( $post_ids ), $redirect_to );
     }
 
     /**

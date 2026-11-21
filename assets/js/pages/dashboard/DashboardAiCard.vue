@@ -111,7 +111,7 @@ import AiCreditMeter from '@/js/pages/ai/AiCreditMeter.vue'
 import { planLabel } from '@/js/pages/ai/aiCatalog'
 import CloudPricingNote from '@/js/components/ai/CloudPricingNote.vue'
 import { actionCost, ensureCloudContext, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
-import { aiToolUrl, canRunOptimizerTools } from '@/js/cloud/aiTools'
+import { BULK_META_TOOL_ID, aiToolUrl, canRunOptimizerTools } from '@/js/cloud/aiTools'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
 import { openPostsOptimize } from '@/js/seo-drawer/optimize/openOptimize'
 import { fetchLowScorePostIds, lowScoreLabel, perPostLabel } from './dashboardAi'
@@ -171,7 +171,7 @@ async function connect() {
  * @returns {void}
  */
 function openBulkMetaTool() {
-    window.location.href = aiToolUrl(adminUrl, 'bulk-meta')
+    window.location.href = aiToolUrl(adminUrl, BULK_META_TOOL_ID)
 }
 
 /**

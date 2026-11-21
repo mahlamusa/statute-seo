@@ -52,7 +52,7 @@ class TermScreensTest extends LicensioKbTestCase {
      */
     private function registry( array &$calls ) {
         $registry = Mockery::mock( 'Licensio_KB_Extensions' );
-        foreach ( array( 'add_column', 'add_row_action' ) as $method ) {
+        foreach ( array( 'add_column', 'add_bulk_action', 'add_row_action' ) as $method ) {
             $registry->shouldReceive( $method )->andReturnUsing(
                 static function ( $screen, $key, $args ) use ( &$calls, $method ) {
                     $calls[] = array( $method, $screen, $key, $args );

@@ -9,12 +9,12 @@
  * @since 1.0.0
  */
 import { __ } from '@wordpress/i18n'
-import { getAiTools, registerAiTool } from '../aiTools'
+import { BULK_META_TOOL_ID, getAiTools, registerAiTool } from '../aiTools'
 import BulkMetaTool from '@/js/components/bulk-meta/BulkMetaTool.vue'
 
-if (getAiTools().some((tool) => tool.id === 'bulk-meta')) {
+if (getAiTools().some((tool) => tool.id === BULK_META_TOOL_ID)) {
     registerAiTool({
-        id: 'bulk-meta',
+        id: BULK_META_TOOL_ID,
         label: __( 'Bulk titles and descriptions', 'statute-seo' ),
         action: 'generate_meta',
         icon: 'wand',
