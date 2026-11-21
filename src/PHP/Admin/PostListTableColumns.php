@@ -2,7 +2,6 @@
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\TrackedPostTypes;
-use StatuteSeo\Utils\TitleTemplate;
 use WP_Query;
 
 defined( 'ABSPATH' ) || exit;
@@ -19,7 +18,23 @@ class PostListTableColumns {
     const COL_DESC    = 'statute_seo_desc';
     const COL_SCORE   = 'statute_seo_score';
 
-    const DESC_TRUNCATE = 60;
+    /**
+     * Values of the SEO columns.
+     *
+     * @since 1.0.0
+     *
+     * @var PostSeoColumnValues
+     */
+    private $values;
+
+    /**
+     * Create the columns.
+     *
+     * @since 1.0.0
+     */
+    public function __construct() {
+        $this->values = new PostSeoColumnValues();
+    }
 
     /**
      * Get post types that have SEO optimization enabled.
@@ -131,23 +146,8 @@ class PostListTableColumns {
      * @return void
      */
     private function render_details( int $post_id ): void {
-        $score    = get_post_meta( $post_id, '_statute_seo_score', true );
-        $keywords = get_post_meta( $post_id, '_statute_seo_focus_keywords', true );
-        if ( ! is_array( $keywords ) ) {
-            $keywords = array();
-        }
-        $first_keyword = isset( $keywords[0] ) && is_string( $keywords[0] ) ? $keywords[0] : '';
-
-        $score_label   = ( '' !== $score && is_numeric( $score ) ) ? (int) $score : __( 'N/A', 'statute-seo' );
-        $keyword_label = '' !== $first_keyword ? $first_keyword : __( 'Not Set', 'statute-seo' );
-        $schema_label  = SchemaTypeLabel::for_post( $post_id );
-
         echo '<div class="statute-seo-list-details">';
-        echo esc_html( (string) $score_label );
-        echo '<br>';
-        echo esc_html( __( 'Keyword:', 'statute-seo' ) . ' ' . $keyword_label );
-        echo '<br>';
-        echo esc_html( __( 'Schema:', 'statute-seo' ) . ' ' . $schema_label );
+        echo implode( '<br>', array_map( 'esc_html', $this->values->details( $post_id ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each line is escaped by esc_html.
         echo '</div>';
     }
 
@@ -172,12 +172,7 @@ class PostListTableColumns {
         if ( ! $post ) {
             return;
         }
-        $title = get_post_meta( $post_id, '_statute_seo_title', true );
-        if ( is_string( $title ) && '' !== $title ) {
-            echo esc_html( TitleTemplate::resolve_title_template( $title, $post ) );
-            return;
-        }
-        echo esc_html( TitleTemplate::resolve_title( $post ) );
+        echo esc_html( $this->values->title( $post ) );
     }
 
     /**
@@ -200,14 +195,7 @@ class PostListTableColumns {
         if ( ! $post ) {
             return;
         }
-        $desc      = get_post_meta( $post_id, '_statute_seo_meta_description', true );
-        $formatted = is_string( $desc ) && '' !== $desc
-            ? TitleTemplate::resolve_description_template( $desc, $post )
-            : TitleTemplate::resolve_description( $post );
-        $display   = mb_strlen( $formatted ) > self::DESC_TRUNCATE
-            ? mb_substr( $formatted, 0, self::DESC_TRUNCATE ) . '…'
-            : $formatted;
-        echo esc_html( $display );
+        echo esc_html( $this->values->description( $post ) );
     }
 
     /**

@@ -36,7 +36,7 @@ class LinkCountColumnTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
-        Functions\when( 'esc_html__' )->returnArg();
+        Functions\when( 'esc_html' )->returnArg();
     }
 
     /**

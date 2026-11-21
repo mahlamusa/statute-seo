@@ -10,11 +10,12 @@ namespace StatuteSeo\Tests\Integrations\LicensioKb;
 
 use Brain\Monkey\Actions;
 use Mockery;
+use StatuteSeo\Integrations\LicensioKb\ArticleColumns;
 use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
 
 /**
  * The integration is active only with the KB extension API and tracked KB
- * articles, and registers nothing on the KB registry yet.
+ * articles, and then declares the SEO columns of the Articles app.
  *
  * The tests that define the API constant run in a separate process, so the
  * constant does not leak into other tests.
@@ -104,7 +105,7 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
     }
 
     /**
-     * When active, nothing is registered on the KB registry yet.
+     * When active, the SEO columns are declared on the Articles screen.
      *
      * @since 1.0.0
      *
@@ -113,11 +114,26 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
      *
      * @return void
      */
-    public function test_registers_nothing_on_the_registry(): void {
+    public function test_declares_the_article_columns_when_active(): void {
         $this->define_api();
         $this->track( array( LicensioKbIntegration::POST_TYPE ) );
         $registry = Mockery::mock( 'Licensio_KB_Extensions' );
-        $registry->shouldNotReceive( 'add_column', 'add_filter', 'add_bulk_action', 'add_row_action' );
+        $registry->shouldReceive( 'add_column' )->times( count( ArticleColumns::KEYS ) )->with( 'articles', Mockery::type( 'string' ), Mockery::type( 'array' ) )->andReturn( true );
+
+        ( new LicensioKbIntegration() )->register_extensions( $registry );
+    }
+
+    /**
+     * When inactive, nothing is declared.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_declares_nothing_when_inactive(): void {
+        $this->track( array( LicensioKbIntegration::POST_TYPE ) );
+        $registry = Mockery::mock( 'Licensio_KB_Extensions' );
+        $registry->shouldNotReceive( 'add_column' );
 
         ( new LicensioKbIntegration() )->register_extensions( $registry );
     }
