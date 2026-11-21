@@ -52,6 +52,9 @@ class LicensioKbBreadcrumbsTest extends TestCase {
         10 => array( 'Guides', 0 ),
         11 => array( 'Setup', 10 ),
         12 => array( 'Install', 11 ),
+        20 => array( 'R Zeta', 0 ),
+        21 => array( 'R Alpha', 0 ),
+        22 => array( 'R Child', 21 ),
     );
 
     /**
@@ -172,6 +175,34 @@ class LicensioKbBreadcrumbsTest extends TestCase {
     }
 
     /**
+     * The trail Licensio KB prints before the filter, led by its own primary category.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array{label: string, url: string}>
+     */
+    private static function kb_trail(): array {
+        return array(
+            array(
+                'label' => 'Home',
+                'url'   => 'https://example.test/',
+            ),
+            array(
+                'label' => 'Knowledge Base',
+                'url'   => 'https://example.test/kb/',
+            ),
+            array(
+                'label' => 'Billing',
+                'url'   => 'https://example.test/kb-category/billing/',
+            ),
+            array(
+                'label' => 'Install it',
+                'url'   => '',
+            ),
+        );
+    }
+
+    /**
      * The trail follows the deepest assigned category through all three levels.
      *
      * @since 1.0.0
@@ -272,5 +303,159 @@ class LicensioKbBreadcrumbsTest extends TestCase {
         ( new LicensioKb() )->register_hooks();
 
         $this->assertNotFalse( has_filter( 'statute_seo_breadcrumbs_items', LicensioKbBreadcrumbs::class . '->filter_items()' ) );
+    }
+
+    /**
+     * The visible trail follows the deepest assigned category through all three levels.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_follows_three_level_category(): void {
+        $items = ( new LicensioKbBreadcrumbs() )->filter_kb_items( self::kb_trail() );
+
+        $this->assertSame( array( 'Home', 'Knowledge Base', 'Guides', 'Setup', 'Install', 'Install it' ), array_column( $items, 'label' ) );
+        $this->assertSame( 'https://example.test/kb-category/setup/', $items[3]['url'] );
+        $this->assertSame( '', $items[5]['url'] );
+    }
+
+    /**
+     * Between equally deep categories the visible trail takes the lowest term ID, not the first by name.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_breaks_depth_tie_by_lowest_term_id(): void {
+        Functions\when( 'get_the_terms' )->justReturn( array( $this->term( 21 ), $this->term( 20 ) ) );
+
+        $items = ( new LicensioKbBreadcrumbs() )->filter_kb_items( self::kb_trail() );
+
+        $this->assertSame( array( 'Home', 'Knowledge Base', 'R Zeta', 'Install it' ), array_column( $items, 'label' ) );
+    }
+
+    /**
+     * The primary category chosen in the SEO drawer beats a deeper category in the visible trail.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_follows_chosen_primary_category_over_deeper_one(): void {
+        Functions\when( 'get_the_terms' )->justReturn( array( $this->term( 22 ), $this->term( 20 ) ) );
+        $this->primary_meta = 20;
+
+        $items = ( new LicensioKbBreadcrumbs() )->filter_kb_items( self::kb_trail() );
+
+        $this->assertSame( array( 'Home', 'Knowledge Base', 'R Zeta', 'Install it' ), array_column( $items, 'label' ) );
+    }
+
+    /**
+     * The visible trail names the same categories as the schema trail.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_matches_schema_trail(): void {
+        Functions\when( 'get_the_terms' )->justReturn( array( $this->term( 22 ), $this->term( 20 ) ) );
+
+        $breadcrumbs = new LicensioKbBreadcrumbs();
+        $schema      = $breadcrumbs->filter_items( self::core_trail() );
+        $visible     = $breadcrumbs->filter_kb_items( self::kb_trail() );
+
+        $this->assertSame( array_slice( array_column( $schema, 'url' ), 2, -1 ), array_slice( array_column( $visible, 'url' ), 2, -1 ) );
+        $this->assertSame( array( 'R Alpha', 'R Child' ), array_slice( array_column( $visible, 'label' ), 2, -1 ) );
+    }
+
+    /**
+     * The visible trail uses the custom breadcrumb title of a category.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_uses_custom_category_titles(): void {
+        Functions\when( 'get_term_meta' )->alias(
+            static function ( $term_id, $key ) {
+                return 11 === $term_id && '_statute_seo_breadcrumb_title' === $key ? 'First steps' : '';
+            }
+        );
+
+        $items = ( new LicensioKbBreadcrumbs() )->filter_kb_items( self::kb_trail() );
+
+        $this->assertSame( 'First steps', $items[3]['label'] );
+    }
+
+    /**
+     * Without an archive link the visible trail runs from Home straight to the categories.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_without_archive_link(): void {
+        Functions\when( 'get_post_type_archive_link' )->justReturn( false );
+        $trail = self::kb_trail();
+        unset( $trail[1] );
+
+        $items = ( new LicensioKbBreadcrumbs() )->filter_kb_items( array_values( $trail ) );
+
+        $this->assertSame( array( 'Home', 'Guides', 'Setup', 'Install', 'Install it' ), array_column( $items, 'label' ) );
+    }
+
+    /**
+     * An article with no category keeps Home, the archive and the article.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_without_categories(): void {
+        Functions\when( 'get_the_terms' )->justReturn( false );
+
+        $items = ( new LicensioKbBreadcrumbs() )->filter_kb_items( self::kb_trail() );
+
+        $this->assertSame( array( 'Home', 'Knowledge Base', 'Install it' ), array_column( $items, 'label' ) );
+    }
+
+    /**
+     * The visible trail of other pages is left alone.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_on_other_pages_is_unchanged(): void {
+        Functions\when( 'is_singular' )->justReturn( false );
+
+        $this->assertSame( self::kb_trail(), ( new LicensioKbBreadcrumbs() )->filter_kb_items( self::kb_trail() ) );
+    }
+
+    /**
+     * With the module off the visible trail is left alone.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_trail_with_module_off_is_unchanged(): void {
+        ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, false );
+
+        $this->assertSame( self::kb_trail(), ( new LicensioKbBreadcrumbs() )->filter_kb_items( self::kb_trail() ) );
+    }
+
+    /**
+     * The module hooks the visible trail filter.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_module_registers_kb_trail_filter(): void {
+        ( new LicensioKb() )->register_hooks();
+
+        $this->assertNotFalse( has_filter( 'licensio_breadcrumb_items', LicensioKbBreadcrumbs::class . '->filter_kb_items()' ) );
     }
 }

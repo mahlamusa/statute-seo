@@ -22,6 +22,10 @@ defined( 'ABSPATH' ) || exit;
  * BreadcrumbList schema built from it and the article section always name the
  * same category.
  *
+ * The same trail replaces the categories in the visible trail Licensio KB
+ * prints on an article, so the primary category chosen in the SEO drawer
+ * drives the visible trail as well.
+ *
  * The trail is gated by the module alone, not by the module's schema setting:
  * it is the visible trail too, so it must keep agreeing with the article
  * section when the schema is off.
@@ -39,6 +43,7 @@ final class LicensioKbBreadcrumbs {
      */
     public function register_hooks(): void {
         add_filter( 'statute_seo_breadcrumbs_items', array( $this, 'filter_items' ) );
+        add_filter( 'licensio_breadcrumb_items', array( $this, 'filter_kb_items' ) );
     }
 
     /**
@@ -51,6 +56,38 @@ final class LicensioKbBreadcrumbs {
      * @return array<int, array{name: string, url: string}> The article trail, or the items unchanged on any other page.
      */
     public function filter_items( array $items ): array {
+        return $this->rebuild( $items, 'name' );
+    }
+
+    /**
+     * Rebuild the visible trail Licensio KB prints on a knowledge base article.
+     *
+     * Licensio KB picks its own primary category, which can differ from the
+     * one chosen in the SEO drawer. Its trail is rebuilt with the same
+     * categories as the BreadcrumbList, so the visible trail, the schema and
+     * the article section name the same category.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array{label: string, url: string}> $items Trail built by Licensio KB.
+     *
+     * @return array<int, array{label: string, url: string}> The article trail, or the items unchanged on any other page.
+     */
+    public function filter_kb_items( array $items ): array {
+        return $this->rebuild( $items, 'label' );
+    }
+
+    /**
+     * Replace the categories in an article trail with the primary category chain.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, string>> $items     The trail, outermost first.
+     * @param string                            $label_key Key holding each item's text: `name` or `label`.
+     *
+     * @return array<int, array<string, string>> The article trail, or the items unchanged on any other page.
+     */
+    private function rebuild( array $items, string $label_key ): array {
         if ( count( $items ) < 2 || ! is_singular( LicensioKb::POST_TYPE ) ) {
             return $items;
         }
@@ -61,8 +98,8 @@ final class LicensioKbBreadcrumbs {
         }
 
         // Keep the Home item, the archive item and the current article as
-        // Breadcrumbs and earlier filters left them: Licensio KB renames the
-        // archive item, and the article carries its custom breadcrumb title.
+        // they came in: Licensio KB renames the archive item, and the article
+        // carries its custom breadcrumb title.
         $trail   = array( reset( $items ) );
         $archive = get_post_type_archive_link( LicensioKb::POST_TYPE );
         foreach ( $items as $item ) {
@@ -81,8 +118,8 @@ final class LicensioKbBreadcrumbs {
                 $url  = $term instanceof WP_Term ? get_term_link( $term ) : '';
                 if ( is_string( $url ) && '' !== $url ) {
                     $trail[] = array(
-                        'name' => Breadcrumbs::get_term_breadcrumb_name( $term ),
-                        'url'  => $url,
+                        $label_key => Breadcrumbs::get_term_breadcrumb_name( $term ),
+                        'url'      => $url,
                     );
                 }
             }
