@@ -35,6 +35,7 @@ class BreadcrumbSchemaTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        Functions\when( 'is_search' )->justReturn( false );
         Functions\when( 'is_singular' )->justReturn( true );
         Functions\when( 'get_queried_object_id' )->justReturn( 7 );
         Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
@@ -58,11 +59,13 @@ class BreadcrumbSchemaTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param bool $enabled Breadcrumbs setting.
+     * @param bool   $enabled    Breadcrumbs setting.
+     * @param string $search_url URL of the current search results page.
+     * @param string $last_url   URL of the last trail item.
      *
      * @return array<string, mixed> BreadcrumbList entity, or an empty array.
      */
-    private function breadcrumb_schema( bool $enabled ): array {
+    private function breadcrumb_schema( bool $enabled, string $search_url = '', string $last_url = 'https://example.test/post/' ): array {
         $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
         $settings->shouldReceive( 'get' )->andReturnUsing(
             static function ( $group, $key, $default_value ) use ( $enabled ) {
@@ -79,10 +82,12 @@ class BreadcrumbSchemaTest extends TestCase {
                 ),
                 array(
                     'name' => 'Post',
-                    'url'  => 'https://example.test/post/',
+                    'url'  => $last_url,
                 ),
             )
         );
+
+        $breadcrumbs->shouldReceive( 'get_search_url' )->andReturn( $search_url );
 
         $method = new ReflectionMethod( SchemaOutput::class, 'get_breadcrumb_schema' );
         $method->setAccessible( true );
@@ -119,5 +124,58 @@ class BreadcrumbSchemaTest extends TestCase {
      */
     public function test_no_breadcrumb_list_when_breadcrumbs_are_off(): void {
         $this->assertSame( array(), $this->breadcrumb_schema( false ) );
+    }
+
+    /**
+     * The BreadcrumbList id names the post on a singular page.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_breadcrumb_list_id_names_the_post(): void {
+        $schema = $this->breadcrumb_schema( true );
+
+        $this->assertSame( 'https://example.test/post/#breadcrumb', $schema['@id'] );
+    }
+
+    /**
+     * The BreadcrumbList id names the search results page, not the home page or the searched archive.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_search_breadcrumb_list_id_names_the_search_page(): void {
+        Functions\when( 'is_search' )->justReturn( true );
+
+        $search_url = 'https://example.test/search/term/?post_type=licensio_article';
+        $schema     = $this->breadcrumb_schema( true, $search_url, $search_url );
+
+        $this->assertSame( 'https://example.test/search/term/?post_type=licensio_article#breadcrumb', $schema['@id'] );
+    }
+
+    /**
+     * A search whose trail does not end at the search crumb keeps the page URL in its id.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_search_not_in_the_trail_keeps_the_page_id(): void {
+        Functions\when( 'is_search' )->justReturn( true );
+
+        $schema = $this->breadcrumb_schema( true, 'https://example.test/search/term/' );
+
+        $this->assertSame( 'https://example.test/post/#breadcrumb', $schema['@id'] );
     }
 }
