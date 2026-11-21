@@ -28,7 +28,6 @@ import { installBulkMetaTrigger } from './triggers/bulkMeta'
 import { installHostBulkTrigger } from './triggers/hostBulk'
 import { installAddNewWithAi } from '../writing/wizard/addNewWithAi'
 import { openWizardWhenRequested } from '../writing/wizard/wizardLauncher'
-import { configureMessage } from '../lib/configureMessage'
 import { overlayLayer } from '../lib/overlayLayer'
 
 function ensureRoot() {
@@ -42,8 +41,7 @@ function ensureRoot() {
 }
 
 function boot() {
-    // Toasts clear the admin bar and show over the drawer and its dialogs.
-    configureMessage()
+    // Toasts show over the drawer and its dialogs.
     message.config({ getContainer: () => overlayLayer('toast') })
 
     const app = createApp(App)
