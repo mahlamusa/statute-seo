@@ -27,8 +27,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * A password protected post sends no body text: the excerpt, the section
  * heading and text and the product short description are left out, even
- * when the browser sent them, so the image is drawn from the title and
- * focus keyword only.
+ * when the browser sent them, so the image is drawn from the title, focus
+ * keyword, post type and product name and categories only.
  *
  * Every field is cleaned the way Statute Cloud reads it (tags stripped,
  * whitespace collapsed, cut to its limit, the excerpt to 120 words and the
