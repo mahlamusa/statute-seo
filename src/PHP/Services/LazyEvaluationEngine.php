@@ -59,6 +59,9 @@ class LazyEvaluationEngine {
     /**
      * Summarize the SEO check status for a single post.
      *
+     * Callers must check that the current user may edit the post first,
+     * because this reads the audit and runs and saves one when none is cached.
+     *
      * @since 1.0.0
      *
      * @param int $post_id Post ID to summarize.
@@ -74,12 +77,7 @@ class LazyEvaluationEngine {
      *     can_edit: bool
      * } Summary suitable for the list-table chip.
      */
-    public function summarize_for_post( int $post_id ): array {
-        $post = get_post( $post_id );
-        if ( ! $post ) {
-            return $this->empty_summary( $post_id );
-        }
-
+    private function summarize_for_post( int $post_id ): array {
         $audit = $this->read_cached_audit( $post_id );
         if ( null === $audit ) {
             $audit = $this->run_and_persist( $post_id );
@@ -95,12 +93,16 @@ class LazyEvaluationEngine {
      * rows are un-audited. Anything past the cap is silently dropped — the
      * frontend already chunks, so the cap is defense-in-depth.
      *
+     * Only posts the current user may edit are summarized. Any other ID,
+     * including one with no post, is left out of the result before its
+     * audit is read, run or saved, so the result never reveals it.
+     *
      * @since 1.0.0
      *
      * @param int[] $post_ids Post IDs to summarize.
      * @param int   $cap      Maximum number of IDs to process. Defaults to {@see self::DEFAULT_BATCH_CAP}.
      *
-     * @return array<int, array> Map of post_id => summary array.
+     * @return array<int, array> Map of post_id => summary array, for the editable posts only.
      */
     public function summarize_many( array $post_ids, int $cap = self::DEFAULT_BATCH_CAP ): array {
         $unique = array();
@@ -117,6 +119,9 @@ class LazyEvaluationEngine {
 
         $out = array();
         foreach ( $ids as $id ) {
+            if ( ! current_user_can( 'edit_post', $id ) ) {
+                continue;
+            }
             $out[ $id ] = $this->summarize_for_post( $id );
         }
         return $out;
@@ -304,29 +309,6 @@ class LazyEvaluationEngine {
             'fairChecks' => $counts['fairChecks'],
             'badChecks'  => $counts['badChecks'],
             'audited_at' => is_string( $audited_at ) && '' !== $audited_at ? $audited_at : null,
-            'can_edit'   => current_user_can( 'edit_post', $post_id ),
-        );
-    }
-
-    /**
-     * Build a neutral "no data" summary for an invalid post ID.
-     *
-     * @since 1.0.0
-     *
-     * @param int $post_id Post ID (used only for `can_edit` resolution).
-     *
-     * @return array Empty summary array.
-     */
-    private function empty_summary( int $post_id ): array {
-        $band = ScoreBands::classify( null );
-        return array(
-            'score'      => null,
-            'band'       => $band['band'],
-            'label'      => $band['label'],
-            'goodChecks' => 0,
-            'fairChecks' => 0,
-            'badChecks'  => 0,
-            'audited_at' => null,
             'can_edit'   => current_user_can( 'edit_post', $post_id ),
         );
     }

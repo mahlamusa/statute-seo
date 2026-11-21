@@ -147,30 +147,25 @@ class LazyChecksControllerTest extends TestCase {
     }
 
     /**
-     * Permission is granted when the user has edit_posts capability.
+     * Any logged-in user passes, without edit_posts; the engine checks each post.
      *
      * @return void
      */
-    public function test_check_permission_requires_edit_posts_capability(): void {
-        Functions\expect( 'current_user_can' )
-            ->once()
-            ->with( 'edit_posts' )
-            ->andReturn( true );
+    public function test_check_permission_allows_any_logged_in_user_without_edit_posts(): void {
+        Functions\expect( 'is_user_logged_in' )->once()->andReturn( true );
+        Functions\expect( 'current_user_can' )->never();
 
         $controller = new LazyChecksController( Mockery::mock( LazyEvaluationEngine::class ) );
         $this->assertTrue( $controller->check_permission( Mockery::mock( 'WP_REST_Request' ) ) );
     }
 
     /**
-     * Permission is denied without edit_posts capability.
+     * An anonymous user is refused, which WordPress turns into a 401.
      *
      * @return void
      */
-    public function test_check_permission_denies_without_capability(): void {
-        Functions\expect( 'current_user_can' )
-            ->once()
-            ->with( 'edit_posts' )
-            ->andReturn( false );
+    public function test_check_permission_denies_anonymous_user(): void {
+        Functions\expect( 'is_user_logged_in' )->once()->andReturn( false );
 
         $controller = new LazyChecksController( Mockery::mock( LazyEvaluationEngine::class ) );
         $this->assertFalse( $controller->check_permission( Mockery::mock( 'WP_REST_Request' ) ) );
