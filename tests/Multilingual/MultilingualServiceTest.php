@@ -20,10 +20,12 @@ use StatuteSeo\Multilingual\MultilingualService;
 use StatuteSeo\Multilingual\ProviderInterface;
 use StatuteSeo\Multilingual\ProviderRegistry;
 use WP_Post_Type;
+use WP_Query;
 use WP_Term;
 
 require_once __DIR__ . '/stubs/WP_Term.php';
 require_once __DIR__ . '/stubs/WP_Post_Type.php';
+require_once dirname( __DIR__ ) . '/Sitemap/stubs/WP_Query.php';
 
 /**
  * Checks that only published, indexable translations are advertised.
@@ -84,6 +86,33 @@ class MultilingualServiceTest extends TestCase {
     private string $slug = 'stub';
 
     /**
+     * Minimum post count the service last asked the stub provider for.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public static int $min_posts = 0;
+
+    /**
+     * Saved Statute SEO settings, as `get_option` returns them.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $settings = array();
+
+    /**
+     * Term IDs whose archive has a second page.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, int>
+     */
+    private array $terms_with_page_two = array();
+
+    /**
      * Stub the WordPress functions and make the stub provider active.
      *
      * @since 1.0.0
@@ -94,11 +123,24 @@ class MultilingualServiceTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         Functions\stubEscapeFunctions();
+        Functions\stubTranslationFunctions();
         ProviderRegistry::reset();
 
-        $this->map     = null;
-        $this->archive = array();
-        $this->slug    = 'stub';
+        $this->map                 = null;
+        $this->archive             = array();
+        $this->slug                = 'stub';
+        $this->settings            = array();
+        $this->terms_with_page_two = array();
+        self::$min_posts           = 0;
+        WP_Query::$last_args       = array();
+        WP_Query::$handler         = function ( array $args ): array {
+            return in_array( $args['tax_query'][0]['terms'], $this->terms_with_page_two, true ) ? array( 99 ) : array();
+        };
+        Functions\when( 'get_option' )->alias(
+            function () {
+                return $this->settings;
+            }
+        );
         Filters\expectApplied( 'statute_seo_multilingual_active_provider' )->andReturnUsing(
             function () {
                 return $this->stub_provider( $this->map, $this->slug, $this->archive );
@@ -131,6 +173,7 @@ class MultilingualServiceTest extends TestCase {
     protected function tearDown(): void {
         ProviderRegistry::reset();
         ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, null );
+        WP_Query::$handler = null;
         unset( $GLOBALS['wp_rewrite'] );
         Monkey\tearDown();
         Mockery::close();
@@ -409,16 +452,17 @@ class MultilingualServiceTest extends TestCase {
      * @return void
      */
     public function test_head_hreflang_on_paged_term_points_at_same_page(): void {
-        $this->map = array(
+        $this->map                 = array(
             'en-US' => array(
                 'id'  => self::PUBLISHED,
                 'url' => 'https://example.com/category/news/',
             ),
             'fr-FR' => array(
-                'id'  => 0,
+                'id'  => 5,
                 'url' => 'https://example.com/fr/category/actualites/',
             ),
         );
+        $this->terms_with_page_two = array( 5 );
         $this->view_term_page_two();
 
         $this->assertSame(
@@ -427,6 +471,137 @@ class MultilingualServiceTest extends TestCase {
             . '<link rel="alternate" hreflang="x-default" href="https://example.com/category/news/page/2/" />' . "\n",
             $this->capture_head()
         );
+    }
+
+    /**
+     * The page check looks for the first post of the current page in the translated term.
+     *
+     * It queries every language, because the term itself belongs to one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_paged_term_check_queries_first_post_of_the_page(): void {
+        $this->map = $this->term_map( 5 );
+        $this->view_term_page_two();
+
+        $this->capture_head();
+
+        $args = WP_Query::$last_args;
+        $this->assertSame(
+            array(
+                array(
+                    'taxonomy' => 'category',
+                    'terms'    => 5,
+                ),
+            ),
+            $args['tax_query']
+        );
+        $this->assertSame( 10, $args['offset'] );
+        $this->assertSame( 1, $args['posts_per_page'] );
+        $this->assertSame( 'publish', $args['post_status'] );
+        $this->assertSame( '', $args['post_type'] );
+        $this->assertSame( '', $args['lang'] );
+        $this->assertTrue( $args['suppress_filters'] );
+    }
+
+    /**
+     * Page 2 leaves out a translation with fewer pages, and x-default moves to one that exists.
+     *
+     * The English archive, the site default, has one page only, so x-default
+     * falls back to the first remaining language.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_term_skips_translation_without_that_page(): void {
+        $this->map                 = array(
+            'en-US' => array(
+                'id'  => 6,
+                'url' => 'https://example.com/category/news/',
+            ),
+            'fr-FR' => array(
+                'id'  => self::PUBLISHED,
+                'url' => 'https://example.com/fr/category/actualites/',
+            ),
+            'de-DE' => array(
+                'id'  => 7,
+                'url' => 'https://example.com/de/category/nachrichten/',
+            ),
+        );
+        $this->terms_with_page_two = array( 7 );
+        $this->view_term_page_two();
+
+        $this->assertSame(
+            '<link rel="alternate" hreflang="fr-FR" href="https://example.com/fr/category/actualites/page/2/" />' . "\n"
+            . '<link rel="alternate" hreflang="de-DE" href="https://example.com/de/category/nachrichten/page/2/" />' . "\n"
+            . '<link rel="alternate" hreflang="x-default" href="https://example.com/fr/category/actualites/page/2/" />' . "\n",
+            $this->capture_head()
+        );
+    }
+
+    /**
+     * Page 2 prints no hreflang when no other language has that page.
+     *
+     * Polylang's own links stay removed: they would point at page 1.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_term_prints_nothing_when_only_the_page_itself_remains(): void {
+        $this->slug = 'polylang';
+        $this->map  = $this->term_map( 6 );
+        $this->view_term_page_two();
+
+        $this->assertSame( '', $this->capture_head() );
+        $this->assertSame( array(), ( new MultilingualService() )->filter_polylang_hreflang( array( 'en' => 'https://example.com/category/news/' ) ) );
+    }
+
+    /**
+     * Page 2 leaves out a translation without a local term, because its pages cannot be counted.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_term_skips_translation_without_local_id(): void {
+        $this->map                 = $this->term_map( 0 );
+        $this->map['de-DE']        = array(
+            'id'  => 7,
+            'url' => 'https://example.com/de/category/nachrichten/',
+        );
+        $this->terms_with_page_two = array( 7 );
+        $this->view_term_page_two();
+
+        $html = $this->capture_head();
+
+        $this->assertStringContainsString( 'hreflang="en-US"', $html );
+        $this->assertStringContainsString( 'hreflang="de-DE"', $html );
+        $this->assertStringNotContainsString( 'hreflang="fr-FR"', $html );
+    }
+
+    /**
+     * Page 2 prints no hreflang when the settings noindex paginated pages.
+     *
+     * Like any other noindex page, it carries no set at all: Polylang's own
+     * links are removed too.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_skips_paged_page_when_paginated_pages_are_noindex(): void {
+        $this->slug                = 'polylang';
+        $this->settings            = array( 'titles' => array( 'noindex_paginated_pages' => true ) );
+        $this->map                 = $this->term_map( 5 );
+        $this->terms_with_page_two = array( 5 );
+        $this->view_term_page_two();
+
+        $this->assertSame( '', $this->capture_head() );
+        $this->assertSame( array(), ( new MultilingualService() )->filter_polylang_hreflang( array( 'en' => 'https://example.com/category/news/' ) ) );
     }
 
     /**
@@ -492,6 +667,47 @@ class MultilingualServiceTest extends TestCase {
 
         $this->assertStringContainsString( 'hreflang="en-US" href="https://example.com/docs/page/2/"', $html );
         $this->assertStringContainsString( 'hreflang="fr-FR" href="https://example.com/fr/docs/page/2/"', $html );
+    }
+
+    /**
+     * The provider is asked for languages with enough posts to have the current page.
+     *
+     * With 10 posts a page, page 2 needs at least 11 posts. Page 1 and the
+     * knowledge base archive, whose alternates stay on page 1, need one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_archive_asks_for_posts_of_the_current_page(): void {
+        $this->archive = $this->archive_map();
+        $this->view_post_type_archive( 'docs' );
+        $this->capture_head();
+        $this->assertSame( 1, self::$min_posts );
+
+        $this->stub_page_two();
+        $this->capture_head();
+        $this->assertSame( 11, self::$min_posts );
+
+        ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, true );
+        $this->view_post_type_archive( LicensioKb::POST_TYPE );
+        $this->capture_head();
+        $this->assertSame( 1, self::$min_posts );
+    }
+
+    /**
+     * Page 2 of a post type archive prints nothing when only its own language has that page.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_post_type_archive_prints_nothing_for_one_language(): void {
+        $this->archive = array_slice( $this->archive_map(), 0, 1 );
+        $this->view_post_type_archive( 'docs' );
+        $this->stub_page_two();
+
+        $this->assertSame( '', $this->capture_head() );
     }
 
     /**
@@ -575,6 +791,28 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
+     * Category translations in English and French, the request being the English one.
+     *
+     * @since 1.0.0
+     *
+     * @param int $french_id Term ID of the French category, 0 for none on this site.
+     *
+     * @return array<string, array{id: int, url: string}>
+     */
+    private function term_map( int $french_id ): array {
+        return array(
+            'en-US' => array(
+                'id'  => self::PUBLISHED,
+                'url' => 'https://example.com/category/news/',
+            ),
+            'fr-FR' => array(
+                'id'  => $french_id,
+                'url' => 'https://example.com/fr/category/actualites/',
+            ),
+        );
+    }
+
+    /**
      * Archive URLs of the docs post type in English and French.
      *
      * @since 1.0.0
@@ -647,7 +885,16 @@ class MultilingualServiceTest extends TestCase {
         $GLOBALS['wp_rewrite'] = $rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Stands in for the rewrite object.
 
         Functions\when( 'is_paged' )->justReturn( true );
-        Functions\when( 'get_query_var' )->justReturn( 2 );
+        Functions\when( 'get_query_var' )->alias(
+            static function ( $name ) {
+                $vars = array(
+                    'paged'          => 2,
+                    'posts_per_page' => 10,
+                    'post_type'      => '',
+                );
+                return $vars[ $name ] ?? '';
+            }
+        );
         Functions\when( 'trailingslashit' )->alias(
             static function ( $url ) {
                 return rtrim( $url, '/' ) . '/';
@@ -805,11 +1052,13 @@ class MultilingualServiceTest extends TestCase {
              * @since 1.0.0
              *
              * @param string $post_type Post type slug.
+             * @param int    $min_posts Posts a language's archive needs for the current page to exist.
              *
              * @return array<string, array{id: int, url: string}>
              */
-            public function get_post_type_archive_translations( string $post_type ): array {
+            public function get_post_type_archive_translations( string $post_type, int $min_posts ): array {
                 unset( $post_type );
+                MultilingualServiceTest::$min_posts = $min_posts;
                 return $this->archive;
             }
         };

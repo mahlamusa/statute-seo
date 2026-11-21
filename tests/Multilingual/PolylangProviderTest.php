@@ -29,6 +29,15 @@ use stdClass;
 class PolylangProviderTest extends TestCase {
 
     /**
+     * Builds the translation URL Polylang returns for a language object.
+     *
+     * @since 1.0.0
+     *
+     * @var callable|null
+     */
+    private $translation_url = null;
+
+    /**
      * Set up Brain Monkey and the Polylang language list.
      *
      * @since 1.0.0
@@ -176,7 +185,7 @@ class PolylangProviderTest extends TestCase {
     public function test_post_type_archive_maps_languages_with_posts(): void {
         $this->stub_archive( true );
 
-        $translations = ( new PolylangProvider() )->get_post_type_archive_translations( 'docs' );
+        $translations = ( new PolylangProvider() )->get_post_type_archive_translations( 'docs', 1 );
 
         $this->assertSame(
             array(
@@ -203,7 +212,81 @@ class PolylangProviderTest extends TestCase {
     public function test_untranslated_post_type_archive_has_no_alternates(): void {
         $this->stub_archive( false );
 
-        $this->assertSame( array(), ( new PolylangProvider() )->get_post_type_archive_translations( 'docs' ) );
+        $this->assertSame( array(), ( new PolylangProvider() )->get_post_type_archive_translations( 'docs', 1 ) );
+    }
+
+    /**
+     * A language whose archive has fewer posts than the current page needs is left out.
+     *
+     * English has 12 posts and Catalan 3, so only English has a page 2 at
+     * 10 posts a page.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_archive_skips_languages_without_the_current_page(): void {
+        $this->stub_archive( true );
+
+        $translations = ( new PolylangProvider() )->get_post_type_archive_translations( 'docs', 11 );
+
+        $this->assertSame( array( 'en-GB' ), array_keys( $translations ) );
+    }
+
+    /**
+     * The URL is the one Polylang links to, so a filter that translates the archive slug applies.
+     *
+     * Query arguments of the request are removed; the ones the archive
+     * link itself carries, such as the language under plain permalinks,
+     * are kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_archive_uses_polylang_translation_url_without_request_args(): void {
+        $this->translation_url = static function ( $language ) {
+            return 'https://example.com/?post_type=' . ( 'ca' === $language->slug ? 'documentacio' : 'docs' ) . '&lang=' . $language->slug . '&utm_source=feed';
+        };
+        $this->stub_archive( true );
+        Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/?post_type=docs&lang=en' );
+
+        $translations = ( new PolylangProvider() )->get_post_type_archive_translations( 'docs', 1 );
+
+        $this->assertSame( 'https://example.com/?post_type=docs&lang=en', $translations['en-GB']['url'] );
+        $this->assertSame( 'https://example.com/?post_type=documentacio&lang=ca', $translations['ca']['url'] );
+    }
+
+    /**
+     * A language Polylang hides, such as through its hide archive filter, is left out.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_archive_skips_language_polylang_hides(): void {
+        $this->translation_url = static function ( $language ) {
+            return 'ca' === $language->slug ? '' : 'https://example.com/' . $language->slug . '/docs/';
+        };
+        $this->stub_archive( true );
+
+        $translations = ( new PolylangProvider() )->get_post_type_archive_translations( 'docs', 1 );
+
+        $this->assertSame( array( 'en-GB' ), array_keys( $translations ) );
+    }
+
+    /**
+     * Away from the archive of the post type, Polylang's translation URL is not the archive's, so none is mapped.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_archive_maps_nothing_away_from_the_archive(): void {
+        $this->stub_archive( true );
+        Functions\when( 'is_post_type_archive' )->justReturn( false );
+
+        $this->assertSame( array(), ( new PolylangProvider() )->get_post_type_archive_translations( 'docs', 1 ) );
     }
 
     /**
@@ -218,12 +301,33 @@ class PolylangProviderTest extends TestCase {
     private function stub_archive( bool $translated ): void {
         Functions\when( 'pll_default_language' )->justReturn( 'en' );
         Functions\when( 'pll_is_translated_post_type' )->justReturn( $translated );
+        Functions\when( 'is_post_type_archive' )->justReturn( true );
         Functions\when( 'pll_count_posts' )->alias(
             static function ( $slug ) {
-                return 'val' === $slug ? 0 : 3;
+                $counts = array(
+                    'en'  => 12,
+                    'ca'  => 3,
+                    'val' => 0,
+                );
+                return $counts[ $slug ];
             }
         );
         Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/docs/' );
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+        Functions\when( 'wp_parse_args' )->alias(
+            static function ( $input ) {
+                parse_str( $input, $result );
+                return $result;
+            }
+        );
+        Functions\when( 'remove_query_arg' )->alias(
+            static function ( array $keys, $url ) {
+                $parts = explode( '?', $url, 2 );
+                parse_str( $parts[1], $args );
+                $query = http_build_query( array_diff_key( $args, array_flip( $keys ) ) );
+                return $parts[0] . ( '' === $query ? '' : '?' . $query );
+            }
+        );
 
         $model = Mockery::mock();
         $model->shouldReceive( 'get_language' )->andReturnUsing(
@@ -231,15 +335,37 @@ class PolylangProviderTest extends TestCase {
                 return (object) array( 'slug' => $slug );
             }
         );
-        $links_model = Mockery::mock();
-        $links_model->shouldReceive( 'switch_language_in_link' )->andReturnUsing(
-            static function ( $url, $language ) {
-                return str_replace( 'example.com/', 'example.com/' . $language->slug . '/', $url );
+        $polylang        = new stdClass();
+        $polylang->model = $model;
+        $polylang->links = new class( $this->translation_url ) {
+
+            /**
+             * Builds the URL for a language, or null for the default one.
+             *
+             * @var callable|null
+             */
+            private $url_for;
+
+            /**
+             * Store the URL builder.
+             *
+             * @param callable|null $url_for Builds the URL for a language.
+             */
+            public function __construct( $url_for ) {
+                $this->url_for = $url_for;
             }
-        );
-        $polylang              = new stdClass();
-        $polylang->model       = $model;
-        $polylang->links_model = $links_model;
+
+            /**
+             * Stands in for Polylang's translation URL of the current page.
+             *
+             * @param object $language Polylang language.
+             *
+             * @return string
+             */
+            public function get_translation_url( $language ) {
+                return null === $this->url_for ? 'https://example.com/' . $language->slug . '/docs/' : ( $this->url_for )( $language );
+            }
+        };
         Functions\when( 'PLL' )->justReturn( $polylang );
     }
 }

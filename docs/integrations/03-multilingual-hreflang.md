@@ -51,8 +51,8 @@ With WPML, Polylang, MultilingualPress, qTranslate-XT or Bogo active:
 
 - One link per language, including the page itself.
 - An `x-default` link that points at the version in your default language.
-- On page 2 and later of an archive, each link points at the same page in that language, matching the page's canonical. The knowledge base archive is the exception: its later pages show the same categories as page 1 and their canonical is page 1, so its links point at page 1.
-- On a post type archive, Polylang lists only the languages that have published posts of that type. WPML lists every active language.
+- On page 2 and later of an archive, each link points at the same page in that language, matching the page's canonical. A language whose archive has fewer pages is left out, so no link points at a page that does not exist, and when no other language has that page the archive prints no hreflang links. The knowledge base archive is the exception: its later pages show the same categories as page 1 and their canonical is page 1, so its links point at page 1.
+- On a post type archive with Polylang, the links are the ones Polylang's own language switcher uses, so an add-on that translates the archive slug changes them too. Only languages with published posts of that type are listed. WPML lists every active language on page 1, and Statute SEO prints no links on page 2 and later because it cannot count each language's posts there; WPML's own links stay on those pages.
 
 **In the XML sitemap**, each post and term entry lists its translations as `xhtml:link` alternates, so search engines can find every language version from the sitemap too. The Sitemap module must be on.
 
@@ -62,7 +62,7 @@ Statute SEO only advertises translations that search engines can actually index:
 
 - Draft, pending, scheduled and private translations are left out.
 - Translations marked `noindex` are left out.
-- A page that is itself `noindex` gets no hreflang links.
+- A page that is itself `noindex` gets no hreflang links. That includes page 2 and later of an archive when **Noindex paginated pages** is on.
 - The homepage when it shows your latest posts, date archives, search results and 404 pages get no hreflang links from Statute SEO.
 
 ## Set up a multilingual site

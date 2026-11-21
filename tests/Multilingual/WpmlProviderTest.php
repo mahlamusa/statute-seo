@@ -170,7 +170,7 @@ class WpmlProviderTest extends TestCase {
         );
         Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/docs/' );
 
-        $translations = ( new WpmlProvider() )->get_post_type_archive_translations( 'docs' );
+        $translations = ( new WpmlProvider() )->get_post_type_archive_translations( 'docs', 1 );
 
         $this->assertSame(
             array(
@@ -197,6 +197,20 @@ class WpmlProviderTest extends TestCase {
     public function test_untranslated_post_type_archive_has_no_alternates(): void {
         Filters\expectApplied( 'wpml_is_translated_post_type' )->andReturn( false );
 
-        $this->assertSame( array(), ( new WpmlProvider() )->get_post_type_archive_translations( 'docs' ) );
+        $this->assertSame( array(), ( new WpmlProvider() )->get_post_type_archive_translations( 'docs', 1 ) );
+    }
+
+    /**
+     * Page 2 and later of a post type archive get no alternates, because WPML cannot count each language's posts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_paged_post_type_archive_has_no_alternates(): void {
+        Filters\expectApplied( 'wpml_is_translated_post_type' )->andReturn( true );
+        Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/docs/' );
+
+        $this->assertSame( array(), ( new WpmlProvider() )->get_post_type_archive_translations( 'docs', 11 ) );
     }
 }

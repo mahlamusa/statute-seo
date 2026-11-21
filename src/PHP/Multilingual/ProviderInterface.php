@@ -129,11 +129,17 @@ interface ProviderInterface {
      * orchestrator prints no hreflang there and leaves the translation
      * plugin's own links in place.
      *
+     * Only languages whose archive has at least `$min_posts` published
+     * posts are listed, so on page 2 and later no alternate points at a
+     * page that does not exist. A provider that cannot count the posts of
+     * each language returns an empty array when `$min_posts` is above 1.
+     *
      * @since 1.0.0
      *
      * @param string $post_type Post type slug.
+     * @param int    $min_posts Posts a language's archive needs for the current page to exist.
      *
      * @return array<string, array{id: int, url: string}> Map of `locale => { id, url }`.
      */
-    public function get_post_type_archive_translations( string $post_type ): array;
+    public function get_post_type_archive_translations( string $post_type, int $min_posts ): array;
 }

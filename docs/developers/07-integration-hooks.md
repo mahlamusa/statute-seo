@@ -57,7 +57,7 @@ $short_circuit = apply_filters( 'statute_seo_multilingual_active_provider', null
 - **Returns:** an object implementing `StatuteSeo\Multilingual\ProviderInterface` to use it as the provider for this request, or anything else to let Statute SEO detect one.
 - **Fires:** once per request, before detection. The result is kept for the rest of the request.
 
-This is how you connect a translation plugin Statute SEO does not support. Extending `StatuteSeo\Multilingual\AbstractProvider` leaves three methods to write: `is_active()`, `get_slug()` and `get_translations( int $post_id )`. Add `get_term_translations( int $term_id, string $taxonomy )` for term archives (the base class returns no translations). Both return a map of BCP-47 locale (for example `fr-FR`) to `array( 'id' => int, 'url' => string )`, including the current language.
+This is how you connect a translation plugin Statute SEO does not support. Extending `StatuteSeo\Multilingual\AbstractProvider` leaves three methods to write: `is_active()`, `get_slug()` and `get_translations( int $post_id )`. Add `get_term_translations( int $term_id, string $taxonomy )` for term archives, and `get_post_type_archive_translations( string $post_type, int $min_posts )` for post type archives, listing only languages whose archive has at least `$min_posts` published posts (the base class returns no translations for either). Both return a map of BCP-47 locale (for example `fr-FR`) to `array( 'id' => int, 'url' => string )`, including the current language.
 
 ```php
 use StatuteSeo\Multilingual\AbstractProvider;
@@ -102,10 +102,10 @@ $translations = apply_filters( 'statute_seo_hreflang_links', $translations, $con
 ```
 
 - **Parameters:**
-  - `$translations` (array) Map of `locale => URL` for the current post, term or post type archive. Translations that are noindexed or not publicly viewable are already removed. On page 2 and later of an archive, each URL is already that page of the translation.
+  - `$translations` (array) Map of `locale => URL` for the current post, term or post type archive. Translations that are noindexed or not publicly viewable are already removed. On page 2 and later of an archive, each URL is already that page of the translation, and translations whose archive has fewer pages are already removed.
   - `$context` (array) `object_id` (int, 0 on a post type archive), `object_type` (`post`, `term` or `post_type_archive`), `provider_slug` (string), and `post_type` (string) on a post type archive.
 - **Returns:** (array) The map. Return an empty array to print no hreflang links.
-- **Fires:** on `statute_seo_head` at priority 90, on singular pages, term archives and post type archives (post type archives with WPML and Polylang only), when a provider is active, does not print its own hreflang, and the page is not noindexed. Statute SEO then prints one `<link rel="alternate" hreflang>` per entry and an `x-default` link.
+- **Fires:** on `statute_seo_head` at priority 90, on singular pages, term archives and post type archives (post type archives with WPML and Polylang only), when a provider is active, does not print its own hreflang, and the page is not noindexed, including page 2 and later of an archive when paginated pages are noindexed. On page 2 and later it does not fire when no other language has that page. Statute SEO then prints one `<link rel="alternate" hreflang>` per entry and an `x-default` link.
 
 This filter changes the head links only, not the sitemap alternates.
 

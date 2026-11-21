@@ -59,11 +59,12 @@ abstract class AbstractProvider implements ProviderInterface {
      * @since 1.0.0
      *
      * @param string $post_type Post type slug.
+     * @param int    $min_posts Posts a language's archive needs for the current page to exist.
      *
      * @return array<string, array{id: int, url: string}>
      */
-    public function get_post_type_archive_translations( string $post_type ): array {
-        unset( $post_type );
+    public function get_post_type_archive_translations( string $post_type, int $min_posts ): array {
+        unset( $post_type, $min_posts );
         return array();
     }
 

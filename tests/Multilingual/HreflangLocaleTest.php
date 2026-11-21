@@ -66,6 +66,7 @@ class HreflangLocaleTest extends TestCase {
         Functions\stubEscapeFunctions();
         ProviderRegistry::reset();
         Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'is_paged' )->justReturn( false );
         Functions\when( 'get_queried_object_id' )->justReturn( 1 );
         Functions\when( 'is_post_publicly_viewable' )->justReturn( true );
         Functions\when( 'get_post_meta' )->justReturn( '' );

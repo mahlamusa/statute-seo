@@ -139,15 +139,18 @@ class WpmlProvider extends AbstractProvider {
      *
      * Only a post type WPML translates gets alternates. WPML converts the
      * archive link to each language, including a translated archive slug.
+     * WPML offers no count of a language's posts, so page 2 and later of
+     * the archive get no alternates.
      *
      * @since 1.0.0
      *
      * @param string $post_type Post type slug.
+     * @param int    $min_posts Posts a language's archive needs for the current page to exist.
      *
      * @return array<string, array{id: int, url: string}> Archive URLs keyed by locale.
      */
-    public function get_post_type_archive_translations( string $post_type ): array {
-        if ( '' === $post_type || ! $this->is_active() || ! apply_filters( 'wpml_is_translated_post_type', false, $post_type ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
+    public function get_post_type_archive_translations( string $post_type, int $min_posts ): array {
+        if ( '' === $post_type || $min_posts > 1 || ! $this->is_active() || ! apply_filters( 'wpml_is_translated_post_type', false, $post_type ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
             return array();
         }
 

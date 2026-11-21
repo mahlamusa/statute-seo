@@ -127,24 +127,29 @@ class PolylangProvider extends AbstractProvider {
     /**
      * Archive URLs of a post type in every language that has posts of it.
      *
-     * Follows Polylang's own rules for its hreflang links: the post type
-     * must be translated, and a language with no published posts of the
-     * type is left out because its archive is empty.
+     * Each URL is the one Polylang itself links to from the archive being
+     * viewed, so its rules and filters apply: the post type must be
+     * translated, an empty archive is hidden, and add-ons that translate
+     * the archive slug change the URL. Polylang builds that URL from the
+     * requested URL, so query arguments of the request are removed. A
+     * language whose archive has fewer than `$min_posts` published posts
+     * is left out.
      *
      * @since 1.0.0
      *
      * @param string $post_type Post type slug.
+     * @param int    $min_posts Posts a language's archive needs for the current page to exist.
      *
      * @return array<string, array{id: int, url: string}>
      */
-    public function get_post_type_archive_translations( string $post_type ): array {
-        if ( '' === $post_type || ! function_exists( 'pll_is_translated_post_type' ) || ! pll_is_translated_post_type( $post_type ) || ! function_exists( 'pll_count_posts' ) || ! function_exists( 'PLL' ) ) {
+    public function get_post_type_archive_translations( string $post_type, int $min_posts ): array {
+        if ( '' === $post_type || ! is_post_type_archive( $post_type ) || ! function_exists( 'pll_is_translated_post_type' ) || ! pll_is_translated_post_type( $post_type ) || ! function_exists( 'pll_count_posts' ) || ! function_exists( 'PLL' ) ) {
             return array();
         }
 
         $polylang = PLL();
         $link     = get_post_type_archive_link( $post_type );
-        if ( ! isset( $polylang->links_model, $polylang->model ) || ! is_string( $link ) || '' === $link ) {
+        if ( ! isset( $polylang->links, $polylang->model ) || ! method_exists( $polylang->links, 'get_translation_url' ) || ! is_string( $link ) || '' === $link ) {
             return array();
         }
 
@@ -152,17 +157,42 @@ class PolylangProvider extends AbstractProvider {
         $result  = array();
         foreach ( $this->locales() as $slug => $code ) {
             $language = $polylang->model->get_language( $slug );
-            if ( ! $language || pll_count_posts( $slug, array( 'post_type' => $post_type ) ) < 1 ) {
+            if ( ! $language || pll_count_posts( $slug, array( 'post_type' => $post_type ) ) < max( 1, $min_posts ) ) {
                 continue;
             }
-            $url = $polylang->links_model->switch_language_in_link( $link, $language );
+            $url = $polylang->links->get_translation_url( $language );
             if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result = $this->add_translation( $result, $code, 0, $url, $slug === $default );
+            $result = $this->add_translation( $result, $code, 0, $this->without_request_args( $url, $link ), $slug === $default );
         }
 
         return $result;
+    }
+
+    /**
+     * Remove the query arguments the archive link itself does not carry.
+     *
+     * Keeps arguments such as `post_type` and `lang` that plain permalinks
+     * put in the link, and drops the ones the visitor added, such as
+     * tracking or sort arguments.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url  Translation URL built from the requested URL.
+     * @param string $link Archive link of the post type in the current language.
+     *
+     * @return string The URL without the request's own query arguments.
+     */
+    private function without_request_args( string $url, string $link ): string {
+        $query = wp_parse_url( $url, PHP_URL_QUERY );
+        if ( ! is_string( $query ) || '' === $query ) {
+            return $url;
+        }
+
+        $keep = wp_parse_args( (string) wp_parse_url( $link, PHP_URL_QUERY ) );
+
+        return remove_query_arg( array_keys( array_diff_key( wp_parse_args( $query ), $keep ) ), $url );
     }
 
     /**
