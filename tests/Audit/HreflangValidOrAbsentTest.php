@@ -126,4 +126,34 @@ class HreflangValidOrAbsentTest extends TestCase {
         $this->assertSame( 'fail', $result->status );
         $this->assertStringContainsString( 'en_GB', $result->message );
     }
+
+    /**
+     * A numeric region fails with the Google reason.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_numeric_region_fails_with_reason(): void {
+        $result = $this->result_for( $this->links( array( 'en', 'es-419' ) ) );
+
+        $this->assertSame( 'fail', $result->status );
+        $this->assertStringContainsString( 'es-419', $result->message );
+        $this->assertStringContainsString( 'ISO 3166-1 alpha-2', $result->message );
+    }
+
+    /**
+     * A three-letter language fails with the Google reason.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_three_letter_language_fails_with_reason(): void {
+        $result = $this->result_for( $this->links( array( 'fil' ) ) );
+
+        $this->assertSame( 'fail', $result->status );
+        $this->assertStringContainsString( 'fil', $result->message );
+        $this->assertStringContainsString( 'ISO 639-1', $result->message );
+    }
 }

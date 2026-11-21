@@ -46,12 +46,27 @@ class HreflangCodeTest extends TestCase {
             'word'                      => array( 'english' ),
             'underscore'                => array( 'en_GB' ),
             'single letter'             => array( 'e' ),
-            'numeric region'            => array( 'es-419' ),
             'numeric region, no hyphen' => array( 'es419' ),
             'trailing hyphen'           => array( 'en-' ),
             'region only'               => array( '-GB' ),
             'empty'                     => array( '' ),
             'trailing newline'          => array( "en\n" ),
+        );
+    }
+
+    /**
+     * Well-formed codes Google does not support, with the expected reason.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function unsupported_codes(): array {
+        return array(
+            'numeric region'                => array( 'es-419', HreflangCode::NUMERIC_REGION ),
+            'lower-case script numeric'     => array( 'zh-hant-419', HreflangCode::NUMERIC_REGION ),
+            'three-letter language'         => array( 'fil', HreflangCode::THREE_LETTER_LANGUAGE ),
+            'three-letter language, region' => array( 'FIL-ph', HreflangCode::THREE_LETTER_LANGUAGE ),
         );
     }
 
@@ -67,11 +82,11 @@ class HreflangCodeTest extends TestCase {
      * @return void
      */
     public function test_valid_codes_pass( string $code ): void {
-        $this->assertTrue( HreflangCode::is_valid( $code ) );
+        $this->assertSame( HreflangCode::VALID, HreflangCode::check( $code ) );
     }
 
     /**
-     * Invalid codes fail.
+     * Malformed codes fail.
      *
      * @since 1.0.0
      *
@@ -82,6 +97,22 @@ class HreflangCodeTest extends TestCase {
      * @return void
      */
     public function test_invalid_codes_fail( string $code ): void {
-        $this->assertFalse( HreflangCode::is_valid( $code ) );
+        $this->assertSame( HreflangCode::MALFORMED, HreflangCode::check( $code ) );
+    }
+
+    /**
+     * Codes Google does not support fail with their reason.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider unsupported_codes
+     *
+     * @param string $code     The hreflang value.
+     * @param string $expected The expected check result.
+     *
+     * @return void
+     */
+    public function test_unsupported_codes_report_reason( string $code, string $expected ): void {
+        $this->assertSame( $expected, HreflangCode::check( $code ) );
     }
 }
