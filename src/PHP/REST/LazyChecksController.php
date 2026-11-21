@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\LazyEvaluationEngine;
+use StatuteSeo\TrackedPostTypes;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -78,8 +79,9 @@ class LazyChecksController {
      *
      * @param WP_REST_Request $request Request object.
      *
-     * @return WP_REST_Response|WP_Error Map of post_id => summary, or an error
-     *                                   when the payload is malformed.
+     * @return WP_REST_Response|WP_Error Map of post_id => summary for the posts
+     *                                   the user may edit, or an error when the
+     *                                   payload is malformed.
      */
     public function evaluate_page( WP_REST_Request $request ) {
         $post_ids = $request->get_param( 'post_ids' );
@@ -101,9 +103,10 @@ class LazyChecksController {
     /**
      * Permission callback.
      *
-     * Anyone who can land on the post list table screen already has
-     * `edit_posts`; per-row capability is enforced inside the engine via the
-     * `can_edit` flag returned in each summary.
+     * Admits a user who may edit posts of at least one tracked post type,
+     * so a role that can edit only KB articles gets its own scores while a
+     * subscriber is refused. The engine then checks `edit_post` for each ID
+     * and leaves out the posts the user may not edit.
      *
      * @since 1.0.0
      *
@@ -112,6 +115,6 @@ class LazyChecksController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'edit_posts' );
+        return TrackedPostTypes::current_user_can_edit_any();
     }
 }

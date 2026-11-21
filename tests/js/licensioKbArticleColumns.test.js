@@ -299,6 +299,32 @@ describe('articleColumns score hydration', () => {
         expect(console.warn).toHaveBeenCalled()
     })
 
+    it('fills the articles in the answer and leaves out the ones the user may not edit', async () => {
+        fetchMock.mockResolvedValue({ ok: true, json: async () => ({ 21: { score: 64, label: 'Needs work', can_edit: true } }) })
+        const columns = articleColumns(new EventTarget())
+
+        const allowed = scoreCell(columns, 21)
+        const forbidden = scoreCell(columns, 22)
+        await settle()
+        scoreCell(columns, 22)
+        await settle()
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(allowed.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('64')
+        expect(forbidden.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('—')
+    })
+
+    it('keeps every chip as it was when no article in the request is editable', async () => {
+        fetchMock.mockResolvedValue({ ok: true, json: async () => [] })
+        const columns = articleColumns(new EventTarget())
+
+        const cell = scoreCell(columns, 21)
+        await settle()
+
+        expect(cell.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('—')
+        expect(console.warn).not.toHaveBeenCalled()
+    })
+
     it('does not fill a cell torn down before the answer', async () => {
         answer(() => ({ score: 64, label: 'Needs work', can_edit: true }))
         const columns = articleColumns(new EventTarget())
