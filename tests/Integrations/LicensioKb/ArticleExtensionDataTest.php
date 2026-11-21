@@ -74,11 +74,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
                 return array();
             }
         );
-        Functions\when( 'current_user_can' )->alias(
-            static function ( $cap, $id ): bool {
-                return 'edit_post' === $cap && 1 === $id;
-            }
-        );
+        $this->stub_capabilities( true );
     }
 
     /**
@@ -232,6 +228,46 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
         $this->assertSame( 'No data', $data[2][ ArticleColumns::SCORE ]['label'] );
         $this->assertFalse( $data[2][ ArticleColumns::SCORE ]['can_edit'] );
         $this->assertSame( '—', $data[2][ ArticleColumns::SCORE ]['text'] );
+    }
+
+    /**
+     * Without the Content Optimizer capability or manage_options, the chip of
+     * an article the user may edit is read-only, because the drawer's routes
+     * would refuse the user.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_score_cell_is_read_only_without_the_optimizer_capability(): void {
+        $this->stub_capabilities( false );
+        $this->chip->shouldReceive( 'resolve_score' )->with( 1, 'post' )->andReturn( 92 );
+
+        $data = $this->fill( array(), $this->posts( 1 ), array( ArticleColumns::SCORE ) );
+
+        $this->assertSame( 92, $data[1][ ArticleColumns::SCORE ]['score'] );
+        $this->assertFalse( $data[1][ ArticleColumns::SCORE ]['can_edit'] );
+    }
+
+    /**
+     * Let the user edit article 1 only.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $optimizer Whether the user has the Content Optimizer capability.
+     *
+     * @return void
+     */
+    private function stub_capabilities( bool $optimizer ): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $id = null ) use ( $optimizer ): bool {
+                if ( 'statute_seo_optimizer' === $cap ) {
+                    return $optimizer;
+                }
+
+                return 'edit_post' === $cap && 1 === $id;
+            }
+        );
     }
 
     /**

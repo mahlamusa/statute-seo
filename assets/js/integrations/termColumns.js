@@ -3,7 +3,7 @@
  * Base Categories and Tags apps.
  *
  * The column shows an Edit SEO button, and the row action shows, on each
- * term the user may edit, as the row's SEO cell data says. Both open the
+ * term the user may open the SEO drawer for, as the row's SEO cell data says. Both open the
  * SEO drawer for the term. Each handler run wires the refresh of the saved
  * row after a drawer save; refreshOnSave keeps one listener per screen, so
  * a save refreshes the row once.
@@ -58,7 +58,7 @@ export function editSeoButton(id, target = window) {
  */
 export function termExtensions(target = window) {
     /**
-     * Whether the user may edit the row's term, from its SEO cell data.
+     * Whether the user may open the drawer for the row's term, from its SEO cell data.
      *
      * @param {Object} row The row.
      * @returns {boolean} True when the cell says so.

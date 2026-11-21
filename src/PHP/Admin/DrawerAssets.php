@@ -9,6 +9,7 @@
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\Audit\Criteria\SeoTitleLength;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
@@ -190,6 +191,8 @@ class DrawerAssets {
                 'canRedirect'       => ModuleRegistry::is_enabled( 'redirections' ) && current_user_can( 'manage_options' ),
                 // The Write tab needs the module and the same capability the writing routes check.
                 'canWrite'          => ModuleRegistry::is_enabled( 'content-writer' ) && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ),
+                // The block editor score chip opens the drawer, whose post routes need this.
+                'canOptimize'       => DrawerAccess::can_optimize(),
                 'canUploadFiles'    => current_user_can( 'upload_files' ),
                 // The AI image tools start from the house style, which editors may not read from the settings.
                 'imageStyle'        => ( new ImageHouseStyle() )->style(),

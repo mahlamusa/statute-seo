@@ -250,6 +250,17 @@ describe('articleColumns score hydration', () => {
         expect(second.el.querySelector('button.statute-seo-score-chip').getAttribute('aria-label')).toBe('SEO score 22. Open SEO drawer.')
     })
 
+    it('fills a read-only chip when the summary says the user may not open the drawer', async () => {
+        answer(() => ({ score: 64, label: 'Needs work', can_edit: false }))
+        const columns = articleColumns(new EventTarget())
+
+        const cell = scoreCell(columns, 21)
+        await settle()
+
+        expect(cell.el.querySelector('button')).toBeNull()
+        expect(cell.el.querySelector('span.statute-seo-score-chip .statute-seo-score-chip__num').textContent).toBe('64')
+    })
+
     it('colours the filled chip by its score band', async () => {
         answer(() => ({ score: 95, label: 'Excellent', can_edit: true }))
         const columns = articleColumns(new EventTarget())

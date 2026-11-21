@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\TrackedPostTypes;
 use WP_Query;
 
@@ -204,7 +205,8 @@ class PostListTableColumns {
      * The chip mirrors the dashboard's ScoreChip component: a small SVG ring
      * with a band-tinted background and a label ("Excellent", "Good", "Needs
      * work", "Poor", "Critical", "No data"). The whole chip is the drawer
-     * trigger for that row when the user can edit the post.
+     * trigger for that row when the user may open the drawer for the post
+     * ({@see DrawerAccess::can_open_post()}); everyone else gets a read-only chip.
      *
      * The chip is wrapped in a hydration container so the list-table-scores
      * JS entry can batch un-scored rows into a single REST call against
@@ -219,7 +221,7 @@ class PostListTableColumns {
      * @return void
      */
     private function render_score( int $post_id ): void {
-        $can_edit      = current_user_can( 'edit_post', $post_id );
+        $can_edit      = DrawerAccess::can_open_post( $post_id );
         $stored_score  = get_post_meta( $post_id, '_statute_seo_score', true );
         $needs_hydrate = ( '' === $stored_score || ! is_numeric( $stored_score ) ) ? '1' : '0';
         $renderer_html = ( new ScoreChipRenderer() )->render( $post_id, 'post', $can_edit );
