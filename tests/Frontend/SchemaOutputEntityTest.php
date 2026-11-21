@@ -403,6 +403,69 @@ class SchemaOutputEntityTest extends TestCase {
     }
 
     /**
+     * A password protected post gives no excerpt to the WebPage and Article descriptions.
+     *
+     * The excerpt fallback and an %excerpt% token in a stored description
+     * both stay empty, while the title is still used.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_protected_post_descriptions_leave_out_the_excerpt(): void {
+        $this->stub_plugin( '', array() );
+
+        $post                = new WP_Post();
+        $post->ID            = 7;
+        $post->post_type     = 'post';
+        $post->post_title    = 'Hello world';
+        $post->post_author   = 3;
+        $post->post_excerpt  = 'Secret summary';
+        $post->post_content  = 'Secret body text';
+        $post->post_password = 'secret';
+
+        $stored = '';
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_queried_object_id' )->justReturn( 7 );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) use ( &$stored ) {
+                return '_statute_seo_meta_description' === $key ? $stored : '';
+            }
+        );
+        Functions\when( 'get_the_title' )->justReturn( 'Hello world' );
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_trim_words' )->returnArg();
+        Functions\when( 'wp_get_canonical_url' )->justReturn( 'https://example.test/post/' );
+        Functions\when( 'get_the_date' )->justReturn( '2026-01-01T00:00:00+00:00' );
+        Functions\when( 'get_the_modified_date' )->justReturn( '2026-01-02T00:00:00+00:00' );
+        Functions\when( 'get_the_author_meta' )->justReturn( 'Ada' );
+        Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.test/author/ada/' );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
+
+        $graph = $this->render_graph();
+        $json  = json_encode( $graph ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- WordPress is not loaded in unit tests.
+
+        $this->assertStringNotContainsString( 'Secret', $json );
+        $this->assertSame( 'Hello world', $graph['Article']['headline'] );
+
+        $stored = '%excerpt% on %sitename%';
+        $graph  = $this->render_graph();
+        $json   = json_encode( $graph ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- WordPress is not loaded in unit tests.
+
+        $this->assertStringNotContainsString( 'Secret', $json );
+        $this->assertSame( 'on Nimbly Mail', trim( $graph['Article']['description'] ) );
+    }
+
+    /**
      * A post keeps its Article schema when the Rich Snippet module is off.
      *
      * @runInSeparateProcess

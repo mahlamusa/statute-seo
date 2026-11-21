@@ -282,7 +282,12 @@ class OpenGraphOutput {
     /**
      * Get OG description for a singular post. Fallback: facebook_description -> SEO desc -> excerpt.
      *
+     * The excerpt of a password protected post is never used.
+     *
+     * @since 1.0.0
+     *
      * @param int $post_id Post ID.
+     *
      * @return string
      */
     private function get_og_description( $post_id ) {
@@ -297,8 +302,8 @@ class OpenGraphOutput {
         }
 
         $post = get_post( $post_id );
-        if ( $post && ! empty( $post->post_excerpt ) ) {
-            return wp_strip_all_tags( $post->post_excerpt );
+        if ( $post && '' !== ProtectedPost::excerpt( $post ) ) {
+            return wp_strip_all_tags( ProtectedPost::excerpt( $post ) );
         }
 
         return '';

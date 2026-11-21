@@ -259,6 +259,20 @@ class FaqSchemaTest extends TestCase {
     }
 
     /**
+     * A password protected post gives no FAQPage.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_skips_password_protected_post(): void {
+        $post                = $this->post( self::faq_block() );
+        $post->post_password = 'secret';
+
+        $this->assertNull( ( new FaqSchema( new FaqContentReader() ) )->build( $post, array() ) );
+    }
+
+    /**
      * The graph filter appends the entity on singular views only.
      *
      * @return void

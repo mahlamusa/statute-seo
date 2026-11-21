@@ -366,6 +366,34 @@ class LicensioKbSocialTest extends TestCase {
     }
 
     /**
+     * A password protected article shows no content image and no excerpt.
+     *
+     * The primary category image stands in for the content image.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_protected_article_shows_no_content_image_or_excerpt(): void {
+        $this->activate_kb();
+        $this->category_image      = 6;
+        $this->post->post_password = 'secret';
+
+        $og      = $this->render_og();
+        $twitter = $this->render_twitter();
+
+        $this->assertStringNotContainsString( 'inline.png', $og );
+        $this->assertStringNotContainsString( 'inline.png', $twitter );
+        $this->assertStringNotContainsString( 'How to install the plugin on Ubuntu.', $og );
+        $this->assertStringNotContainsString( 'How to install the plugin on Ubuntu.', $twitter );
+        $this->assertStringContainsString( '<meta property="og:image" content="https://example.com/uploads/6.png" />', $og );
+        $this->assertStringContainsString( '<meta property="og:title" content="Install on Ubuntu" />', $og );
+    }
+
+    /**
      * Content image sources and the absolute URL each one gives.
      *
      * Sources that can't make an absolute http(s) URL fall through to the

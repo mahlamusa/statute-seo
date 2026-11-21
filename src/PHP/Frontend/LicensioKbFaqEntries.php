@@ -54,7 +54,7 @@ final class LicensioKbFaqEntries {
      * @return array<int, array{question: string, answer: string}> Plain text pairs in display order.
      */
     public function for_post( WP_Post $post ): array {
-        if ( ! self::has_api() || '' !== (string) $post->post_password ) {
+        if ( ! self::has_api() || ProtectedPost::is_protected( $post ) ) {
             return array();
         }
 
@@ -67,7 +67,7 @@ final class LicensioKbFaqEntries {
         foreach ( self::find_blocks( parse_blocks( $content ) ) as $attributes ) {
             foreach ( Licensio_KB_FAQ_Block::entries( $attributes ) as $entry ) {
                 $post_id = (int) ( $entry['post_id'] ?? 0 );
-                if ( isset( $pairs[ $post_id ] ) || self::has_password( $post_id ) ) {
+                if ( isset( $pairs[ $post_id ] ) || ProtectedPost::is_protected_id( $post_id ) ) {
                     continue;
                 }
 
@@ -126,24 +126,6 @@ final class LicensioKbFaqEntries {
         }
 
         return $found;
-    }
-
-    /**
-     * Whether a listed article has a password.
-     *
-     * Reads the stored password, not the visitor's cookie, so the schema is
-     * the same for every visitor.
-     *
-     * @since 1.0.0
-     *
-     * @param int $post_id Article ID.
-     *
-     * @return bool
-     */
-    private static function has_password( int $post_id ): bool {
-        $post = get_post( $post_id );
-
-        return $post instanceof WP_Post && '' !== (string) $post->post_password;
     }
 
     /**

@@ -178,6 +178,81 @@ class ProductIdentifiersTest extends TestCase {
     }
 
     /**
+     * A password protected product gets no description from its short description or excerpt.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_protected_product_schema_has_no_description(): void {
+        $product = new class() {
+
+            /**
+             * Product name.
+             *
+             * @return string
+             */
+            public function get_name() {
+                return 'Mug';
+            }
+
+            /**
+             * Short description of the product.
+             *
+             * @return string
+             */
+            public function get_short_description() {
+                return 'Secret short description';
+            }
+
+            /**
+             * Any other product getter returns an empty value.
+             *
+             * @param string $name      Method name.
+             * @param array  $arguments Arguments.
+             *
+             * @return mixed
+             */
+            public function __call( $name, $arguments ) {
+                return 'get_gallery_image_ids' === $name ? array() : '';
+            }
+        };
+
+        $cache = new ReflectionProperty( WooCommerce::class, 'product_cache' );
+        $cache->setAccessible( true );
+        $cache->setValue( null, array( 11 => $product ) );
+
+        $schema_output = Mockery::mock( 'alias:\StatuteSeo\Frontend\SchemaOutput' );
+        $schema_output->shouldReceive( 'plain_text' )->andReturnUsing(
+            static function ( $text ) {
+                return $text;
+            }
+        );
+
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/mug/' );
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_woocommerce_currency' )->justReturn( 'USD' );
+        Functions\when( 'taxonomy_exists' )->justReturn( false );
+
+        $post                = new WP_Post( new stdClass() );
+        $post->ID            = 11;
+        $post->post_excerpt  = 'Secret excerpt';
+        $post->post_password = 'secret';
+
+        $method = new ReflectionMethod( WooCommerce::class, 'build_product_schema' );
+        $method->setAccessible( true );
+
+        $schema = $method->invoke( new WooCommerce(), $post );
+
+        $this->assertArrayNotHasKey( 'description', $schema );
+        $this->assertSame( 'Mug', $schema['name'] );
+    }
+
+    /**
      * The Brand field wins over the WooCommerce Brands term.
      *
      * @since 1.0.0

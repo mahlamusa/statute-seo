@@ -258,7 +258,7 @@ class WooCommerce {
         $seo_description = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
         if ( is_string( $seo_description ) && '' !== $seo_description ) {
             $schema['description'] = SchemaOutput::plain_text( $seo_description );
-        } else {
+        } elseif ( ! ProtectedPost::is_protected( $post ) ) {
             $short_desc            = $product->get_short_description();
             $schema['description'] = SchemaOutput::plain_text( ! empty( $short_desc ) ? $short_desc : wp_strip_all_tags( $post->post_excerpt ) );
         }
