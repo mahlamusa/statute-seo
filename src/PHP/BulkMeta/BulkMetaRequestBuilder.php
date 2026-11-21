@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\BulkMeta;
 
+use StatuteSeo\Frontend\ProtectedPost;
 use StatuteSeo\Utils\Sanitizer;
 use StatuteSeo\Writing\VoicePreferences;
 use WP_Post;
@@ -18,7 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * Turns a post into one entry of the Statute Cloud generate-meta batch.
  *
  * Sends the post's plain text, title, focus keywords and the AI tone and
- * language preferences. The content is cut to {@see self::MAX_CONTENT}
+ * language preferences. A password protected post has no text to send, so
+ * it is skipped. The content is cut to {@see self::MAX_CONTENT}
  * characters: a title and description only need the gist, and it keeps a
  * 50-post batch request small.
  *
@@ -42,10 +44,11 @@ class BulkMetaRequestBuilder {
      *
      * @param WP_Post $post Post.
      *
-     * @return array{post_id: int, content_hash: string, context: array<string, mixed>}|null Entry, or null when the post has no text to work from.
+     * @return array{post_id: int, content_hash: string, context: array<string, mixed>}|null Entry, or null when the post has no text to
+     *                                                                                      work from or is password protected.
      */
     public function build( WP_Post $post ): ?array {
-        $content = $this->plain_text( (string) $post->post_content );
+        $content = $this->plain_text( ProtectedPost::content( $post ) );
         if ( '' === $content ) {
             return null;
         }

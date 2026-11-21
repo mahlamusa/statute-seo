@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\TitleTemplate;
+use WP_Post;
 use WP_Term;
 use WP_User;
 
@@ -234,12 +235,10 @@ class TwitterCardOutput {
             return $seo_desc;
         }
 
-        $post = get_post( $post_id );
-        if ( $post && '' !== ProtectedPost::excerpt( $post ) ) {
-            return wp_strip_all_tags( ProtectedPost::excerpt( $post ) );
-        }
+        $post    = get_post( $post_id );
+        $excerpt = $post instanceof WP_Post ? ProtectedPost::excerpt( $post ) : '';
 
-        return '';
+        return '' !== $excerpt ? wp_strip_all_tags( $excerpt ) : '';
     }
 
     /**

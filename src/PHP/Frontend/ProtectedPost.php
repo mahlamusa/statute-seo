@@ -13,7 +13,8 @@ use WP_Post;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Keeps the body of a password protected post out of front-end output.
+ * Keeps the body of a password protected post out of front-end output
+ * and Statute Cloud requests.
  *
  * Every output a visitor can read (head tags, JSON-LD, llms.txt and
  * llms-full.txt, sitemaps) reads the body and excerpt of a post through
@@ -21,7 +22,8 @@ defined( 'ABSPATH' ) || exit;
  * whether or not the visitor entered the password: these outputs are
  * cached and shared (page caches, link previews, llms files), so they must
  * not depend on the password cookie. The title and SEO fields set on the
- * post stay usable.
+ * post stay usable. The AI tools use it too, so the body never leaves the
+ * site.
  *
  * @since 1.0.0
  */

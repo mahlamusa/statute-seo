@@ -118,8 +118,14 @@ class BbPress {
     /**
      * Add QAPage schema for bbPress topics.
      *
+     * A password protected topic gets none: the question and answers are
+     * the topic and reply text, which sit behind the password.
+     *
+     * @since 1.0.0
+     *
      * @param array $graph Schema graph items.
-     * @return array
+     *
+     * @return array Graph with the QAPage added.
      */
     public function add_qa_page_schema( array $graph ): array {
         if ( ! $this->is_bbpress() || ! bbp_is_single_topic() ) {
@@ -131,7 +137,7 @@ class BbPress {
         }
 
         $post = get_queried_object();
-        if ( ! $post instanceof WP_Post ) {
+        if ( ! $post instanceof WP_Post || ProtectedPost::is_protected( $post ) ) {
             return $graph;
         }
 

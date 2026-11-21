@@ -283,6 +283,28 @@ class InternalLinksServiceTest extends TestCase {
     }
 
     /**
+     * A password protected post is refused before its text is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_password_protected_post_skips_cloud_call(): void {
+        $post                = new WP_Post();
+        $post->ID            = 5;
+        $post->post_title    = 'Family law';
+        $post->post_content  = '<p>Secret divorce mediation notes.</p>';
+        $post->post_password = 'secret';
+        Functions\when( 'get_post' )->justReturn( $post );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'suggest_internal_links' );
+
+        $result = $this->service( $api )->request( 5, false );
+
+        $this->assertSame( 'password_protected', $result->get_error_code() );
+    }
+
+    /**
      * Changing the default voice profile asks Statute Cloud again instead of showing the earlier suggestions.
      *
      * @return void

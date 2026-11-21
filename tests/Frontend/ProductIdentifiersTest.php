@@ -178,7 +178,8 @@ class ProductIdentifiersTest extends TestCase {
     }
 
     /**
-     * A password protected product gets no description from its short description or excerpt.
+     * A password protected product gets no description from its short
+     * description or excerpt, and no review text; the rating numbers stay.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -213,6 +214,28 @@ class ProductIdentifiersTest extends TestCase {
             }
 
             /**
+             * Number of reviews.
+             *
+             * @since 1.0.0
+             *
+             * @return int
+             */
+            public function get_review_count() {
+                return 2;
+            }
+
+            /**
+             * Average review rating.
+             *
+             * @since 1.0.0
+             *
+             * @return string
+             */
+            public function get_average_rating() {
+                return '4.5';
+            }
+
+            /**
              * Any other product getter returns an empty value.
              *
              * @since 1.0.0
@@ -243,6 +266,7 @@ class ProductIdentifiersTest extends TestCase {
         Functions\when( 'get_post_meta' )->justReturn( '' );
         Functions\when( 'get_woocommerce_currency' )->justReturn( 'USD' );
         Functions\when( 'taxonomy_exists' )->justReturn( false );
+        Functions\expect( 'get_comments' )->never();
 
         $post                = new WP_Post( new stdClass() );
         $post->ID            = 11;
@@ -255,6 +279,8 @@ class ProductIdentifiersTest extends TestCase {
         $schema = $method->invoke( new WooCommerce(), $post );
 
         $this->assertArrayNotHasKey( 'description', $schema );
+        $this->assertArrayNotHasKey( 'review', $schema );
+        $this->assertSame( 2, $schema['aggregateRating']['reviewCount'] );
         $this->assertSame( 'Mug', $schema['name'] );
     }
 

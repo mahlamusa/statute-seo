@@ -317,7 +317,8 @@ class WooCommerce {
                 'reviewCount' => (int) $review_count,
             );
 
-            $reviews = $this->get_product_reviews( $post->ID, 10 );
+            // Review text sits behind the password like the rest of the page.
+            $reviews = ProtectedPost::is_protected( $post ) ? array() : $this->get_product_reviews( $post->ID, 10 );
             if ( ! empty( $reviews ) ) {
                 $schema['review'] = $reviews;
             }

@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Optimize;
 
+use StatuteSeo\Cloud\ProtectedPostRefusal;
 use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Utils\Sanitizer;
 use WP_Error;
@@ -120,10 +121,15 @@ final class OptimizeRequestBuilder {
      * @param array<string, mixed> $audit  Audit result for the post: a fresh one, or the stored one for bulk optimize.
      * @param string[]             $groups Scope groups the user chose.
      *
-     * @return array<string, mixed>|WP_Error Request payload, or an error coded
+     * @return array<string, mixed>|WP_Error Request payload, or an error coded ProtectedPostRefusal::CODE,
      *                                       OptimizeService::NOTHING_TO_OPTIMIZE or OptimizeService::CONTENT_TOO_LONG.
      */
     public function build( WP_Post $post, array $audit, array $groups ): array|WP_Error {
+        $refusal = ProtectedPostRefusal::for_post( $post );
+        if ( null !== $refusal ) {
+            return $refusal;
+        }
+
         $language = self::site_language();
         $metrics  = $this->selector->select(
             $audit,

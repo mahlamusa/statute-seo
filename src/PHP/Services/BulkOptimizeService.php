@@ -100,8 +100,9 @@ class BulkOptimizeService {
      * @param bool     $featured_image Whether to set missing featured images once results are applied.
      *
      * @return array{batch_id: string, queued: int, skipped: int, too_long: int, in_progress: int, not_audited: int}|WP_Error
-     *         Batch summary (skipped: not editable or nothing to optimize; too_long: over the size limits; in_progress:
-     *         an optimize job is still running; not_audited: no stored audit yet, a background audit was queued), or error.
+     *         Batch summary (skipped: not editable, password protected or nothing to optimize; too_long: over the size
+     *         limits; in_progress: an optimize job is still running; not_audited: no stored audit yet, a background audit
+     *         was queued), or error.
      */
     public function queue( array $post_ids, int $user_id, array $groups, bool $featured_image = false ): array|WP_Error {
         if ( empty( $groups ) ) {
@@ -158,8 +159,8 @@ class BulkOptimizeService {
             return new WP_Error(
                 'no_valid_posts',
                 $too_long > 0
-                    ? __( 'Nothing to optimize: the selected posts are too long to optimize with AI or already pass every check the AI can fix.', 'statute-seo' )
-                    : __( 'Nothing to optimize: the selected posts already pass every check the AI can fix.', 'statute-seo' )
+                    ? __( 'Nothing to optimize: the selected posts are too long to optimize with AI, are password protected or already pass every check the AI can fix.', 'statute-seo' )
+                    : __( 'Nothing to optimize: the selected posts are password protected or already pass every check the AI can fix.', 'statute-seo' )
             );
         }
 
