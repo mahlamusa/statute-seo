@@ -19,8 +19,13 @@ use StatuteSeo\Multilingual\Providers\WpmlProvider;
  *
  * The site runs English, German and formal German in that language order.
  * German (`de_DE`) and formal German (`de_DE_formal`) both print `de-DE`.
+ * Each test runs in its own process because it defines the WPML version
+ * constant, which would make WPML look active to later tests.
  *
  * @since 1.0.0
+ *
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
  *
  * @covers \StatuteSeo\Multilingual\Providers\WpmlProvider
  * @covers \StatuteSeo\Multilingual\AbstractProvider

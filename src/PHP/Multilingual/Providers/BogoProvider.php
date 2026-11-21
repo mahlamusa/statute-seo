@@ -89,6 +89,17 @@ class BogoProvider extends AbstractProvider {
             $translations = array();
         }
 
+        $self_locale = function_exists( 'bogo_get_post_locale' )
+            ? (string) bogo_get_post_locale( $post_id )
+            : '';
+        if ( '' !== $self_locale ) {
+            $translations[ $self_locale ] = $post_id;
+        }
+
+        // Bogo has no language order of its own, so sort by locale: two
+        // locales that share a code then resolve the same way on every page.
+        ksort( $translations, SORT_STRING );
+
         $default = function_exists( 'bogo_get_default_locale' ) ? (string) bogo_get_default_locale() : '';
         $result  = array();
         foreach ( $translations as $locale => $post ) {
@@ -101,16 +112,6 @@ class BogoProvider extends AbstractProvider {
                 continue;
             }
             $result = $this->add_translation( $result, $this->normalize_locale( (string) $locale ), $translated_id, $url, (string) $locale === $default );
-        }
-
-        $self_locale = function_exists( 'bogo_get_post_locale' )
-            ? (string) bogo_get_post_locale( $post_id )
-            : '';
-        if ( '' !== $self_locale ) {
-            $self_url = get_permalink( $post_id );
-            if ( is_string( $self_url ) && '' !== $self_url ) {
-                $result = $this->add_translation( $result, $this->normalize_locale( $self_locale ), $post_id, $self_url, $self_locale === $default );
-            }
         }
 
         if ( count( $result ) < 2 ) {
