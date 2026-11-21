@@ -232,8 +232,8 @@ class ImageContextBuilderTest extends WritingTestCase {
 
     /**
      * A password protected post sends no body text: not its excerpt or
-     * content, not the excerpt or section text the browser sent, and not a
-     * product short description.
+     * content, not the excerpt or section heading and text the browser
+     * sent, and not a product short description.
      *
      * @since 1.0.0
      *
@@ -273,7 +273,7 @@ class ImageContextBuilderTest extends WritingTestCase {
         $this->assertArrayNotHasKey( 'excerpt', $context );
         $this->assertArrayNotHasKey( 'section_text', $context );
         $this->assertSame( 'Secret Mug', $context['title'] );
-        $this->assertSame( 'Care', $context['section_heading'] );
+        $this->assertArrayNotHasKey( 'section_heading', $context );
         $this->assertSame(
             array(
                 'name'       => 'Secret Mug',

@@ -26,9 +26,9 @@ defined( 'ABSPATH' ) || exit;
  * browser wins over the saved one.
  *
  * A password protected post sends no body text: the excerpt, the section
- * text and the product short description are left out, even when the
- * browser sent them, so the image is drawn from the title, focus keyword
- * and headings only.
+ * heading and text and the product short description are left out, even
+ * when the browser sent them, so the image is drawn from the title and
+ * focus keyword only.
  *
  * Every field is cleaned the way Statute Cloud reads it (tags stripped,
  * whitespace collapsed, cut to its limit, the excerpt to 120 words and the
@@ -145,8 +145,9 @@ class ImageContextBuilder {
             $has_password = ProtectedPost::is_protected( $post );
             if ( $has_password ) {
                 // Body text the browser sent stays on the site too.
-                $context['excerpt']      = '';
-                $context['section_text'] = '';
+                $context['excerpt']         = '';
+                $context['section_heading'] = '';
+                $context['section_text']    = '';
             }
             $saved = array(
                 'title'         => 'auto-draft' === $post->post_status ? '' : $post->post_title,
