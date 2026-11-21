@@ -12,7 +12,10 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\REST\RankTrackingController;
+use ReflectionMethod;
+use StatuteSeo\Services\RankTracking\RankTrackingStore;
 use StatuteSeo\Services\RankTracking\RankTrackingTool;
+use StatuteSeo\Tests\Support\PostAccessFixture;
 use WP_Error;
 use WP_REST_Request;
 
@@ -23,6 +26,8 @@ use WP_REST_Request;
  * @covers \StatuteSeo\Services\RankTracking\RankTrackingTool
  */
 class RankTrackingControllerTest extends TestCase {
+
+    use PostAccessFixture;
 
     /**
      * Set up Brain\Monkey.
@@ -107,6 +112,101 @@ class RankTrackingControllerTest extends TestCase {
 
         $this->assertSame( 403, $response->get_status() );
         $this->assertSame( 'invalid_post', $response->get_data()['code'] );
+    }
+
+    /**
+     * Track keywords in an in-memory store: shoes for the author's own draft,
+     * boots for another author's draft, hats for another author's published
+     * post, socks for no post and gloves for a post that no longer exists.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function store_keywords(): void {
+        $options = array();
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) use ( &$options ) {
+                return $options[ $name ] ?? $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            static function ( $name, $value ) use ( &$options ) {
+                $options[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'sanitize_text_field' )->alias( 'trim' );
+        RankTrackingStore::add( array( 'shoes' ), self::$post_ids['own draft'], 2840, 'en' );
+        RankTrackingStore::add( array( 'boots' ), self::$post_ids['other draft'], 2840, 'en' );
+        RankTrackingStore::add( array( 'hats' ), self::$post_ids['other published'], 2840, 'en' );
+        RankTrackingStore::add( array( 'socks' ), 0, 2840, 'en' );
+        RankTrackingStore::add( array( 'gloves' ), self::$post_ids['nonexistent'], 2840, 'en' );
+    }
+
+    /**
+     * An author cannot stop tracking a keyword added for another author's post; the cloud is never asked.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_remove_refuses_a_keyword_of_a_post_the_user_cannot_edit(): void {
+        Functions\when( '__' )->returnArg();
+        $this->store_keywords();
+        $this->act_as( 'author' );
+        $request = new WP_REST_Request();
+        $request->set_param( 'keyword', ' Boots ' );
+
+        $response = ( new RankTrackingController() )->remove_keyword( $request );
+
+        $this->assertSame( 403, $response->get_status() );
+        $this->assertSame( 'invalid_post', $response->get_data()['code'] );
+        $this->assertArrayHasKey( 'boots', RankTrackingStore::all() );
+    }
+
+    /**
+     * Who may stop tracking which keyword: the same rule as adding it.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider remove_cases
+     *
+     * @param string $role    Current user's role.
+     * @param string $keyword Keyword.
+     * @param bool   $allowed Expected result.
+     *
+     * @return void
+     */
+    public function test_who_may_remove_a_keyword( string $role, string $keyword, bool $allowed ): void {
+        $this->store_keywords();
+        $this->act_as( $role );
+
+        $can_remove = new ReflectionMethod( RankTrackingController::class, 'can_remove' );
+        $can_remove->setAccessible( true );
+
+        $this->assertSame( $allowed, $can_remove->invoke( new RankTrackingController(), $keyword ) );
+    }
+
+    /**
+     * Remove cases.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string, 2: bool}>
+     */
+    public static function remove_cases(): array {
+        return array(
+            'author, own post'               => array( 'author', 'shoes', true ),
+            'author, other draft'            => array( 'author', 'boots', false ),
+            'author, other published'        => array( 'author', 'hats', false ),
+            'author, no post'                => array( 'author', 'socks', true ),
+            'author, not tracked here'       => array( 'author', 'scarves', true ),
+            'author, deleted post'           => array( 'author', 'gloves', false ),
+            'editor, other draft'            => array( 'editor', 'boots', true ),
+            'administrator, deleted post'    => array( 'administrator', 'gloves', true ),
+            'administrator, other published' => array( 'administrator', 'hats', true ),
+        );
     }
 
     /**

@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services\RankTracking;
 
+use StatuteSeo\Services\PostAccess;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -42,6 +44,9 @@ final class FocusKeywordCandidates {
     /**
      * Focus keywords not tracked yet.
      *
+     * Skips the posts the current user may not read, such as password
+     * protected posts of other users.
+     *
      * @since 1.0.0
      *
      * @param string[] $tracked Normalised keywords already tracked.
@@ -67,6 +72,9 @@ final class FocusKeywordCandidates {
         $seen       = array_fill_keys( $tracked, true );
         $candidates = array();
         foreach ( (array) $post_ids as $post_id ) {
+            if ( ! PostAccess::can_read( (int) $post_id ) ) {
+                continue;
+            }
             $keywords = get_post_meta( (int) $post_id, self::META_KEY, true );
             foreach ( is_array( $keywords ) ? $keywords : array() as $keyword ) {
                 $keyword = is_string( $keyword ) ? RankTrackingStore::normalise( $keyword ) : '';

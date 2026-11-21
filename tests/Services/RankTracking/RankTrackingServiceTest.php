@@ -16,6 +16,7 @@ use StatuteSeo\Cloud\RankingsClient;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
 use WP_Error;
+use WP_Post;
 
 /**
  * Covers adding, removing and reading tracked keywords.
@@ -68,6 +69,16 @@ class RankTrackingServiceTest extends TestCase {
                 return 'Post ' . $post_id;
             }
         );
+        // Every post is published and readable unless a test says otherwise.
+        Functions\when( 'get_post' )->alias(
+            static function ( $post_id ) {
+                $post              = new WP_Post();
+                $post->ID          = (int) $post_id;
+                $post->post_status = 'publish';
+                return $post;
+            }
+        );
+        Functions\when( 'current_user_can' )->justReturn( true );
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
                 return $this->options[ $name ] ?? $fallback;
@@ -421,6 +432,39 @@ class RankTrackingServiceTest extends TestCase {
         $this->assertSame( array( 'shoes', 'boots' ), array_column( $overview['keywords'], 'keyword' ) );
         $this->assertSame( array( 'sandals' ), $overview['untracked_focus_keywords'] );
         $this->assertSame( 3, $overview['count'] );
+    }
+
+    /**
+     * A row names its post only when the user may read it, so another user's
+     * draft is neither named nor identified.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_rows_hide_posts_the_user_may_not_read(): void {
+        RankTrackingStore::add( array( 'shoes' ), 5, 2840, 'en' );
+        RankTrackingStore::add( array( 'boots' ), 6, 2840, 'en' );
+        Functions\when( 'get_post' )->alias(
+            static function ( $post_id ) {
+                $post              = new WP_Post();
+                $post->ID          = (int) $post_id;
+                $post->post_status = 5 === (int) $post_id ? 'publish' : 'draft';
+                return $post;
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( string $cap ): bool {
+                return 'read_post' === $cap;
+            }
+        );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'positions' )->once()->andReturn( $this->answer( array() ) );
+
+        $rows = $this->service( $client )->overview( 30 )['keywords'];
+
+        $this->assertSame( array( 5, 0 ), array_column( $rows, 'post_id' ) );
+        $this->assertSame( array( 'Post 5', '' ), array_column( $rows, 'post_title' ) );
     }
 
     /**

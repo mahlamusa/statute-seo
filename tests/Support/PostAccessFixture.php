@@ -1,0 +1,121 @@
+<?php
+/**
+ * Test helper with posts of several owners and statuses and a role model.
+ *
+ * @package StatuteSeo\Tests\Support
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Support;
+
+use Brain\Monkey\Functions;
+use WP_Post;
+
+/**
+ * Stubs get_post() and current_user_can() for the per-post access checks.
+ *
+ * The current user is an author (ID 2), an editor, an administrator, a
+ * subscriber or nobody. `read_post` on a published post needs `read`;
+ * `edit_post` needs the post's author or an editor or administrator, as
+ * WordPress maps those capabilities for the default roles.
+ *
+ * @since 1.0.0
+ */
+trait PostAccessFixture {
+
+    /**
+     * Post IDs by name.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, int>
+     */
+    protected static array $post_ids = array(
+        'own draft'       => 10,
+        'other draft'     => 11,
+        'other private'   => 12,
+        'other published' => 13,
+        'other pending'   => 14,
+        'other scheduled' => 15,
+        'other password'  => 16,
+        'own published'   => 17,
+        'nonexistent'     => 999,
+    );
+
+    /**
+     * Posts that exist, by ID.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, WP_Post> Posts.
+     */
+    protected static function fixture_posts(): array {
+        $rows  = array(
+            10 => array( 2, 'draft', '' ),
+            11 => array( 3, 'draft', '' ),
+            12 => array( 3, 'private', '' ),
+            13 => array( 3, 'publish', '' ),
+            14 => array( 3, 'pending', '' ),
+            15 => array( 3, 'future', '' ),
+            16 => array( 3, 'publish', 'secret' ),
+            17 => array( 2, 'publish', '' ),
+        );
+        $posts = array();
+        foreach ( $rows as $id => $row ) {
+            $post                = new WP_Post();
+            $post->ID            = $id;
+            $post->post_author   = $row[0];
+            $post->post_status   = $row[1];
+            $post->post_password = $row[2];
+            $post->post_type     = 'post';
+            $post->post_title    = 'Post ' . $id;
+            $post->post_date     = '2026-11-01 00:00:00';
+            $posts[ $id ]        = $post;
+        }
+
+        return $posts;
+    }
+
+    /**
+     * Stub get_post() and current_user_can() for a role.
+     *
+     * @since 1.0.0
+     *
+     * @param string $role author, editor, administrator, subscriber or anonymous.
+     *
+     * @return void
+     */
+    protected function act_as( string $role ): void {
+        $posts = self::fixture_posts();
+        $caps  = array(
+            'administrator' => array( 'read', 'statute_seo_optimizer', 'manage_options', 'edit_others_posts' ),
+            'editor'        => array( 'read', 'statute_seo_optimizer', 'edit_others_posts' ),
+            'author'        => array( 'read', 'statute_seo_optimizer' ),
+            'subscriber'    => array( 'read' ),
+            'anonymous'     => array(),
+        )[ $role ];
+
+        Functions\when( 'get_post' )->alias(
+            static function ( $post_id ) use ( $posts ) {
+                return $posts[ (int) $post_id ] ?? null;
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( string $cap, $post_id = null ) use ( $posts, $caps, $role ): bool {
+                if ( 'read_post' === $cap || 'edit_post' === $cap ) {
+                    $post = $posts[ (int) $post_id ] ?? null;
+                    if ( ! $post ) {
+                        return false;
+                    }
+                    if ( 'read_post' === $cap && 'publish' === $post->post_status ) {
+                        return in_array( 'read', $caps, true );
+                    }
+
+                    return in_array( 'edit_others_posts', $caps, true ) || ( 'author' === $role && 2 === (int) $post->post_author );
+                }
+
+                return in_array( $cap, $caps, true );
+            }
+        );
+    }
+}

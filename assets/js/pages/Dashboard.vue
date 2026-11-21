@@ -552,7 +552,9 @@ onMounted(fetchAll)
                   </span>
                 </td>
                 <td>
+                  <!-- Posts of other users the user may not edit show the score without the editing controls. -->
                   <button
+                    v-if="post.canEdit"
                     type="button"
                     class="score-chip-trigger"
                     :aria-label="sprintf( __( 'Edit SEO for: %s', 'statute-seo' ), post.title )"
@@ -560,9 +562,11 @@ onMounted(fetchAll)
                   >
                     <ScoreChip :value="typeof post.seoScore === 'number' ? post.seoScore : null" />
                   </button>
+                  <ScoreChip v-else :value="typeof post.seoScore === 'number' ? post.seoScore : null" />
                 </td>
                 <td>
                   <a
+                    v-if="post.canEdit"
                     :href="`${adminUrl}post.php?post=${post.id}&action=edit`"
                     class="btn btn--sm btn--ghost"
                     :title="sprintf( __( 'Edit: %s', 'statute-seo' ), post.title )"

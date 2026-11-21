@@ -11,6 +11,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\RankingsClient;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
 use StatuteSeo\Services\RankTracking\RankTrackingLocale;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
@@ -285,6 +286,10 @@ class RankTrackingController {
     /**
      * Stop tracking a keyword.
      *
+     * A keyword added for a post can be removed by a user who may edit that
+     * post or who has manage_options, the same rule as adding it. A keyword
+     * added for no post can be removed by anyone who may use rank tracking.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `keyword` and `days`.
@@ -292,6 +297,16 @@ class RankTrackingController {
      * @return WP_REST_Response The overview, or the mapped error.
      */
     public function remove_keyword( WP_REST_Request $request ): WP_REST_Response {
+        if ( ! $this->can_remove( (string) $request->get_param( 'keyword' ) ) ) {
+            return new WP_REST_Response(
+                array(
+                    'code'    => 'invalid_post',
+                    'message' => __( 'You cannot stop tracking this keyword.', 'statute-seo' ),
+                ),
+                403
+            );
+        }
+
         $service = $this->service();
         $removed = $service->remove( (string) $request->get_param( 'keyword' ) );
         if ( is_wp_error( $removed ) ) {
@@ -331,6 +346,21 @@ class RankTrackingController {
             $this->service()->for_post( $post_id, is_array( $focus ) ? $focus : array(), (int) $request->get_param( 'days' ) ),
             200
         );
+    }
+
+    /**
+     * Whether the current user may stop tracking a keyword.
+     *
+     * @since 1.0.0
+     *
+     * @param string $keyword Keyword as sent.
+     *
+     * @return bool True for manage_options, a keyword added for no post, or a post the user may edit.
+     */
+    private function can_remove( string $keyword ): bool {
+        $post_id = RankTrackingStore::all()[ RankTrackingStore::normalise( $keyword ) ]['post_id'] ?? 0;
+
+        return 0 === $post_id || current_user_can( 'manage_options' ) || PostAccess::can_edit( $post_id );
     }
 
     /**
