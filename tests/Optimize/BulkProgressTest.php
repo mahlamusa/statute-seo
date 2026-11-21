@@ -523,4 +523,20 @@ class BulkProgressTest extends TestCase {
         $this->assertSame( array(), $progress->statuses( 3 ) );
         $this->assertFalse( $progress->has( 3, 'b-1' ) );
     }
+
+    /**
+     * A user has batches recorded once one starts, and only that user.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_recorded_once_a_batch_starts(): void {
+        $this->assertFalse( BulkProgress::recorded( 3 ) );
+
+        $this->start( new BulkProgress(), 'b-1', array( 10 ) );
+
+        $this->assertTrue( BulkProgress::recorded( 3 ) );
+        $this->assertFalse( BulkProgress::recorded( 4 ) );
+    }
 }

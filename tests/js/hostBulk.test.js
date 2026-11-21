@@ -13,7 +13,7 @@ vi.mock('ant-design-vue', () => ({ message: { success: vi.fn(), info: vi.fn(), w
 
 const api = await import('@/js/seo-drawer/api')
 const { message } = await import('ant-design-vue')
-const { AUDIT_BATCH, HOST_BULK_EVENT, auditNotice, installHostBulkTrigger, metaResultsNotice, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
+const { AUDIT_BATCH, HOST_BULK_EVENT, auditNotice, installHostBulkTrigger, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
 const { closeOptimizeScope, useOptimizeScope } = await import('@/js/seo-drawer/optimize/useOptimizeScope')
 const { closeBulkMetaDialog, useBulkMetaDialog } = await import('@/js/bulk-meta/useBulkMetaDialog')
 const { STARTED_EVENT } = await import('@/js/bulk-meta/bulkMeta')
@@ -119,7 +119,8 @@ describe('meta', () => {
         await nextTick()
 
         expect(onQueued).toHaveBeenCalledTimes(1)
-        expect(message.info).toHaveBeenCalledTimes(1)
+        // The screen's progress banner reports the run, so no notice.
+        expect(message.info).not.toHaveBeenCalled()
     })
 
     it('stops listening once the dialog closes without a run', async () => {
@@ -253,23 +254,6 @@ describe('auditNotice', () => {
     it('says how many were queued and how many were skipped', () => {
         expect(auditNotice(1, 0)).toBe('1 post queued for SEO audit.')
         expect(auditNotice(3, 2)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them.')
-    })
-})
-
-describe('metaResultsNotice', () => {
-    it('says where results land and opens the review list in place', () => {
-        metaResultsNotice()
-
-        const { content, duration } = message.info.mock.calls[0][0]
-        const button = content.children[2]
-        expect(content.children[0]).toContain('wait for your review')
-        expect(button.type).toBe('button')
-        expect(button.children).toBe('Review suggestions')
-        expect(duration).toBe(10)
-
-        button.props.onClick()
-        expect(useBulkMetaDialog().view).toBe('review')
-        closeBulkMetaDialog()
     })
 })
 

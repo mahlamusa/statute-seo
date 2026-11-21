@@ -16,6 +16,7 @@
 import { __, sprintf } from '@wordpress/i18n'
 import { scoreBand } from '../lib/scoreBands'
 import { openSeoDrawer, refreshOnSave } from './drawerBridge'
+import { rememberContext } from './articleBulkBanner'
 
 /**
  * Column keys, as PHP declares them.
@@ -207,7 +208,8 @@ async function fetchSummaries(ids) {
  *
  * Each render wires the drawer save refresh with the context the app
  * passes; refreshOnSave keeps one listener per screen, so a save refreshes
- * the row once. It stays wired for the page: it is not a cell cleanup, so
+ * the row once. The context also goes to the bulk progress banner, which
+ * refreshes the rows a bulk run changed. It stays wired for the page: it is not a cell cleanup, so
  * an unmounting cell never stops it.
  *
  * A score cell without a score is filled in from the lazy checks endpoint,
@@ -228,7 +230,7 @@ export function articleColumns(target = window) {
     let queued = []
 
     /**
-     * Wire the drawer save refresh; every render shares one listener.
+     * Wire the drawer save refresh, every render sharing one listener, and the bulk banner's row refresh.
      *
      * @param {Object} ctx The app context.
      * @returns {void}
@@ -236,6 +238,7 @@ export function articleColumns(target = window) {
     const wire = (ctx) => {
         if (!ctx || 'function' !== typeof ctx.refresh) return
         refreshOnSave(ctx, target)
+        rememberContext(ctx)
     }
 
     /**

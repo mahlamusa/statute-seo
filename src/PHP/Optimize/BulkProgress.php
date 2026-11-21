@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * Tracks a user's bulk AI batches post by post.
  *
  * A batch is either a bulk optimize or a bulk titles and descriptions run;
- * its kind tells the Posts list progress banner what to say. A user can have
+ * its kind tells the progress banner of the Posts list and the Licensio
+ * Knowledge Base Articles app what to say. A user can have
  * several batches at once: starting a new one adds it next to the others, and
  * each is cancelled on its own.
  *
@@ -188,6 +189,22 @@ class BulkProgress {
             $statuses[] = $this->progress( $batch );
         }
         return $statuses;
+    }
+
+    /**
+     * Whether any batch is recorded for a user.
+     *
+     * A cheap check that reads only the transient, so a screen polls the
+     * progress only when there may be something to show.
+     *
+     * @since 1.0.0
+     *
+     * @param int $user_id User ID.
+     *
+     * @return bool True when the user's batches transient is set.
+     */
+    public static function recorded( int $user_id ): bool {
+        return (bool) get_transient( self::TRANSIENT_PREFIX . $user_id );
     }
 
     /**

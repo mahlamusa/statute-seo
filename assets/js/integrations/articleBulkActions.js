@@ -6,10 +6,12 @@
  * dialogs or queues the audits (see seo-drawer/triggers/hostBulk.js). Once
  * the work is queued, the selection is cleared and the selected rows refresh.
  * The bulk bar stays busy until the dialog is open or the audits are queued,
- * never while the user is still in a dialog.
+ * never while the user is still in a dialog. The bulk progress banner
+ * refreshes the rows of a bulk run's articles as their new values arrive.
  *
  * @since 1.0.0
  */
+import { rememberContext } from './articleBulkBanner'
 
 /**
  * Bulk action keys, as PHP declares them, and the drawer action each runs.
@@ -65,6 +67,7 @@ export function articleBulkActions(target = window) {
     for (const [key, action] of Object.entries(BULK_ACTIONS)) {
         handlers[key] = {
             run(ids, ctx) {
+                rememberContext(ctx)
                 return requestBulk(action, ids, () => {
                     ctx.clearSelection()
                     return ctx.refresh(ids)
