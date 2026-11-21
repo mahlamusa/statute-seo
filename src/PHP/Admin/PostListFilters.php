@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * Deep-link the Dashboard's "Action items" into the wp-admin post list.
  *
  * When the user clicks the Fix button on the Dashboard, we hand them off
- * to edit.php?post_type=X&seo_filter=<key>. This class:
+ * to edit.php?post_type=X&post_status=publish&seo_filter=<key>. This class:
  *
  * 1. Recognises the `seo_filter` query var on each tracked post type's
  *    list table and appends the {@see SeoFilterQuery} clause for it, so the
