@@ -9,10 +9,12 @@
  * puts a promise on `detail.result`:
  *
  * - `optimize` opens the optimize scope modal, or the Connect dialog, and
- *   resolves once it is open; the confirmed optimize is queued through REST.
+ *   resolves once it is open; the confirmed optimize is queued through REST
+ *   and starts the screen's progress banner (lib/bulkBanner.js).
  * - `meta` opens the bulk titles and descriptions dialog, or the Connect
- *   dialog, and resolves once it is open.
- *   A queued run gets a notice with a button that opens the review list.
+ *   dialog, and resolves once it is open. The screen shows the progress of
+ *   a queued run itself, with the Posts list progress banner
+ *   (lib/bulkBanner.js), which the dialog starts with its window event.
  * - `audit` queues an SEO audit of every post the user may edit through
  *   REST, in batches, shows the Posts list notice with the queued and
  *   skipped counts and resolves once all are queued. When the user may
@@ -25,11 +27,11 @@
  *
  * @since 1.0.0
  */
-import { h, watch } from 'vue'
-import { __, _n, sprintf } from '@wordpress/i18n'
+import { watch } from 'vue'
+import { _n, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
-import { STARTED_EVENT } from '@/js/bulk-meta/bulkMeta'
-import { openBulkMetaReview, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
+import { BULK_STARTED_EVENT } from '@/js/lib/bulkEvents'
+import { useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import { bulkAuditPosts } from '../api'
 import { openPostsOptimize } from '../optimize/openOptimize'
 import { openBulkMeta } from './bulkMeta'
@@ -89,6 +91,10 @@ export function optimizeNotice(result) {
 /**
  * Open the optimize scope modal, or the Connect dialog, for the posts.
  *
+ * Once posts are queued, the window hears the started event, as after a
+ * titles and descriptions run, so the screen's progress banner shows the run
+ * straight away.
+ *
  * @since 1.0.0
  *
  * @param {number[]} ids      Selected posts.
@@ -99,25 +105,9 @@ async function optimize(ids, onQueued) {
     await openPostsOptimize(ids, (result) => {
         const notice = optimizeNotice(result)
         if (notice) message.success(notice)
+        if (Number((result && result.queued) || 0) > 0) window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
         onQueued()
     })
-}
-
-/**
- * Tell the user where a queued bulk titles and descriptions run lands.
- *
- * Its button opens the review list in place, as the Posts list progress
- * banner does, so it works for everyone who may run the action.
- *
- * @since 1.0.0
- *
- * @returns {void}
- */
-export function metaResultsNotice() {
-    const text = __( 'Empty fields are filled as Statute Cloud finishes each post. New values for fields that already have one wait for your review.', 'statute-seo' )
-    const button = h('button', { type: 'button', class: 'button-link', onClick: () => openBulkMetaReview() }, __( 'Review suggestions', 'statute-seo' ))
-
-    message.info({ content: h('span', [text, ' ', button]), duration: 10 })
 }
 
 /**
@@ -125,10 +115,8 @@ export function metaResultsNotice() {
  *
  * The dialog tells the window when it queued a run, before it closes; the
  * listener goes once the dialog closes, so a later run from elsewhere never
- * calls this screen's `onQueued`. The Posts list progress banner, which
- * leads to the review list, is not on other screens, so a queued run also
- * gets a notice saying where the results land, with a button that opens the
- * review list.
+ * calls this screen's `onQueued`. The same event starts the screen's
+ * progress banner, which shows the run and leads to the review list.
  *
  * @since 1.0.0
  *
@@ -140,14 +128,11 @@ async function meta(ids, onQueued) {
     if (!(await openBulkMeta(ids))) return
 
     const dialog = useBulkMetaDialog()
-    const listener = () => {
-        metaResultsNotice()
-        onQueued()
-    }
-    window.addEventListener(STARTED_EVENT, listener)
+    const listener = () => onQueued()
+    window.addEventListener(BULK_STARTED_EVENT, listener)
     const stop = watch(() => dialog.view, (view) => {
         if (view) return
-        window.removeEventListener(STARTED_EVENT, listener)
+        window.removeEventListener(BULK_STARTED_EVENT, listener)
         stop()
     })
 }

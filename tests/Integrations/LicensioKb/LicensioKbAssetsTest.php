@@ -139,7 +139,7 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
         $this->drawer->shouldNotReceive( 'enqueue' );
         Functions\expect( 'wp_enqueue_script' )->never();
 
-        $this->assets()->enqueue();
+        $this->assets()->enqueue( 'articles' );
     }
 
     /**
@@ -159,7 +159,7 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
         $this->drawer->shouldNotReceive( 'enqueue' );
         Functions\expect( 'wp_enqueue_script' )->never();
 
-        $this->assets()->enqueue();
+        $this->assets()->enqueue( 'articles' );
     }
 
     /**
@@ -182,7 +182,52 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
             ->once()
             ->with( LicensioKbAssets::HANDLE, STATUTE_SEO_URL . 'assets/dist/js/licensio-kb.min.js', array( 'licensio-kb-extensions', 'wp-i18n' ), Mockery::type( 'string' ), true );
         Functions\expect( 'wp_set_script_translations' )->once()->with( LicensioKbAssets::HANDLE, 'statute-seo', STATUTE_SEO_DIR . '/languages' );
+        Functions\expect( 'wp_localize_script' )->never();
 
-        $this->assets()->enqueue();
+        $this->assets()->enqueue( 'tags' );
+    }
+
+    /**
+     * The Articles app also gets the bulk progress banner data: the REST
+     * root, a nonce, whether the user has a bulk run recorded and whether
+     * suggestions wait for their review.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_articles_app_gets_bulk_banner_data(): void {
+        $this->define_api();
+        $this->built();
+        $this->track( array( 'post', LicensioKbIntegration::POST_TYPE ) );
+        $this->drawer->shouldReceive( 'enqueue' )->once();
+        Functions\when( 'wp_enqueue_script' )->justReturn( true );
+        Functions\when( 'wp_set_script_translations' )->justReturn( true );
+        Functions\when( 'rest_url' )->alias(
+            static function ( $path ) {
+                return 'https://example.test/wp-json/' . $path;
+            }
+        );
+        Functions\when( 'wp_create_nonce' )->justReturn( 'nonce-1' );
+        Functions\when( 'get_current_user_id' )->justReturn( 3 );
+        Functions\expect( 'get_transient' )->once()->with( 'statute_seo_bulk_3' )->andReturn( array( 'b-1' => array() ) );
+        Functions\when( 'current_user_can' )->justReturn( false );
+        Functions\expect( 'wp_localize_script' )
+            ->once()
+            ->with(
+                LicensioKbAssets::HANDLE,
+                LicensioKbAssets::BULK_OBJECT,
+                array(
+                    'restUrl'       => 'https://example.test/wp-json/statute-seo/v1/',
+                    'nonce'         => 'nonce-1',
+                    'bulkActive'    => true,
+                    'reviewWaiting' => false,
+                )
+            );
+
+        $this->assets()->enqueue( 'articles' );
     }
 }

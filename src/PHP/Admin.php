@@ -10,7 +10,7 @@ use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Integrations\LicensioKb\ListUrls;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Writing\WritingModule;
-use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Optimize\BulkBannerData;
 use StatuteSeo\Utils\AssetVersion;
 
 defined( 'ABSPATH' ) || exit;
@@ -585,14 +585,7 @@ class Admin {
         wp_localize_script(
             'statute-seo-list-table-scores',
             'statuteSeoLazyChecks',
-            array(
-                'restUrl'    => rest_url( 'statute-seo/v1/' ),
-                'nonce'      => wp_create_nonce( 'wp_rest' ),
-                'batchSize'  => 40,
-                // Only let the client poll bulk-status when a run is recorded for
-                // this user, so idle list-table loads issue no extra request.
-                'bulkActive' => (bool) get_transient( BulkProgress::TRANSIENT_PREFIX . get_current_user_id() ),
-            )
+            array_merge( BulkBannerData::for_current_user(), array( 'batchSize' => 40 ) )
         );
     }
 

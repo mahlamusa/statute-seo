@@ -13,10 +13,10 @@ vi.mock('ant-design-vue', () => ({ message: { success: vi.fn(), info: vi.fn(), w
 
 const api = await import('@/js/seo-drawer/api')
 const { message } = await import('ant-design-vue')
-const { AUDIT_BATCH, HOST_BULK_EVENT, auditNotice, installHostBulkTrigger, metaResultsNotice, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
+const { AUDIT_BATCH, HOST_BULK_EVENT, auditNotice, installHostBulkTrigger, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
 const { closeOptimizeScope, useOptimizeScope } = await import('@/js/seo-drawer/optimize/useOptimizeScope')
 const { closeBulkMetaDialog, useBulkMetaDialog } = await import('@/js/bulk-meta/useBulkMetaDialog')
-const { STARTED_EVENT } = await import('@/js/bulk-meta/bulkMeta')
+const { BULK_STARTED_EVENT: STARTED_EVENT } = await import('@/js/lib/bulkEvents')
 const { closeCloudDialog, useCloudDialogs } = await import('@/js/cloud/cloudDialogs')
 const { useCloudContext } = await import('@/js/cloud/cloudContext')
 const { requestBulk } = await import('@/js/integrations/articleBulkActions')
@@ -90,6 +90,35 @@ describe('optimize', () => {
         expect(onQueued).toHaveBeenCalledTimes(1)
     })
 
+    it('tells the window a run started once posts are queued, so the progress banner shows it at once', async () => {
+        install()
+        cloudState({})
+        const started = vi.fn()
+        window.addEventListener(STARTED_EVENT, started)
+        api.bulkOptimizePosts.mockResolvedValueOnce({ queued: 2 })
+
+        await requestBulk('optimize', [4, 9], vi.fn())
+        expect(started).not.toHaveBeenCalled()
+        await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
+
+        expect(started).toHaveBeenCalledTimes(1)
+        window.removeEventListener(STARTED_EVENT, started)
+    })
+
+    it('sends no started event when nothing was queued', async () => {
+        install()
+        cloudState({})
+        const started = vi.fn()
+        window.addEventListener(STARTED_EVENT, started)
+        api.bulkOptimizePosts.mockResolvedValueOnce({ queued: 0, skipped: 2 })
+
+        await requestBulk('optimize', [4, 9], vi.fn())
+        await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
+
+        expect(started).not.toHaveBeenCalled()
+        window.removeEventListener(STARTED_EVENT, started)
+    })
+
     it('opens the Connect dialog and settles when the site is not connected', async () => {
         install()
         cloudState({ connected: false })
@@ -119,7 +148,8 @@ describe('meta', () => {
         await nextTick()
 
         expect(onQueued).toHaveBeenCalledTimes(1)
-        expect(message.info).toHaveBeenCalledTimes(1)
+        // The screen's progress banner reports the run, so no notice.
+        expect(message.info).not.toHaveBeenCalled()
     })
 
     it('stops listening once the dialog closes without a run', async () => {
@@ -253,23 +283,6 @@ describe('auditNotice', () => {
     it('says how many were queued and how many were skipped', () => {
         expect(auditNotice(1, 0)).toBe('1 post queued for SEO audit.')
         expect(auditNotice(3, 2)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them.')
-    })
-})
-
-describe('metaResultsNotice', () => {
-    it('says where results land and opens the review list in place', () => {
-        metaResultsNotice()
-
-        const { content, duration } = message.info.mock.calls[0][0]
-        const button = content.children[2]
-        expect(content.children[0]).toContain('wait for your review')
-        expect(button.type).toBe('button')
-        expect(button.children).toBe('Review suggestions')
-        expect(duration).toBe(10)
-
-        button.props.onClick()
-        expect(useBulkMetaDialog().view).toBe('review')
-        closeBulkMetaDialog()
     })
 })
 
