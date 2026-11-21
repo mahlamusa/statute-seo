@@ -158,7 +158,7 @@ async function meta(ids, onQueued) {
  * @since 1.0.0
  *
  * @param {number} queued  Posts queued for SEO audit.
- * @param {number} skipped Posts skipped because the user may not edit them.
+ * @param {number} skipped Posts skipped: not editable by the user, of a type with no SEO audit, or missing.
  * @returns {string} The notice; empty when there is nothing to report.
  */
 export function auditNotice(queued, skipped) {
