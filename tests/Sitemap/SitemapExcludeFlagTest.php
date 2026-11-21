@@ -307,4 +307,21 @@ class SitemapExcludeFlagTest extends TestCase {
         );
         $this->assertSame( array( array( 12, 11, 13 ) ), $this->primed );
     }
+
+    /**
+     * A password protected post lists its featured image but none of its content images.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_protected_post_lists_no_content_images(): void {
+        $this->stub_attachments( 12 );
+        $post                = $this->post( '<img class="wp-image-13" src="https://example.test/uploads/secret.jpg" />' );
+        $post->post_password = 'secret';
+
+        $images = ( new SitemapGenerator() )->get_images_for_post( $post );
+
+        $this->assertSame( array( 'https://example.test/uploads/image-12.jpg' ), array_column( $images, 'loc' ) );
+    }
 }

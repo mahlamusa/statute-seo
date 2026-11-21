@@ -128,13 +128,20 @@ class MetaOutputTest extends TestCase {
     /**
      * Stub a singular product or web story request for the meta description.
      *
+     * @since 1.0.0
+     *
      * @param bool   $is_product        Whether the queried post is a WooCommerce product.
      * @param bool   $is_web_story      Whether the queried post is a web story.
      * @param string $meta_description  Stored custom meta description, or empty.
+     * @param string $password          Password of the queried post, or empty.
      *
      * @return void
      */
-    private function stub_singular_description( bool $is_product, bool $is_web_story, string $meta_description ): void {
+    private function stub_singular_description( bool $is_product, bool $is_web_story, string $meta_description, string $password = '' ): void {
+        $post                = new WP_Post();
+        $post->ID            = 42;
+        $post->post_password = $password;
+        Functions\when( 'get_post' )->justReturn( $post );
         Functions\when( 'is_front_page' )->justReturn( false );
         Functions\when( 'is_singular' )->justReturn( true );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
@@ -169,6 +176,7 @@ class MetaOutputTest extends TestCase {
         $product->shouldReceive( 'get_name' )->andReturn( 'Blue Mug' );
         $product->shouldReceive( 'get_sku' )->andReturn( '' );
         $product->shouldReceive( 'get_short_description' )->andReturn( 'Product short description' );
+        $product->shouldReceive( 'get_description' )->andReturn( 'Product long description' );
 
         $woocommerce = Mockery::mock( 'alias:\StatuteSeo\Frontend\WooCommerce' );
         $woocommerce->shouldReceive( 'is_product_page' )->andReturn( $is_product );
@@ -256,6 +264,57 @@ class MetaOutputTest extends TestCase {
 
         $this->assertSame(
             '<meta name="description" content="Story excerpt" />' . "\n",
+            $this->render_meta_description()
+        );
+    }
+
+    /**
+     * A password protected product outputs no description taken from its short or long description.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_protected_product_outputs_no_body_description(): void {
+        $this->stub_singular_description( true, false, '', 'secret' );
+
+        $this->assertSame( '', $this->render_meta_description() );
+    }
+
+    /**
+     * A password protected web story outputs no excerpt in its description.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_protected_web_story_outputs_no_excerpt(): void {
+        $this->stub_singular_description( false, true, '', 'secret' );
+
+        $this->assertSame( '', $this->render_meta_description() );
+    }
+
+    /**
+     * A password protected post keeps its explicitly set meta description.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_protected_post_keeps_custom_meta_description(): void {
+        $this->stub_singular_description( true, false, 'Custom product description', 'secret' );
+
+        $this->assertSame(
+            '<meta name="description" content="Custom product description" />' . "\n",
             $this->render_meta_description()
         );
     }

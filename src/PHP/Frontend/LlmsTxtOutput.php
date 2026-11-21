@@ -405,7 +405,7 @@ class LlmsTxtOutput {
         // Description: prefer SEO meta description, fall back to excerpt.
         $description = (string) get_post_meta( $post->ID, '_statute_seo_meta_description', true );
         if ( '' === $description ) {
-            $description = $post->post_excerpt;
+            $description = ProtectedPost::excerpt( $post );
         } else {
             $description = TitleTemplate::resolve_description_template( $description, $post );
         }
@@ -419,7 +419,7 @@ class LlmsTxtOutput {
 
         if ( $full ) {
             $max_words = (int) Settings::get( 'llms_txt', 'max_words_per_entry', 2000 );
-            $content   = wp_strip_all_tags( $post->post_content );
+            $content   = wp_strip_all_tags( ProtectedPost::content( $post ) );
             $content   = wp_trim_words( $content, $max_words, '' );
             if ( ! empty( $content ) ) {
                 $entry .= "\n\n" . $content;

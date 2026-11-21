@@ -259,7 +259,7 @@ class SchemaOutput {
         if ( is_string( $description ) && '' !== $description ) {
             $description = TitleTemplate::resolve_description_template( $description, $post );
         } else {
-            $description = $post ? wp_strip_all_tags( $post->post_excerpt ) : '';
+            $description = $post ? wp_strip_all_tags( ProtectedPost::excerpt( $post ) ) : '';
         }
 
         $canonical = self::get_post_canonical( $post_id );
@@ -325,7 +325,7 @@ class SchemaOutput {
         if ( is_string( $description ) && '' !== $description ) {
             $description = TitleTemplate::resolve_description_template( $description, $post );
         } else {
-            $description = wp_strip_all_tags( $post->post_excerpt );
+            $description = wp_strip_all_tags( ProtectedPost::excerpt( $post ) );
         }
 
         $canonical = self::get_post_canonical( $post->ID );

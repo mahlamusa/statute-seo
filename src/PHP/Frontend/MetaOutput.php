@@ -320,7 +320,8 @@ class MetaOutput {
             '%date%'         => is_date() ? $this->get_archive_date() : '',
             '%user_name%'    => is_author() ? $this->get_author_name() : '',
             '%title%'        => get_the_title( $post_id ),
-            '%excerpt%'      => $post_id ? get_the_excerpt( $post_id ) : '',
+            // Read only when the pattern uses it, and never for a password protected post.
+            '%excerpt%'      => $post_id && false !== strpos( $pattern, '%excerpt%' ) && ! ProtectedPost::is_protected_id( $post_id ) ? get_the_excerpt( $post_id ) : '',
         );
 
         if ( $queried instanceof WP_Term ) {
@@ -380,7 +381,7 @@ class MetaOutput {
                 $replacements['%product_name%']      = $product->get_name();
                 $replacements['%product_price%']     = WooCommerce::get_plain_price( $product );
                 $replacements['%product_sku%']       = $product->get_sku();
-                $replacements['%product_shortdesc%'] = wp_strip_all_tags( $product->get_short_description() );
+                $replacements['%product_shortdesc%'] = ProtectedPost::is_protected_id( $post_id ) ? '' : wp_strip_all_tags( $product->get_short_description() );
 
                 if ( function_exists( 'wc_get_product_category_list' ) ) {
                     $category_list                      = wc_get_product_category_list( $post_id, ', ' );
@@ -513,7 +514,7 @@ class MetaOutput {
                 }
                 if ( empty( $description ) ) {
                     $product = WooCommerce::get_product( get_queried_object_id() );
-                    if ( $product ) {
+                    if ( $product && ! ProtectedPost::is_protected_id( get_queried_object_id() ) ) {
                         $short_desc = wp_strip_all_tags( $product->get_short_description() );
                         if ( ! empty( $short_desc ) ) {
                             $description = $short_desc;

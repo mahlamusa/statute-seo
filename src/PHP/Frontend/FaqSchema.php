@@ -94,7 +94,7 @@ final class FaqSchema {
      * @return array<string, mixed>|null Entity, or null when the post has no pairs or the graph has a FAQPage.
      */
     public function build( WP_Post $post, array $graph ): ?array {
-        if ( self::has_faq_page( $graph ) ) {
+        if ( self::has_faq_page( $graph ) || ProtectedPost::is_protected( $post ) ) {
             return null;
         }
 

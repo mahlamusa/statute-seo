@@ -189,6 +189,33 @@ class FaqServiceTest extends TestCase {
     }
 
     /**
+     * A password protected post is refused before its text is read or sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_start_refuses_a_password_protected_post(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'faq' );
+        $builder = Mockery::mock( FaqRequestBuilder::class );
+        $builder->shouldNotReceive( 'build' );
+        Functions\when( 'get_post' )->alias(
+            function ( $id ) {
+                $post                = $this->post( (int) $id );
+                $post->post_password = 'secret';
+                return $post;
+            }
+        );
+
+        $result = ( new FaqService( $api, $builder ) )->start( 5 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'password_protected', $result->get_error_code() );
+        $this->assertSame( array( 'status' => 422 ), $result->get_error_data() );
+    }
+
+    /**
      * A queued job marks the post's FAQ status as queued.
      *
      * @return void

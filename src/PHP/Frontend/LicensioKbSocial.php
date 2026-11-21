@@ -80,6 +80,7 @@ final class LicensioKbSocial {
      * The source of the first image in the raw article content wins when it
      * makes an absolute http(s) URL, then the image of the primary category.
      * The content image needs no media library lookup, so it costs no queries.
+     * A password protected article gives no content image.
      *
      * @since 1.0.0
      *
@@ -88,9 +89,10 @@ final class LicensioKbSocial {
      * @return string Image URL, or an empty string when neither exists.
      */
     public static function image_url( int $post_id ): string {
-        $post = get_post( $post_id );
-        if ( $post instanceof WP_Post && '' !== trim( (string) $post->post_content ) ) {
-            $src = self::absolute_url( HtmlFragment::image( (string) $post->post_content )['src'] );
+        $post    = get_post( $post_id );
+        $content = $post instanceof WP_Post ? ProtectedPost::content( $post ) : '';
+        if ( '' !== trim( $content ) ) {
+            $src = self::absolute_url( HtmlFragment::image( $content )['src'] );
             if ( '' !== $src ) {
                 return $src;
             }
