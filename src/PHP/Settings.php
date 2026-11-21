@@ -2318,8 +2318,9 @@ class Settings {
      *
      * A schema field saved at its default value is removed from the stored
      * option instead of being stored, so a stored key always means the user
-     * chose a value other than the default. Importers rely on this to fill
-     * only the settings the user never changed.
+     * chose a value. Importers rely on this to fill only the settings the
+     * user never changed. A stored post type list saved again unchanged is
+     * kept, see {@see keeps_stored_post_types()}.
      *
      * @since 1.0.0
      *
@@ -2350,6 +2351,9 @@ class Settings {
                 }
                 if ( array_key_exists( $key, $group_schema ) ) {
                     $sanitized = self::sanitize_field( $key, $value, $group_schema[ $key ] );
+                    if ( self::keeps_stored_post_types( $current[ $group_id ], $key, $sanitized, $group_schema[ $key ] ) ) {
+                        continue;
+                    }
                     if ( self::sanitize_field( $key, $defaults[ $group_id ][ $key ], $group_schema[ $key ] ) === $sanitized ) {
                         unset( $current[ $group_id ][ $key ] );
                     } else {
@@ -2384,6 +2388,30 @@ class Settings {
         if ( isset( $nested['llms_txt'] ) ) {
             ( new LlmsTxtOutput() )->invalidate_cache();
         }
+    }
+
+    /**
+     * Whether a save leaves a stored post type list as it is.
+     *
+     * The default of a post type list depends on the active plugins: it
+     * drops types that are not registered, and Licensio Knowledge Base adds
+     * its articles. While a plugin is inactive, the owner's stored list can
+     * equal the default. Saving it again unchanged must not remove it, or the
+     * owner's choice would be lost when the plugin comes back.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $stored    Stored values of the field's group.
+     * @param string               $key       Field key.
+     * @param mixed                $sanitized Sanitized submitted value.
+     * @param array<string, mixed> $field     Schema field config.
+     *
+     * @return bool True when the stored list is kept unchanged.
+     */
+    private static function keeps_stored_post_types( array $stored, string $key, $sanitized, array $field ): bool {
+        return 'post_type' === ( $field['item_type'] ?? '' )
+            && array_key_exists( $key, $stored )
+            && self::sanitize_field( $key, $stored[ $key ], $field ) === $sanitized;
     }
 
     /**

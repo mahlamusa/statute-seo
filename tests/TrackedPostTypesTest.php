@@ -247,6 +247,40 @@ class TrackedPostTypesTest extends TestCase {
     }
 
     /**
+     * A saved list re-saved while its plugin is inactive survives, so the plugin's type stays untracked when it returns.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_resaving_a_stored_list_while_a_plugin_is_inactive_keeps_it(): void {
+        $this->save( array( 'post', 'page' ) );
+
+        $this->landing_pages = false;
+        $this->save( array( 'post', 'page' ) );
+
+        $this->assertSame( array( 'page', 'post' ), $this->options[ Settings::OPTION_KEY ]['optimization']['post_types'] );
+
+        $this->landing_pages = true;
+        $this->assertSame( array( 'page', 'post' ), TrackedPostTypes::get() );
+    }
+
+    /**
+     * Changing a stored list back to the default still removes it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_changing_a_stored_list_to_the_default_removes_it(): void {
+        $this->save( array( 'post' ) );
+
+        $this->save( array( 'post', 'page', 'e-landing-page' ) );
+
+        $this->assertArrayNotHasKey( 'post_types', $this->options[ Settings::OPTION_KEY ]['optimization'] );
+    }
+
+    /**
      * The order the types were ticked in does not make a default list differ.
      *
      * @since 1.0.0
