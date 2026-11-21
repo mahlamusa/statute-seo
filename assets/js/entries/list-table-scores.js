@@ -190,7 +190,7 @@ function mountBulkBanner(el) {
 function init() {
     hydrate();
     if (CONFIG.restUrl) {
-        createBulkBanner({ restUrl: CONFIG.restUrl, nonce: CONFIG.nonce, mount: mountBulkBanner }).start(Boolean(CONFIG.bulkActive));
+        createBulkBanner({ restUrl: CONFIG.restUrl, nonce: CONFIG.nonce, mount: mountBulkBanner }).start(Boolean(CONFIG.bulkActive), Boolean(CONFIG.reviewWaiting));
     }
 }
 

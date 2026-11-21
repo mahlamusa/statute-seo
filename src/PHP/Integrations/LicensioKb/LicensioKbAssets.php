@@ -9,7 +9,7 @@
 namespace StatuteSeo\Integrations\LicensioKb;
 
 use StatuteSeo\Admin\DrawerAssets;
-use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Optimize\BulkBannerData;
 use StatuteSeo\Utils\AssetVersion;
 
 defined( 'ABSPATH' ) || exit;
@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
  * module type, defer or async.
  *
  * On the Articles app the script also shows the bulk progress banner, so it
- * gets the REST root, a nonce and whether the user has a bulk run recorded.
+ * gets the banner data the Posts list gets ({@see BulkBannerData}).
  *
  * @since 1.0.0
  */
@@ -125,15 +125,7 @@ final class LicensioKbAssets {
         wp_set_script_translations( self::HANDLE, 'statute-seo', STATUTE_SEO_DIR . '/languages' );
 
         if ( 'articles' === $screen ) {
-            wp_localize_script(
-                self::HANDLE,
-                self::BULK_OBJECT,
-                array(
-                    'restUrl'    => rest_url( 'statute-seo/v1/' ),
-                    'nonce'      => wp_create_nonce( 'wp_rest' ),
-                    'bulkActive' => BulkProgress::recorded( get_current_user_id() ),
-                )
-            );
+            wp_localize_script( self::HANDLE, self::BULK_OBJECT, BulkBannerData::for_current_user() );
         }
     }
 }

@@ -9,7 +9,9 @@
  * ends: completed, cancelled, or expired. A user can start a batch while
  * another runs; both are shown. Each batch `kind` (optimize or meta) picks
  * its wording; a finished titles and descriptions run offers its review
- * list. No banner is shown when no operation is in flight.
+ * list. When the user has suggestions waiting from earlier runs, a line
+ * offers the review list too, unless a batch line already does. No banner is
+ * shown when no run is in flight and nothing waits for review.
  *
  * Plain DOM with no Vue, so the Posts list entry and the Licensio Knowledge
  * Base extension script can both bundle it. Each screen says where the
@@ -21,6 +23,7 @@
 import { __, _n, sprintf } from '@wordpress/i18n'
 import { bulkPollDelay } from './bulkPoll'
 import { anyActive, batchesToShow } from './bulkBatches'
+import { BULK_META_REVIEW_EVENT, BULK_STARTED_EVENT } from './bulkEvents'
 
 /**
  * ID of the banner element.
@@ -48,24 +51,6 @@ export const BULK_POLL_MS = 3000
  * @type {string}
  */
 export const KIND_META = 'meta'
-
-/**
- * Window event the drawer app's bulk titles and descriptions dialog sends once it queued a run.
- *
- * @since 1.0.0
- *
- * @type {string}
- */
-export const BULK_STARTED_EVENT = 'statute-seo:bulk-started'
-
-/**
- * Window event the drawer app answers by opening the review list.
- *
- * @since 1.0.0
- *
- * @type {string}
- */
-export const BULK_META_REVIEW_EVENT = 'statute-seo:bulk-meta-review'
 
 /**
  * Post outcomes whose new values were saved (BulkProgress::COMPLETED and CONTENT_KEPT).
@@ -150,8 +135,9 @@ export function savedIds(batch) {
  * @param {function(number[]): *} [options.onSaved] Refreshes the rows of posts that got new values since the last poll.
  *        Without it, a run that saved something offers a page reload instead.
  * @param {Window}   [options.target] Window the banner polls from and listens on.
- * @returns {{poll: function(): Promise<void>, start: function(boolean): void}} The banner: `poll()` checks the status now;
- *          `start( active )` listens for new runs and polls straight away when the server recorded one.
+ * @returns {{poll: function(): Promise<void>, start: function(boolean, boolean): void}} The banner: `poll()` checks the status now;
+ *          `start( active, reviewWaiting )` listens for new runs, polls straight away when the server recorded one and
+ *          offers the review list when suggestions wait.
  */
 export function createBulkBanner({ restUrl, nonce, mount, onSaved = null, target = window }) {
     const doc = target.document
@@ -162,6 +148,8 @@ export function createBulkBanner({ restUrl, nonce, mount, onSaved = null, target
     const cancelErrors = new Map()
     // Post IDs already saved per batch, so only new saves refresh rows; null until the first answer.
     let saved = null
+    // Whether the user has titles and descriptions suggestions waiting for review, from the server at page load.
+    let waiting = false
 
     /**
      * The banner holding one line per batch, created on first use.
@@ -264,7 +252,8 @@ export function createBulkBanner({ restUrl, nonce, mount, onSaved = null, target
             return el
         }
         el = doc.createElement('div')
-        el.className = 'notice statute-seo-bulk-progress'
+        // `inline` keeps WordPress from moving the notice up to the page header marker.
+        el.className = 'notice inline statute-seo-bulk-progress'
         el.dataset.batchId = batchId
         el.style.cssText = 'padding:12px 14px;margin:0 0 8px;'
         el.innerHTML =
@@ -279,6 +268,58 @@ export function createBulkBanner({ restUrl, nonce, mount, onSaved = null, target
 
         addAction(el, 'statute-seo-bulk-progress__cancel', __('Cancel', 'statute-seo'), false, (event) => cancel(batchId, event.currentTarget))
         return el
+    }
+
+    /**
+     * Show the line of the suggestions waiting for review, or take it away.
+     *
+     * It shows while the user has suggestions waiting and no batch line
+     * offers the review list, so the banner never has two Review buttons.
+     * The review dialog reloads the page after any accept or reject, which
+     * brings a fresh `waiting` from the server.
+     *
+     * @since 1.0.0
+     *
+     * @returns {void}
+     */
+    function syncWaiting() {
+        const current = doc.querySelector(`#${BANNER_ID} .statute-seo-bulk-waiting`)
+        const offered = doc.querySelector(`#${BANNER_ID} .statute-seo-bulk-progress .statute-seo-bulk-progress__review`)
+        if (!waiting || offered) {
+            if (current) {
+                current.remove()
+            }
+            return
+        }
+        if (current) {
+            return
+        }
+        // Not a batch line: no `statute-seo-bulk-progress` class, so polls never take it for one.
+        const el = doc.createElement('div')
+        // `inline` keeps WordPress from moving the notice up to the page header marker.
+        el.className = 'notice notice-info inline statute-seo-bulk-waiting'
+        el.style.cssText = 'padding:12px 14px;margin:0 0 8px;'
+        el.innerHTML =
+            '<div class="statute-seo-bulk-progress__row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
+                '<strong class="statute-seo-bulk-progress__title"></strong>' +
+            '</div>'
+        el.querySelector('.statute-seo-bulk-progress__title').textContent = __('New SEO titles and descriptions are waiting for your review', 'statute-seo')
+        ensureBanner().appendChild(el)
+        addReviewAction(el)
+    }
+
+    /**
+     * Take the banner away when it has no line left.
+     *
+     * @since 1.0.0
+     *
+     * @returns {void}
+     */
+    function dropEmptyBanner() {
+        const banner = doc.getElementById(BANNER_ID)
+        if (banner && !banner.children.length) {
+            banner.remove()
+        }
     }
 
     /**
@@ -517,17 +558,12 @@ export function createBulkBanner({ restUrl, nonce, mount, onSaved = null, target
             refreshSaved(batches)
         }
 
-        if (batches.length === 0) {
-            const banner = doc.getElementById(BANNER_ID)
-            if (banner) {
-                banner.remove()
-            }
-            stop()
-            return
+        if (batches.length > 0) {
+            const banner = ensureBanner()
+            batches.forEach((batch) => render(ensureLine(banner, batch.batch_id), batch))
         }
-
-        const banner = ensureBanner()
-        batches.forEach((batch) => render(ensureLine(banner, batch.batch_id), batch))
+        syncWaiting()
+        dropEmptyBanner()
 
         stop()
         if (anyActive(batches)) {
@@ -536,15 +572,18 @@ export function createBulkBanner({ restUrl, nonce, mount, onSaved = null, target
     }
 
     /**
-     * Listen for runs the drawer app queues, and poll now when the server recorded one.
+     * Listen for runs the drawer app queues, poll now when the server recorded one, and offer waiting suggestions.
      *
      * @since 1.0.0
      *
-     * @param {boolean} active Whether the server recorded a bulk run for the user.
+     * @param {boolean} active        Whether the server recorded a bulk run for the user.
+     * @param {boolean} reviewWaiting Whether the user has titles and descriptions suggestions waiting for review.
      * @returns {void}
      */
-    function start(active) {
-        // A bulk run queued from the drawer app's dialog starts the banner without a reload.
+    function start(active, reviewWaiting) {
+        waiting = Boolean(reviewWaiting)
+        syncWaiting()
+        // A bulk run queued from the drawer app's dialogs starts the banner without a reload.
         target.addEventListener(BULK_STARTED_EVENT, () => poll())
         // Only poll when the server flagged a bulk run for this user; avoids a
         // request on every load when nothing is in flight.

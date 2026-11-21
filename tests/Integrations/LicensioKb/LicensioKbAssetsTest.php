@@ -189,7 +189,8 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
 
     /**
      * The Articles app also gets the bulk progress banner data: the REST
-     * root, a nonce and whether the user has a bulk run recorded.
+     * root, a nonce, whether the user has a bulk run recorded and whether
+     * suggestions wait for their review.
      *
      * @since 1.0.0
      *
@@ -213,15 +214,17 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
         Functions\when( 'wp_create_nonce' )->justReturn( 'nonce-1' );
         Functions\when( 'get_current_user_id' )->justReturn( 3 );
         Functions\expect( 'get_transient' )->once()->with( 'statute_seo_bulk_3' )->andReturn( array( 'b-1' => array() ) );
+        Functions\when( 'current_user_can' )->justReturn( false );
         Functions\expect( 'wp_localize_script' )
             ->once()
             ->with(
                 LicensioKbAssets::HANDLE,
                 LicensioKbAssets::BULK_OBJECT,
                 array(
-                    'restUrl'    => 'https://example.test/wp-json/statute-seo/v1/',
-                    'nonce'      => 'nonce-1',
-                    'bulkActive' => true,
+                    'restUrl'       => 'https://example.test/wp-json/statute-seo/v1/',
+                    'nonce'         => 'nonce-1',
+                    'bulkActive'    => true,
+                    'reviewWaiting' => false,
                 )
             );
 

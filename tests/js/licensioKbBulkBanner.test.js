@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 import { BANNER_ID, BULK_POLL_MS } from '@/js/lib/bulkBanner'
+import { BULK_STARTED_EVENT } from '@/js/lib/bulkEvents'
 import { installArticleBulkBanner, mountArticleBanner, rememberContext, refreshRows } from '@/js/integrations/articleBulkBanner'
 import { articleBulkActions } from '@/js/integrations/articleBulkActions'
 
@@ -162,6 +163,35 @@ describe('installArticleBulkBanner', () => {
         expect(line.querySelector('.statute-seo-bulk-progress__review')).not.toBeNull()
         // Rows refresh in place, so no page reload is offered.
         expect(line.querySelector('.statute-seo-bulk-progress__reload')).toBeNull()
+        page.unmount()
+    })
+
+    it('offers the review list in the app page when suggestions wait from an earlier run', () => {
+        const page = articlesPage()
+
+        installArticleBulkBanner({ ...CONFIG, bulkActive: false, reviewWaiting: true })
+
+        const banner = document.getElementById(BANNER_ID)
+        expect(window.fetch).not.toHaveBeenCalled()
+        expect(banner.previousElementSibling.classList.contains('lkb-page__head')).toBe(true)
+        expect(banner.querySelector('.statute-seo-bulk-waiting .statute-seo-bulk-progress__review')).not.toBeNull()
+        page.unmount()
+    })
+
+    it('starts polling as soon as the app queues an optimize run', async () => {
+        const page = articlesPage()
+        window.fetch.mockImplementation(() => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ batches: [{ batch_id: 'o-1', kind: 'optimize', active: true, total: 2, completed: 0, review: 0, failed: 0, content_kept: 0, post_statuses: {} }] }),
+        }))
+        installArticleBulkBanner({ ...CONFIG, bulkActive: false, reviewWaiting: false })
+        expect(document.getElementById(BANNER_ID)).toBeNull()
+
+        window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
+        await settle()
+
+        expect(document.querySelectorAll(`#${BANNER_ID}`)).toHaveLength(1)
+        expect(document.querySelector(`#${BANNER_ID} .statute-seo-bulk-progress__title`).textContent).toBe('Optimizing SEO…')
         page.unmount()
     })
 })

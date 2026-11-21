@@ -10,7 +10,7 @@
  * @since 1.0.0
  */
 import { BULK_META_ACTION } from '../constants'
-import { REVIEW_EVENT } from '@/js/bulk-meta/bulkMeta'
+import { BULK_META_REVIEW_EVENT } from '@/js/lib/bulkEvents'
 import { openBulkMetaGenerate, openBulkMetaReview } from '@/js/bulk-meta/useBulkMetaDialog'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { isFilterSubmit } from '@/js/lib/filterSubmit'
@@ -38,7 +38,7 @@ export async function openBulkMeta(postIds) {
  * @returns {void}
  */
 export function installBulkMetaTrigger() {
-    window.addEventListener(REVIEW_EVENT, () => openBulkMetaReview())
+    window.addEventListener(BULK_META_REVIEW_EVENT, () => openBulkMetaReview())
 
     const form = document.getElementById('posts-filter')
     if (!form) return

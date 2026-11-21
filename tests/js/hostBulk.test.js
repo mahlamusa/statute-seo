@@ -16,7 +16,7 @@ const { message } = await import('ant-design-vue')
 const { AUDIT_BATCH, HOST_BULK_EVENT, auditNotice, installHostBulkTrigger, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
 const { closeOptimizeScope, useOptimizeScope } = await import('@/js/seo-drawer/optimize/useOptimizeScope')
 const { closeBulkMetaDialog, useBulkMetaDialog } = await import('@/js/bulk-meta/useBulkMetaDialog')
-const { STARTED_EVENT } = await import('@/js/bulk-meta/bulkMeta')
+const { BULK_STARTED_EVENT: STARTED_EVENT } = await import('@/js/lib/bulkEvents')
 const { closeCloudDialog, useCloudDialogs } = await import('@/js/cloud/cloudDialogs')
 const { useCloudContext } = await import('@/js/cloud/cloudContext')
 const { requestBulk } = await import('@/js/integrations/articleBulkActions')
@@ -88,6 +88,35 @@ describe('optimize', () => {
         expect(api.bulkOptimizePosts).toHaveBeenCalledWith([4, 9], ['content'], false)
         expect(message.success).toHaveBeenCalledWith('2 posts queued for SEO optimization. 1 post skipped: nothing to optimize.')
         expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('tells the window a run started once posts are queued, so the progress banner shows it at once', async () => {
+        install()
+        cloudState({})
+        const started = vi.fn()
+        window.addEventListener(STARTED_EVENT, started)
+        api.bulkOptimizePosts.mockResolvedValueOnce({ queued: 2 })
+
+        await requestBulk('optimize', [4, 9], vi.fn())
+        expect(started).not.toHaveBeenCalled()
+        await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
+
+        expect(started).toHaveBeenCalledTimes(1)
+        window.removeEventListener(STARTED_EVENT, started)
+    })
+
+    it('sends no started event when nothing was queued', async () => {
+        install()
+        cloudState({})
+        const started = vi.fn()
+        window.addEventListener(STARTED_EVENT, started)
+        api.bulkOptimizePosts.mockResolvedValueOnce({ queued: 0, skipped: 2 })
+
+        await requestBulk('optimize', [4, 9], vi.fn())
+        await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
+
+        expect(started).not.toHaveBeenCalled()
+        window.removeEventListener(STARTED_EVENT, started)
     })
 
     it('opens the Connect dialog and settles when the site is not connected', async () => {

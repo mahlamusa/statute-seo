@@ -144,6 +144,71 @@ class BulkMetaSuggestions {
     }
 
     /**
+     * Whether the current user has suggestions waiting on a post they may edit.
+     *
+     * A cheap check for the screens that offer the review list: at most one
+     * query per group of post types, each reading only post IDs with the
+     * suggestion key. Covers the post types the review list covers. On a type
+     * where the user may not edit others' posts, only their own posts are
+     * read. Each found post is checked with `edit_post`, as the review list
+     * does; only the first PAGE_SIZE posts of each group are checked.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when at least one post with suggestions is editable by the user.
+     */
+    public function has_pending(): bool {
+        $all_posts = array();
+        $own_posts = array();
+        foreach ( TrackedPostTypes::get() as $post_type ) {
+            $type = get_post_type_object( $post_type );
+            if ( ! $type || ! current_user_can( $type->cap->edit_posts ) ) {
+                continue;
+            }
+            if ( current_user_can( $type->cap->edit_others_posts ) ) {
+                $all_posts[] = $post_type;
+            } else {
+                $own_posts[] = $post_type;
+            }
+        }
+
+        $groups = array();
+        if ( ! empty( $all_posts ) ) {
+            $groups[] = array( 'post_type' => $all_posts );
+        }
+        if ( ! empty( $own_posts ) ) {
+            $groups[] = array(
+                'post_type' => $own_posts,
+                'author'    => get_current_user_id(),
+            );
+        }
+
+        foreach ( $groups as $group ) {
+            $ids = get_posts(
+                array_merge(
+                    $group,
+                    array(
+                        'post_status'    => 'any',
+                        'posts_per_page' => self::PAGE_SIZE,
+                        'fields'         => 'ids',
+                        'no_found_rows'  => true,
+                        'orderby'        => 'none',
+                        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only posts with pending suggestions carry the key.
+                        'meta_key'       => self::META_KEY,
+                    )
+                )
+            );
+            foreach ( $ids as $post_id ) {
+                if ( current_user_can( 'edit_post', (int) $post_id ) ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * One page of the posts with suggestions the current user may edit, most recently modified first.
      *
      * Covers the post types with SEO enabled, the only ones the bulk tool

@@ -49,7 +49,7 @@ import { __, _n, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import BulkMetaForm from './BulkMetaForm.vue'
 import BulkMetaReview from './BulkMetaReview.vue'
-import { STARTED_EVENT } from '@/js/bulk-meta/bulkMeta'
+import { BULK_STARTED_EVENT } from '@/js/lib/bulkEvents'
 import { closeBulkMetaDialog, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import '@/css/z-index.css'
 
@@ -132,7 +132,7 @@ function onQueued(result) {
     const queued = Number((result && result.queued) || 0)
     /* translators: %d: number of posts queued */
     message.success(sprintf( _n( '%d post queued for titles and descriptions.', '%d posts queued for titles and descriptions.', queued, 'statute-seo' ), queued ))
-    window.dispatchEvent(new CustomEvent(STARTED_EVENT))
+    window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
     close()
 }
 

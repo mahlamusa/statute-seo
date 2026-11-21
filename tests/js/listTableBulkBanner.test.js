@@ -6,7 +6,8 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BANNER_ID, BULK_STARTED_EVENT } from '@/js/lib/bulkBanner'
+import { BANNER_ID } from '@/js/lib/bulkBanner'
+import { BULK_STARTED_EVENT } from '@/js/lib/bulkEvents'
 
 /**
  * Load the list table entry on a Posts list page.
@@ -54,5 +55,14 @@ describe('Posts list bulk progress banner', () => {
     it('does not show a run that ended before the page loaded', async () => {
         await load({ restUrl: '/wp-json/statute-seo/v1/', nonce: 'n', bulkActive: true }, [{ ...running[0], active: false }])
         expect(document.getElementById(BANNER_ID)).toBeNull()
+    })
+
+    it('offers the review list when suggestions wait, with no status request', async () => {
+        await load({ restUrl: '/wp-json/statute-seo/v1/', nonce: 'n', bulkActive: false, reviewWaiting: true }, running)
+
+        const banner = document.getElementById(BANNER_ID)
+        expect(window.fetch).not.toHaveBeenCalled()
+        expect(banner.previousElementSibling.classList.contains('wp-header-end')).toBe(true)
+        expect(banner.querySelector('.statute-seo-bulk-waiting .statute-seo-bulk-progress__review')).not.toBeNull()
     })
 })

@@ -53,24 +53,6 @@ export function bulkMetaFieldOptions() {
 export const BULK_META_MODES = Object.freeze({ EMPTY: 'empty', FAILING: 'failing' })
 
 /**
- * Window event the drawer app answers by opening the review dialog.
- *
- * @since 1.0.0
- *
- * @type {string}
- */
-export const REVIEW_EVENT = 'statute-seo:bulk-meta-review'
-
-/**
- * Window event that tells the Posts list progress banner a batch started.
- *
- * @since 1.0.0
- *
- * @type {string}
- */
-export const STARTED_EVENT = 'statute-seo:bulk-started'
-
-/**
  * Credits a run costs: one per-post price for each post sent.
  *
  * @since 1.0.0

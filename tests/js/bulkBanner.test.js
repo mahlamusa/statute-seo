@@ -6,11 +6,10 @@
  * @since 1.0.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BULK_META_REVIEW_EVENT, BULK_STARTED_EVENT } from '@/js/lib/bulkEvents'
 import {
     BANNER_ID,
-    BULK_META_REVIEW_EVENT,
     BULK_POLL_MS,
-    BULK_STARTED_EVENT,
     bulkText,
     createBulkBanner,
     reviewText,
@@ -130,7 +129,7 @@ describe('texts', () => {
 describe('createBulkBanner', () => {
     it('does not poll when no run is recorded, and polls once a run starts', async () => {
         statuses({ batches: [batch()] })
-        banner().start(false)
+        banner().start(false, false)
         expect(window.fetch).not.toHaveBeenCalled()
 
         window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
@@ -146,7 +145,7 @@ describe('createBulkBanner', () => {
             { batches: [batch({ completed: 2, post_statuses: { 1: 'completed', 2: 'completed' } }), batch({ batch_id: 'b-2', kind: 'optimize', total: 2, active: false, completed: 2 })] },
             { batches: [batch({ active: false, completed: 3, review: 1 }), batch({ batch_id: 'b-2', kind: 'optimize', total: 2, active: false, completed: 2 })] }
         )
-        banner().start(true)
+        banner().start(true, false)
         await settle()
 
         const el = document.getElementById(BANNER_ID)
@@ -186,7 +185,7 @@ describe('createBulkBanner', () => {
 
     it('never shows a batch that ended before the page loaded, and removes the banner when nothing is left', async () => {
         statuses({ batches: [batch({ active: false, completed: 4 })] })
-        banner().start(true)
+        banner().start(true, false)
         await settle()
 
         expect(document.getElementById(BANNER_ID)).toBeNull()
@@ -199,7 +198,7 @@ describe('createBulkBanner', () => {
             { batches: [batch({ completed: 2, review: 1, post_statuses: { 7: 'completed', 8: 'completed', 9: 'review' } })] },
             { batches: [batch({ active: false, completed: 3, review: 1, post_statuses: { 7: 'completed', 8: 'completed', 9: 'review', 10: 'completed' } })] }
         )
-        banner({ onSaved }).start(true)
+        banner({ onSaved }).start(true, false)
         await settle()
 
         // The rows were loaded after article 7 was saved.
@@ -221,7 +220,7 @@ describe('createBulkBanner', () => {
             { batches: [] },
             { batches: [batch({ completed: 2, post_statuses: { 1: 'completed', 2: 'completed' } })] }
         )
-        banner({ onSaved }).start(true)
+        banner({ onSaved }).start(true, false)
         await settle()
 
         window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
@@ -233,7 +232,7 @@ describe('createBulkBanner', () => {
     it('backs off on failed polls and then tells the user to reload', async () => {
         statuses({ batches: [batch()] }, new Error('offline'), new Error('offline'), new Error('offline'))
         vi.spyOn(console, 'warn').mockImplementation(() => {})
-        banner().start(true)
+        banner().start(true, false)
         await settle()
 
         await vi.advanceTimersByTimeAsync(BULK_POLL_MS)
@@ -247,7 +246,7 @@ describe('createBulkBanner', () => {
 
     it('cancels one batch and shows why a cancel failed', async () => {
         statuses({ batches: [batch()] })
-        banner().start(true)
+        banner().start(true, false)
         await settle()
 
         window.fetch.mockImplementationOnce(() => Promise.resolve(answer({ message: 'Statute Cloud is busy.' }, false)))
@@ -264,7 +263,7 @@ describe('createBulkBanner', () => {
 
     it('says what a cancel did once the batch is cancelled', async () => {
         statuses({ batches: [batch()] }, { batches: [batch({ active: false, cancelled: true, cancel_message: '3 posts refunded.' })] })
-        banner().start(true)
+        banner().start(true, false)
         await settle()
         await vi.advanceTimersByTimeAsync(BULK_POLL_MS)
 
@@ -276,7 +275,7 @@ describe('createBulkBanner', () => {
     it('mounts the banner again when the page dropped it', async () => {
         statuses({ batches: [batch()] }, { batches: [batch({ completed: 1 })] })
         const mount = vi.fn((el) => document.body.appendChild(el))
-        banner({ mount }).start(true)
+        banner({ mount }).start(true, false)
         await settle()
         document.getElementById(BANNER_ID).remove()
 
@@ -284,5 +283,63 @@ describe('createBulkBanner', () => {
 
         expect(mount).toHaveBeenCalledTimes(2)
         expect(text(lines()[0])).toBe('1 of 4 posts done')
+    })
+})
+
+describe('suggestions waiting for review', () => {
+    const waitingLine = () => document.querySelector(`#${BANNER_ID} .statute-seo-bulk-waiting`)
+    const reviewButtons = () => document.querySelectorAll(`#${BANNER_ID} .statute-seo-bulk-progress__review`)
+
+    it('offers the review list at once, with no status request, when suggestions wait', () => {
+        const opened = vi.fn()
+        window.addEventListener(BULK_META_REVIEW_EVENT, opened)
+        banner().start(false, true)
+
+        expect(window.fetch).not.toHaveBeenCalled()
+        expect(document.getElementById(BANNER_ID).getAttribute('role')).toBe('status')
+        expect(waitingLine().textContent).toContain('New SEO titles and descriptions are waiting for your review')
+        expect(lines()).toHaveLength(0)
+        // `inline`, so WordPress does not move the notice up to the page header marker.
+        expect(waitingLine().classList.contains('inline')).toBe(true)
+
+        const review = waitingLine().querySelector('button.statute-seo-bulk-progress__review')
+        expect(review.type).toBe('button')
+        review.click()
+        expect(opened).toHaveBeenCalledTimes(1)
+        window.removeEventListener(BULK_META_REVIEW_EVENT, opened)
+    })
+
+    it('shows no banner when nothing runs and nothing waits', () => {
+        banner().start(false, false)
+        expect(document.getElementById(BANNER_ID)).toBeNull()
+    })
+
+    it('keeps the waiting line next to a running batch, and through a poll with no batch', async () => {
+        statuses({ batches: [batch()] }, { batches: [] })
+        banner().start(true, true)
+        await settle()
+
+        expect(lines()).toHaveLength(1)
+        expect(lines()[0].classList.contains('inline')).toBe(true)
+        expect(waitingLine()).not.toBeNull()
+
+        window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
+        await settle()
+
+        expect(waitingLine()).not.toBeNull()
+        expect(document.getElementById(BANNER_ID)).not.toBeNull()
+    })
+
+    it('gives way to a finished batch that offers the review list, so only one Review button shows', async () => {
+        statuses({ batches: [batch()] }, { batches: [batch({ active: false, completed: 2, review: 2 })] })
+        banner().start(true, true)
+        await settle()
+        expect(reviewButtons()).toHaveLength(1)
+
+        await vi.advanceTimersByTimeAsync(BULK_POLL_MS)
+
+        expect(waitingLine()).toBeNull()
+        expect(reviewButtons()).toHaveLength(1)
+        expect(button(lines()[0], 'review')).not.toBeNull()
     })
 })

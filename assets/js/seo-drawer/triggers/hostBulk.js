@@ -9,7 +9,8 @@
  * puts a promise on `detail.result`:
  *
  * - `optimize` opens the optimize scope modal, or the Connect dialog, and
- *   resolves once it is open; the confirmed optimize is queued through REST.
+ *   resolves once it is open; the confirmed optimize is queued through REST
+ *   and starts the screen's progress banner (lib/bulkBanner.js).
  * - `meta` opens the bulk titles and descriptions dialog, or the Connect
  *   dialog, and resolves once it is open. The screen shows the progress of
  *   a queued run itself, with the Posts list progress banner
@@ -29,7 +30,7 @@
 import { watch } from 'vue'
 import { _n, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
-import { STARTED_EVENT } from '@/js/bulk-meta/bulkMeta'
+import { BULK_STARTED_EVENT } from '@/js/lib/bulkEvents'
 import { useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import { bulkAuditPosts } from '../api'
 import { openPostsOptimize } from '../optimize/openOptimize'
@@ -90,6 +91,10 @@ export function optimizeNotice(result) {
 /**
  * Open the optimize scope modal, or the Connect dialog, for the posts.
  *
+ * Once posts are queued, the window hears the started event, as after a
+ * titles and descriptions run, so the screen's progress banner shows the run
+ * straight away.
+ *
  * @since 1.0.0
  *
  * @param {number[]} ids      Selected posts.
@@ -100,6 +105,7 @@ async function optimize(ids, onQueued) {
     await openPostsOptimize(ids, (result) => {
         const notice = optimizeNotice(result)
         if (notice) message.success(notice)
+        if (Number((result && result.queued) || 0) > 0) window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
         onQueued()
     })
 }
@@ -123,10 +129,10 @@ async function meta(ids, onQueued) {
 
     const dialog = useBulkMetaDialog()
     const listener = () => onQueued()
-    window.addEventListener(STARTED_EVENT, listener)
+    window.addEventListener(BULK_STARTED_EVENT, listener)
     const stop = watch(() => dialog.view, (view) => {
         if (view) return
-        window.removeEventListener(STARTED_EVENT, listener)
+        window.removeEventListener(BULK_STARTED_EVENT, listener)
         stop()
     })
 }
