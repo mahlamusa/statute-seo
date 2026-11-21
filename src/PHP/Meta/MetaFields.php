@@ -11,34 +11,35 @@ defined( 'ABSPATH' ) || exit;
 class MetaFields {
 
     /**
-     * Register all SEO meta keys with WordPress (post, term, user).
+     * Priority of the term meta registration on `init`.
+     *
+     * Last, so every taxonomy other plugins register on `init` exists.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const TERM_META_PRIORITY = PHP_INT_MAX;
+
+    /**
+     * Register the SEO post and user meta keys, and hook the term meta keys.
      *
      * Runs on plugins_loaded, before translations may load, so it must not
      * read the merged settings: they build the translated settings schema.
+     * Term meta waits for the end of `init`, because plugins register their
+     * taxonomies on `init`, after plugins_loaded.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public static function register(): void {
-        $string_sanitize   = function ( $value ) {
-            return is_string( $value ) ? sanitize_text_field( $value ) : '';
-        };
-        $textarea_sanitize = function ( $value ) {
-            return is_string( $value ) ? sanitize_textarea_field( $value ) : '';
-        };
-        $url_sanitize      = function ( $value ) {
-            return is_string( $value ) ? esc_url_raw( $value ) : '';
-        };
-        $array_sanitize    = function ( $value ) {
-            if ( ! is_array( $value ) ) {
-                return array();
-            }
-            return array_map( 'sanitize_text_field', array_values( $value ) );
-        };
-        $bool_sanitize     = function ( $value ) {
-            return (bool) $value;
-        };
+        $sanitizers        = self::sanitizers();
+        $string_sanitize   = $sanitizers['string'];
+        $textarea_sanitize = $sanitizers['textarea'];
+        $url_sanitize      = $sanitizers['url'];
+        $array_sanitize    = $sanitizers['array'];
+        $bool_sanitize     = $sanitizers['bool'];
 
         $post_meta_keys = array(
             '_statute_seo_title'                => array(
@@ -263,20 +264,60 @@ class MetaFields {
 
         }
 
-        self::register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize, $bool_sanitize );
         self::register_user_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize );
+
+        add_action( 'init', array( __CLASS__, 'register_term_meta' ), self::TERM_META_PRIORITY );
+    }
+
+    /**
+     * The shared meta sanitizers, keyed by kind.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, callable> The `string`, `textarea`, `url`, `array` and `bool` sanitizers.
+     */
+    private static function sanitizers(): array {
+        return array(
+            'string'   => function ( $value ) {
+                return is_string( $value ) ? sanitize_text_field( $value ) : '';
+            },
+            'textarea' => function ( $value ) {
+                return is_string( $value ) ? sanitize_textarea_field( $value ) : '';
+            },
+            'url'      => function ( $value ) {
+                return is_string( $value ) ? esc_url_raw( $value ) : '';
+            },
+            'array'    => function ( $value ) {
+                if ( ! is_array( $value ) ) {
+                    return array();
+                }
+                return array_map( 'sanitize_text_field', array_values( $value ) );
+            },
+            'bool'     => function ( $value ) {
+                return (bool) $value;
+            },
+        );
     }
 
     /**
      * Register term meta keys (title, description, focus_keywords, canonical, robots, social, breadcrumb_title).
      *
-     * @param callable $string_sanitize   String sanitizer.
-     * @param callable $textarea_sanitize Textarea sanitizer.
-     * @param callable $url_sanitize      URL sanitizer.
-     * @param callable $array_sanitize    Array sanitizer.
-     * @param callable $bool_sanitize     Boolean sanitizer.
+     * Registered for every public taxonomy, including the ones other plugins
+     * register on `init`, so each key gets its sanitizer whichever taxonomy
+     * the term is in. Hooked on `init` by {@see MetaFields::register()}.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
-    private static function register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize, $bool_sanitize ): void {
+    public static function register_term_meta(): void {
+        $sanitizers        = self::sanitizers();
+        $string_sanitize   = $sanitizers['string'];
+        $textarea_sanitize = $sanitizers['textarea'];
+        $url_sanitize      = $sanitizers['url'];
+        $array_sanitize    = $sanitizers['array'];
+        $bool_sanitize     = $sanitizers['bool'];
+
         $term_keys  = array(
             '_statute_seo_title'                => array(
                 'type'     => 'string',
