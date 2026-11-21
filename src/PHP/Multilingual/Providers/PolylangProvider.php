@@ -149,7 +149,7 @@ class PolylangProvider extends AbstractProvider {
 
         $polylang = PLL();
         $link     = get_post_type_archive_link( $post_type );
-        if ( ! isset( $polylang->links, $polylang->model ) || ! method_exists( $polylang->links, 'get_translation_url' ) || ! is_string( $link ) || '' === $link ) {
+        if ( ! isset( $polylang->links, $polylang->links_model, $polylang->model ) || ! method_exists( $polylang->links, 'get_translation_url' ) || ! is_string( $link ) || '' === $link ) {
             return array();
         }
 
@@ -164,7 +164,7 @@ class PolylangProvider extends AbstractProvider {
             if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result = $this->add_translation( $result, $code, 0, $this->without_request_args( $url, $link ), $slug === $default );
+            $result = $this->add_translation( $result, $code, 0, $this->without_request_args( $url, (string) $polylang->links_model->switch_language_in_link( $link, $language ) ), $slug === $default );
         }
 
         return $result;
@@ -180,7 +180,7 @@ class PolylangProvider extends AbstractProvider {
      * @since 1.0.0
      *
      * @param string $url  Translation URL built from the requested URL.
-     * @param string $link Archive link of the post type in the current language.
+     * @param string $link Archive link of the post type in the translation's language.
      *
      * @return string The URL without the request's own query arguments.
      */
