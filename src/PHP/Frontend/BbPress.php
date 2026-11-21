@@ -15,24 +15,28 @@ defined( 'ABSPATH' ) || exit;
 class BbPress {
 
     /**
-     * Get the title template for the current forum or topic page.
+     * Get the title template for a forum or topic.
      *
      * Reads the forum and topic title formats from the bbPress settings so
-     * the document title follows them. Returns an empty string on any other
-     * page, when the module is off or when bbPress is not active.
+     * the document title follows them. The post type decides the format, so
+     * the SEO audit resolves the same title as the forum or topic page.
+     * Returns an empty string for any other post, when the module is off or
+     * when bbPress is not active.
      *
      * @since 1.0.0
      *
+     * @param WP_Post $post The post.
+     *
      * @return string Title template with variables, or an empty string.
      */
-    public static function get_title_template(): string {
-        if ( ! function_exists( 'bbp_is_single_forum' ) || ! ModuleRegistry::is_enabled( 'bbpress' ) ) {
+    public static function get_title_template( WP_Post $post ): string {
+        if ( ! function_exists( 'bbp_get_forum_post_type' ) || ! ModuleRegistry::is_enabled( 'bbpress' ) ) {
             return '';
         }
 
-        if ( bbp_is_single_forum() ) {
+        if ( bbp_get_forum_post_type() === $post->post_type ) {
             $template = Settings::get( 'bbpress', 'forum_title', '' );
-        } elseif ( bbp_is_single_topic() ) {
+        } elseif ( bbp_get_topic_post_type() === $post->post_type ) {
             $template = Settings::get( 'bbpress', 'topic_title', '' );
         } else {
             return '';
@@ -118,8 +122,14 @@ class BbPress {
     /**
      * Add QAPage schema for bbPress topics.
      *
+     * A password protected topic gets none: the question and answers are
+     * the topic and reply text, which sit behind the password.
+     *
+     * @since 1.0.0
+     *
      * @param array $graph Schema graph items.
-     * @return array
+     *
+     * @return array Graph with the QAPage added.
      */
     public function add_qa_page_schema( array $graph ): array {
         if ( ! $this->is_bbpress() || ! bbp_is_single_topic() ) {
@@ -131,7 +141,7 @@ class BbPress {
         }
 
         $post = get_queried_object();
-        if ( ! $post instanceof WP_Post ) {
+        if ( ! $post instanceof WP_Post || ProtectedPost::is_protected( $post ) ) {
             return $graph;
         }
 

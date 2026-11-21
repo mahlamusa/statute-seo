@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Services\DrawerAccess;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -37,7 +38,7 @@ class ClassicEditorTrigger {
      * @return void
      */
     public function render( WP_Post $post ): void {
-        if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+        if ( ! DrawerAccess::can_open_post( (int) $post->ID ) ) {
             return;
         }
 

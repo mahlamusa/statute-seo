@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\TrackedPostTypes;
 use WP_Query;
 
@@ -204,13 +205,15 @@ class PostListTableColumns {
      * The chip mirrors the dashboard's ScoreChip component: a small SVG ring
      * with a band-tinted background and a label ("Excellent", "Good", "Needs
      * work", "Poor", "Critical", "No data"). The whole chip is the drawer
-     * trigger for that row when the user can edit the post.
+     * trigger for that row when the user may open the drawer for the post
+     * ({@see DrawerAccess::can_open_post()}); everyone else gets a read-only chip.
      *
      * The chip is wrapped in a hydration container so the list-table-scores
      * JS entry can batch un-scored rows into a single REST call against
      * `/statute-seo/v1/checks/page`. Posts with a cached score render
-     * immediately (no flash); posts without one start as the neutral "No
-     * data" chip and update asynchronously.
+     * immediately (no flash); posts without one, or with one from an older
+     * audit engine version, start as the neutral "No data" chip and update
+     * asynchronously.
      *
      * @since 1.0.0
      *
@@ -219,10 +222,10 @@ class PostListTableColumns {
      * @return void
      */
     private function render_score( int $post_id ): void {
-        $can_edit      = current_user_can( 'edit_post', $post_id );
-        $stored_score  = get_post_meta( $post_id, '_statute_seo_score', true );
-        $needs_hydrate = ( '' === $stored_score || ! is_numeric( $stored_score ) ) ? '1' : '0';
-        $renderer_html = ( new ScoreChipRenderer() )->render( $post_id, 'post', $can_edit );
+        $can_edit      = DrawerAccess::can_open_post( $post_id );
+        $renderer      = new ScoreChipRenderer();
+        $needs_hydrate = null === $renderer->resolve_score( $post_id, 'post' ) ? '1' : '0';
+        $renderer_html = $renderer->render( $post_id, 'post', $can_edit );
 
         printf(
             '<span class="statute-seo-page-score" data-id="%1$d" data-type="post" data-needs-hydration="%2$s">%3$s</span>',

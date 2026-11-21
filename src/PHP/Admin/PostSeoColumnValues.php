@@ -9,7 +9,7 @@
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\Frontend\LinkCounter;
-use StatuteSeo\Utils\TitleTemplate;
+use StatuteSeo\Frontend\PostSeoMeta;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -36,7 +36,7 @@ class PostSeoColumnValues {
     public const DESC_TRUNCATE = 60;
 
     /**
-     * The SEO title: the custom title or the global template, with variables resolved.
+     * The SEO title the post's page outputs.
      *
      * @since 1.0.0
      *
@@ -45,17 +45,11 @@ class PostSeoColumnValues {
      * @return string The title.
      */
     public function title( WP_Post $post ): string {
-        $title = get_post_meta( $post->ID, '_statute_seo_title', true );
-
-        if ( is_string( $title ) && '' !== $title ) {
-            return TitleTemplate::resolve_title_template( $title, $post );
-        }
-
-        return TitleTemplate::resolve_title( $post );
+        return PostSeoMeta::title( $post );
     }
 
     /**
-     * The meta description: the custom one or the global template, resolved and cut to DESC_TRUNCATE characters.
+     * The meta description the post's page outputs, cut to DESC_TRUNCATE characters.
      *
      * @since 1.0.0
      *
@@ -64,10 +58,7 @@ class PostSeoColumnValues {
      * @return string The description, ending in an ellipsis when it was cut.
      */
     public function description( WP_Post $post ): string {
-        $desc      = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
-        $formatted = is_string( $desc ) && '' !== $desc
-            ? TitleTemplate::resolve_description_template( $desc, $post )
-            : TitleTemplate::resolve_description( $post );
+        $formatted = PostSeoMeta::description( $post );
 
         return mb_strlen( $formatted ) > self::DESC_TRUNCATE
             ? mb_substr( $formatted, 0, self::DESC_TRUNCATE ) . '…'

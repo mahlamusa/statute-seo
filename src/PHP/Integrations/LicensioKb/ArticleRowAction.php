@@ -8,14 +8,19 @@
 
 namespace StatuteSeo\Integrations\LicensioKb;
 
+use StatuteSeo\RoleManager\AiActionsCapability;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Declares the Edit SEO row action on the KB Articles app.
  *
- * The action keeps KB's default capability for the Articles app. The Posts
- * list rule (the user may edit that post) is the script handler's per-row
- * visible check, from the row's edit link that KB fills only for those rows.
+ * The drawer's routes need the Content Optimizer capability or
+ * manage_options, so the action is declared with that rule's meta
+ * capability and KB leaves it out for everyone else. The Posts list rule
+ * (the user may edit that post) is the script handler's per-row visible
+ * check, from the row's edit link that KB fills only for those rows. It does
+ * not read the SEO cells, which KB fills only while their columns show.
  *
  * @since 1.0.0
  */
@@ -43,7 +48,10 @@ final class ArticleRowAction {
         $registry->add_row_action(
             'articles',
             self::KEY,
-            array( 'label' => __( 'Edit SEO', 'statute-seo' ) )
+            array(
+                'label'      => __( 'Edit SEO', 'statute-seo' ),
+                'capability' => AiActionsCapability::NAME,
+            )
         );
     }
 }

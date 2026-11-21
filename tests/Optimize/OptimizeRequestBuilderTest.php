@@ -231,6 +231,22 @@ class OptimizeRequestBuilderTest extends TestCase {
     }
 
     /**
+     * A password protected post is refused before its body is read.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refuses_password_protected_post(): void {
+        $post                = $this->post();
+        $post->post_password = 'secret';
+
+        $result = ( new OptimizeRequestBuilder() )->build( $post, $this->audit( array( 'passive_voice' ) ), OptimizeMetrics::group_keys() );
+
+        $this->assertSame( 'password_protected', $result->get_error_code() );
+    }
+
+    /**
      * A post over the content size limit is refused locally.
      *
      * @return void

@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Utils;
 
+use StatuteSeo\Frontend\ProtectedPost;
 use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Settings;
 use WP_Post;
@@ -296,7 +297,8 @@ final class TitleTemplate {
      *
      * Falls back to a trimmed post-content excerpt when the post itself has
      * no `post_excerpt` set, mirroring what WordPress core does for feed
-     * descriptions.
+     * descriptions. A password protected post gives an empty excerpt, so
+     * its body never reaches a description.
      *
      * @since 1.0.0
      *
@@ -306,10 +308,11 @@ final class TitleTemplate {
      * @return array<string, string>
      */
     private static function description_vars( WP_Post $post, string $template ): array {
-        if ( '' !== trim( (string) $post->post_excerpt ) ) {
-            $excerpt = wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ) );
+        $excerpt = ProtectedPost::excerpt( $post );
+        if ( '' !== trim( $excerpt ) ) {
+            $excerpt = wp_strip_all_tags( strip_shortcodes( $excerpt ) );
         } else {
-            $excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 30 );
+            $excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( ProtectedPost::content( $post ) ) ), 30 );
         }
         $sitename = self::site_name();
         $tagline  = get_bloginfo( 'description', 'display' );

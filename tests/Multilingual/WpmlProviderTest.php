@@ -150,4 +150,67 @@ class WpmlProviderTest extends TestCase {
 
         $this->assertSame( 'https://example.com/?cat=12', $translations['de-DE']['url'] );
     }
+
+    /**
+     * A translated post type archive maps to every active language.
+     *
+     * Formal German shares `de-DE` with German, so the default German takes it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_archive_maps_active_languages(): void {
+        Filters\expectApplied( 'wpml_default_language' )->andReturn( 'de-formal' );
+        Filters\expectApplied( 'wpml_is_translated_post_type' )->andReturn( true );
+        Filters\expectApplied( 'wpml_permalink' )->andReturnUsing(
+            static function ( $url, $code ) {
+                return $url . $code . '/';
+            }
+        );
+        Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/docs/' );
+
+        $translations = ( new WpmlProvider() )->get_post_type_archive_translations( 'docs', 1 );
+
+        $this->assertSame(
+            array(
+                'en-US' => array(
+                    'id'  => 0,
+                    'url' => 'https://example.com/docs/en/',
+                ),
+                'de-DE' => array(
+                    'id'  => 0,
+                    'url' => 'https://example.com/docs/de-formal/',
+                ),
+            ),
+            $translations
+        );
+    }
+
+    /**
+     * A post type WPML does not translate gets no alternates.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_untranslated_post_type_archive_has_no_alternates(): void {
+        Filters\expectApplied( 'wpml_is_translated_post_type' )->andReturn( false );
+
+        $this->assertSame( array(), ( new WpmlProvider() )->get_post_type_archive_translations( 'docs', 1 ) );
+    }
+
+    /**
+     * Page 2 and later of a post type archive get no alternates, because WPML cannot count each language's posts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_paged_post_type_archive_has_no_alternates(): void {
+        Filters\expectApplied( 'wpml_is_translated_post_type' )->andReturn( true );
+        Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/docs/' );
+
+        $this->assertSame( array(), ( new WpmlProvider() )->get_post_type_archive_translations( 'docs', 11 ) );
+    }
 }

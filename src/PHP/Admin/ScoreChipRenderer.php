@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Utils\ScoreBands;
 
 defined( 'ABSPATH' ) || exit;
@@ -34,7 +35,7 @@ class ScoreChipRenderer {
      *
      * @param int    $object_id Object ID (post, user, or term).
      * @param string $type      Object type ("post" | "user" | "term").
-     * @param bool   $can_edit  Whether the current user can edit; controls
+     * @param bool   $can_edit  Whether the current user may open the drawer; controls
      *                         whether the chip is a clickable trigger or a
      *                         read-only pill.
      *
@@ -89,7 +90,9 @@ class ScoreChipRenderer {
      * Compute the displayable score for an object.
      *
      * Posts have a 0-100 weighted audit score persisted by AuditEngine via
-     * `_statute_seo_score` meta. Users and terms have no audit engine, so
+     * `_statute_seo_score` meta. A score from an older audit engine version
+     * counts as none, so the lists audit the post again through the lazy
+     * checks. Users and terms have no audit engine, so
      * we surface a simple meta-completeness percentage instead: 100% when
      * both SEO title and meta description are set, 50% when only one is
      * set, 0% when neither.
@@ -103,8 +106,9 @@ class ScoreChipRenderer {
      */
     public function resolve_score( int $object_id, string $type ): ?int {
         if ( 'post' === $type ) {
-            $raw = get_post_meta( $object_id, '_statute_seo_score', true );
-            if ( ! is_numeric( $raw ) ) {
+            $raw   = get_post_meta( $object_id, '_statute_seo_score', true );
+            $audit = AuditMetaStore::read( $object_id );
+            if ( ! is_numeric( $raw ) || null === $audit || ! AuditMetaStore::is_current( $audit ) ) {
                 return null;
             }
             return max( 0, min( 100, (int) $raw ) );

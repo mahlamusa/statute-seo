@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Sitemap;
 
+use StatuteSeo\Frontend\ProtectedPost;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\ExcludedIds;
 use WP_Post;
@@ -234,7 +235,7 @@ class SitemapGenerator {
         $thumb_id         = $include_featured && has_post_thumbnail( $post->ID ) ? (int) get_post_thumbnail_id( $post->ID ) : 0;
 
         $content_images = array();
-        if ( preg_match_all( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $post->post_content, $matches, PREG_SET_ORDER ) ) {
+        if ( preg_match_all( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', ProtectedPost::content( $post ), $matches, PREG_SET_ORDER ) ) {
             foreach ( $matches as $match ) {
                 $content_images[] = array(
                     'src'           => $match[1],

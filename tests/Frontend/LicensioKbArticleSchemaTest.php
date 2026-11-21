@@ -75,6 +75,7 @@ class LicensioKbArticleSchemaTest extends TestCase {
         $post->post_type = LicensioKb::POST_TYPE;
 
         Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'is_search' )->justReturn( false );
         Functions\when( 'get_queried_object' )->justReturn( $post );
         Functions\when( 'get_queried_object_id' )->justReturn( 9 );
         Functions\when( 'get_post' )->justReturn( $post );

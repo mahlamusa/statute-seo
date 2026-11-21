@@ -25,6 +25,7 @@ use StatuteSeo\Writing\PostLanguage;
 use StatuteSeo\Writing\ProductContext;
 use StatuteSeo\Writing\RunSanitizer;
 use WP_Error;
+use WP_Post;
 use WP_REST_Request;
 
 /**
@@ -501,12 +502,14 @@ class AiImagesTest extends WritingTestCase {
      */
     public function test_generate_sends_post_context_house_style_and_language(): void {
         $this->caps                                     = array( 'edit_post' );
-        $this->posts[21]                                = (object) array(
-            'post_status'  => 'draft',
-            'post_title'   => 'Saved title',
-            'post_excerpt' => '',
-            'post_content' => '<!-- wp:paragraph --><p>Water   the bed <strong>deeply</strong> once a week.</p><!-- /wp:paragraph -->',
-            'post_type'    => 'post',
+        $this->posts[21]                                = new WP_Post(
+            (object) array(
+                'post_status'  => 'draft',
+                'post_title'   => 'Saved title',
+                'post_excerpt' => '',
+                'post_content' => '<!-- wp:paragraph --><p>Water   the bed <strong>deeply</strong> once a week.</p><!-- /wp:paragraph -->',
+                'post_type'    => 'post',
+            )
         );
         $this->post_meta[21]                            = array( '_statute_seo_focus_keywords' => array( 'raised bed watering', 'garden' ) );
         $this->options['statute_seo_settings']          = array(
@@ -596,12 +599,14 @@ class AiImagesTest extends WritingTestCase {
             ->andReturn( $this->cloud_answer() );
 
         $this->caps      = array( 'edit_post' );
-        $this->posts[22] = (object) array(
-            'post_status'  => 'private',
-            'post_title'   => 'Private notes',
-            'post_excerpt' => 'Not for Statute Cloud.',
-            'post_content' => '',
-            'post_type'    => 'post',
+        $this->posts[22] = new WP_Post(
+            (object) array(
+                'post_status'  => 'private',
+                'post_title'   => 'Private notes',
+                'post_excerpt' => 'Not for Statute Cloud.',
+                'post_content' => '',
+                'post_type'    => 'post',
+            )
         );
 
         $response = $this->controller()->generate(

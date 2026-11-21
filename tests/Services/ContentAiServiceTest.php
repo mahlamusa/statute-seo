@@ -47,6 +47,9 @@ class ContentAiServiceTest extends TestCase {
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
         Functions\when( 'sanitize_text_field' )->alias( 'trim' );
         Functions\when( 'update_post_meta' )->justReturn( true );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Example site' );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_trim_words' )->returnArg();
         $this->stub_pending_jobs();
     }
 
@@ -70,7 +73,7 @@ class ContentAiServiceTest extends TestCase {
      * @param string $content Post content.
      * @param string $title   Post title.
      *
-     * @return WP_Post Post with ID, title, content and an empty excerpt.
+     * @return WP_Post Post with ID, title, content, an empty excerpt and the post type.
      */
     private function fake_post( int $id, string $content, string $title = 'My post' ): WP_Post {
         $post               = new WP_Post();
@@ -78,6 +81,7 @@ class ContentAiServiceTest extends TestCase {
         $post->post_title   = $title;
         $post->post_content = $content;
         $post->post_excerpt = '';
+        $post->post_type    = 'post';
         return $post;
     }
 
@@ -689,6 +693,35 @@ class ContentAiServiceTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'empty_content', $result->get_error_code() );
+    }
+
+    /**
+     * A password protected post is refused before anything is sent, even
+     * with draft content from the editor.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider endpoints
+     *
+     * @param string $service_method Service method.
+     * @param string $api_method     ApiClient method.
+     *
+     * @return void
+     */
+    public function test_protected_post_is_refused_without_a_cloud_call( string $service_method, string $api_method ): void {
+        $post                = $this->fake_post( 7, '<p>Secret body.</p>' );
+        $post->post_password = 'secret';
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( $api_method );
+
+        $result = ( new ContentAiService( $api ) )->{$service_method}( 7, array( 'post_content' => '<p>Secret draft.</p>' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'password_protected', $result->get_error_code() );
     }
 
     /**

@@ -12,6 +12,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use StatuteSeo\Writing\ImageContextBuilder;
 use StatuteSeo\Writing\ProductContext;
+use WP_Post;
 
 /**
  * Covers the context built from the browser fields and the saved post.
@@ -86,19 +87,26 @@ class ImageContextBuilderTest extends WritingTestCase {
      *
      * @param array<string, string> $fields Fields to change.
      *
-     * @return object Post.
+     * @return WP_Post Post.
      */
-    private function post( array $fields = array() ): object {
-        return (object) array_merge(
+    private function post( array $fields = array() ): WP_Post {
+        $post   = new WP_Post();
+        $fields = array_merge(
             array(
-                'post_status'  => 'publish',
-                'post_title'   => 'Understanding Compound Interest',
-                'post_excerpt' => '',
-                'post_content' => '<p>Interest earns interest.</p>',
-                'post_type'    => 'post',
+                'post_status'   => 'publish',
+                'post_title'    => 'Understanding Compound Interest',
+                'post_excerpt'  => '',
+                'post_content'  => '<p>Interest earns interest.</p>',
+                'post_type'     => 'post',
+                'post_password' => '',
             ),
             $fields
         );
+        foreach ( $fields as $key => $value ) {
+            $post->$key = $value;
+        }
+
+        return $post;
     }
 
     /**
@@ -220,6 +228,63 @@ class ImageContextBuilderTest extends WritingTestCase {
             ),
             $context['product']
         );
+    }
+
+    /**
+     * A password protected post sends no body text: not its excerpt or
+     * content, not the excerpt or section heading and text the browser
+     * sent, and not a product short description.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_protected_post_sends_no_body_text(): void {
+        $this->posts[9] = $this->post(
+            array(
+                'post_title'    => 'Secret Mug',
+                'post_type'     => 'product',
+                'post_excerpt'  => 'Secret excerpt.',
+                'post_content'  => '<p>Secret body.</p>',
+                'post_password' => 'secret',
+            )
+        );
+        $this->products->shouldReceive( 'for_product' )->with( 9 )->andReturn(
+            array(
+                'product_name'      => 'Secret Mug',
+                'product_type'      => 'simple',
+                'attributes'        => '',
+                'categories'        => 'Kitchen',
+                'price'             => '',
+                'description'       => '',
+                'short_description' => 'Secret short description.',
+            )
+        );
+
+        $context = $this->builder()->build(
+            array(
+                'excerpt'         => 'Secret excerpt from the editor.',
+                'section_heading' => 'Care',
+                'section_text'    => 'Secret section text.',
+            ),
+            9
+        );
+
+        $this->assertArrayNotHasKey( 'excerpt', $context );
+        $this->assertArrayNotHasKey( 'section_text', $context );
+        $this->assertSame( 'Secret Mug', $context['title'] );
+        $this->assertArrayNotHasKey( 'section_heading', $context );
+        $this->assertSame(
+            array(
+                'name'       => 'Secret Mug',
+                'categories' => array( 'Kitchen' ),
+            ),
+            $context['product']
+        );
+
+        $whole = $this->builder()->build( array(), 9 );
+        $this->assertArrayNotHasKey( 'excerpt', $whole );
+        $this->assertStringNotContainsString( 'Secret body', (string) json_encode( $whole ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- WordPress is not loaded in unit tests.
     }
 
     /**

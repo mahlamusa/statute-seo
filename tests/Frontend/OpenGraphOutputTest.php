@@ -193,6 +193,7 @@ class OpenGraphOutputTest extends TestCase {
         Functions\when( 'esc_attr' )->returnArg();
         Functions\when( 'wp_strip_all_tags' )->returnArg();
         Functions\when( 'get_term_link' )->justReturn( 'https://example.com/category/news/' );
+        Functions\when( 'is_paged' )->justReturn( false );
         $term              = Mockery::mock( 'WP_Term' );
         $term->term_id     = 5;
         $term->name        = 'News';
@@ -214,5 +215,50 @@ class OpenGraphOutputTest extends TestCase {
 
         $this->assertStringContainsString( '<meta property="og:title" content="News - Nimbly Mail" />', $html );
         $this->assertStringContainsString( '<meta property="og:description" content="Posts filed under News." />', $html );
+    }
+
+    /**
+     * On page 2 of a term archive og:url names page 2, like the canonical.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_term_og_url_matches_canonical(): void {
+        $this->stub_settings( array() );
+        Functions\when( 'is_front_page' )->justReturn( false );
+        foreach ( array( 'is_category', 'is_tag', 'is_tax', 'is_author' ) as $tag ) {
+            Functions\when( $tag )->justReturn( 'is_category' === $tag );
+        }
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'get_term_link' )->justReturn( 'https://example.com/category/news/' );
+        Functions\when( 'get_term_meta' )->justReturn( '' );
+        Functions\when( 'is_paged' )->justReturn( true );
+        Functions\when( 'get_query_var' )->justReturn( 2 );
+        Functions\when( 'trailingslashit' )->alias(
+            static function ( $url ) {
+                return rtrim( $url, '/' ) . '/';
+            }
+        );
+        Functions\when( 'user_trailingslashit' )->alias(
+            static function ( $url ) {
+                return rtrim( $url, '/' ) . '/';
+            }
+        );
+        $rewrite                  = Mockery::mock();
+        $rewrite->pagination_base = 'page';
+        $rewrite->shouldReceive( 'using_permalinks' )->andReturn( true );
+        $GLOBALS['wp_rewrite'] = $rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Isolated test process stands in for the rewrite object.
+
+        $term              = Mockery::mock( 'WP_Term' );
+        $term->term_id     = 5;
+        $term->name        = 'News';
+        $term->description = '';
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+
+        $this->assertSame( 'https://example.com/category/news/page/2/', $this->build_tags()['og:url'] );
     }
 }

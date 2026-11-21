@@ -50,6 +50,25 @@ abstract class AbstractProvider implements ProviderInterface {
     }
 
     /**
+     * Default get_post_type_archive_translations returns empty.
+     *
+     * Providers that can map a post type archive to each language override
+     * this. Without it, post type archives get no hreflang from Statute SEO
+     * and the translation plugin's own links stay.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     * @param int    $min_posts Posts a language's archive needs for the current page to exist.
+     *
+     * @return array<string, array{id: int, url: string}>
+     */
+    public function get_post_type_archive_translations( string $post_type, int $min_posts ): array {
+        unset( $post_type, $min_posts );
+        return array();
+    }
+
+    /**
      * Default language falls back to the WordPress site locale.
      *
      * @since 1.0.0
