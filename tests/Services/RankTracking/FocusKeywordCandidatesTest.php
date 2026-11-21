@@ -56,6 +56,7 @@ class FocusKeywordCandidatesTest extends TestCase {
                 return $post;
             }
         );
+        Functions\when( 'is_post_type_viewable' )->justReturn( true );
         Functions\when( 'current_user_can' )->justReturn( true );
     }
 

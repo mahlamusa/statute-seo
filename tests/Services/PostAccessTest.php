@@ -50,7 +50,7 @@ class PostAccessTest extends TestCase {
     }
 
     /**
-     * Published posts need read_post; every other post needs edit_post; a missing ID is refused.
+     * Published posts of public types need read_post; every other post needs edit_post; a missing ID is refused.
      *
      * @since 1.0.0
      *
@@ -85,6 +85,8 @@ class PostAccessTest extends TestCase {
             'author, other password protected' => array( 'author', 'other password', false ),
             'author, other published'          => array( 'author', 'other published', true ),
             'author, nonexistent'              => array( 'author', 'nonexistent', false ),
+            'author, other reusable block'     => array( 'author', 'other block', false ),
+            'editor, other reusable block'     => array( 'editor', 'other block', true ),
             'editor, other draft'              => array( 'editor', 'other draft', true ),
             'editor, other private'            => array( 'editor', 'other private', true ),
             'editor, other password protected' => array( 'editor', 'other password', true ),

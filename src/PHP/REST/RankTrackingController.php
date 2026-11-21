@@ -180,7 +180,7 @@ class RankTrackingController {
      * @return bool True when the user may edit the post.
      */
     public function check_post_permission( WP_REST_Request $request ): bool {
-        return current_user_can( 'edit_post', (int) $request->get_param( 'id' ) );
+        return PostAccess::can_edit( (int) $request->get_param( 'id' ) );
     }
 
     /**
@@ -264,7 +264,7 @@ class RankTrackingController {
      */
     public function add_keywords( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'post_id' );
-        if ( $post_id > 0 && ! current_user_can( 'edit_post', $post_id ) ) {
+        if ( $post_id > 0 && ! PostAccess::can_edit( $post_id ) ) {
             return new WP_REST_Response(
                 array(
                     'code'    => 'invalid_post',

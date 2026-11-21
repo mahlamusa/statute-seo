@@ -153,6 +153,7 @@ class ContentControllerPostAccessTest extends TestCase {
             'author, other private'            => array( 'author', 'other private', false ),
             'author, other password protected' => array( 'author', 'other password', false ),
             'author, other published'          => array( 'author', 'other published', true ),
+            'author, other reusable block'     => array( 'author', 'other block', false ),
             'author, own draft'                => array( 'author', 'own draft', true ),
             'author, nonexistent'              => array( 'author', 'nonexistent', false ),
             'editor, other draft'              => array( 'editor', 'other draft', true ),

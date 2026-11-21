@@ -13,9 +13,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Decides whether the current user may read or change the SEO data of one post.
  *
- * A published post without a password is public, so its SEO data needs
- * `read_post`. Any other post (draft, pending, private, scheduled or
- * password protected) needs `edit_post`, as does every change. A post ID
+ * A published post of a public post type without a password is public, so
+ * its SEO data needs `read_post`. Any other post (draft, pending, private,
+ * scheduled, password protected, or of a type the public cannot view such
+ * as a reusable block) needs `edit_post`, as does every change. A post ID
  * that does not exist is refused like a post the user may not read, so the
  * answer never tells whether the ID exists.
  *
@@ -38,7 +39,7 @@ final class PostAccess {
             return false;
         }
 
-        if ( 'publish' === $post->post_status && '' === $post->post_password ) {
+        if ( 'publish' === $post->post_status && '' === $post->post_password && is_post_type_viewable( $post->post_type ) ) {
             return current_user_can( 'read_post', $post->ID );
         }
 

@@ -15,7 +15,8 @@ use WP_Post;
  * Stubs get_post() and current_user_can() for the per-post access checks.
  *
  * The current user is an author (ID 2), an editor, an administrator, a
- * subscriber or nobody. `read_post` on a published post needs `read`;
+ * subscriber or nobody. Reusable blocks are the post type the public
+ * cannot view. `read_post` on a published post needs `read`;
  * `edit_post` needs the post's author or an editor or administrator, as
  * WordPress maps those capabilities for the default roles.
  *
@@ -39,6 +40,7 @@ trait PostAccessFixture {
         'other scheduled' => 15,
         'other password'  => 16,
         'own published'   => 17,
+        'other block'     => 18,
         'nonexistent'     => 999,
     );
 
@@ -59,6 +61,7 @@ trait PostAccessFixture {
             15 => array( 3, 'future', '' ),
             16 => array( 3, 'publish', 'secret' ),
             17 => array( 2, 'publish', '' ),
+            18 => array( 3, 'publish', '', 'wp_block' ),
         );
         $posts = array();
         foreach ( $rows as $id => $row ) {
@@ -67,7 +70,7 @@ trait PostAccessFixture {
             $post->post_author   = $row[0];
             $post->post_status   = $row[1];
             $post->post_password = $row[2];
-            $post->post_type     = 'post';
+            $post->post_type     = $row[3] ?? 'post';
             $post->post_title    = 'Post ' . $id;
             $post->post_date     = '2026-11-01 00:00:00';
             $posts[ $id ]        = $post;
@@ -98,6 +101,11 @@ trait PostAccessFixture {
         Functions\when( 'get_post' )->alias(
             static function ( $post_id ) use ( $posts ) {
                 return $posts[ (int) $post_id ] ?? null;
+            }
+        );
+        Functions\when( 'is_post_type_viewable' )->alias(
+            static function ( $post_type ): bool {
+                return 'wp_block' !== $post_type;
             }
         );
         Functions\when( 'current_user_can' )->alias(
