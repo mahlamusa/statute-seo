@@ -100,8 +100,11 @@ class PostSettingsController {
      * The defaults also carry the site X (Twitter) card type, which the
      * drawer shows as selected while the post has no card type of its own,
      * and the article type the post takes without a schema type of its own,
-     * which the JSON-LD preview shows (empty when that default is not an
-     * article type, such as a product's).
+     * which the Schema tab names and the JSON-LD preview shows (empty when
+     * the post outputs no article schema, such as a product or, with the
+     * Rich Snippet module off, a page).
+     * `schema_type_editable` says whether a schema type picked on the post is
+     * output, which only holds while the Rich Snippet module is on.
      * `categories` lists the saved categories the primary category can be
      * chosen from.
      *
@@ -131,21 +134,22 @@ class PostSettingsController {
 
         return new WP_REST_Response(
             array(
-                'fields'     => $fields,
-                'label'      => $post->post_title,
-                'url'        => get_permalink( $post_id ),
-                'defaults'   => array(
+                'fields'               => $fields,
+                'label'                => $post->post_title,
+                'url'                  => get_permalink( $post_id ),
+                'defaults'             => array(
                     '_statute_seo_title'            => TitleTemplate::resolve_title( $post ),
                     '_statute_seo_meta_description' => TitleTemplate::resolve_description( $post ),
                     'featured_image'                => $featured_image_url ? $featured_image_url : '',
                     TwitterCardType::META_KEY       => TwitterCardType::site_default(),
                     '_statute_seo_schema_type'      => RichSnippet::is_article_type( $default_schema ) ? $default_schema : '',
                 ),
-                'templates'  => array(
+                'templates'            => array(
                     '_statute_seo_title'            => TitleTemplate::get_title_template( $post->post_type ),
                     '_statute_seo_meta_description' => TitleTemplate::get_description_template( $post->post_type ),
                 ),
-                'categories' => PrimaryTerm::category_options( $post ),
+                'categories'           => PrimaryTerm::category_options( $post ),
+                'schema_type_editable' => RichSnippet::is_module_enabled(),
             ),
             200
         );

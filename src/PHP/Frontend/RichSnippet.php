@@ -368,21 +368,27 @@ class RichSnippet {
      *
      * Products take none, knowledge base articles take the Licensio KB
      * module's article type while its schema is on, and every other post
-     * takes this module's default article type.
+     * takes this module's default article type. With this module off, posts
+     * keep the core Article schema and other post types output none.
      *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
-     * @return string Schema type, or `none` for products.
+     * @return string Schema type, or `none` when the post outputs no schema type.
      */
     public static function get_default_schema_type( $post_id ): string {
-        if ( 'product' === get_post_type( $post_id ) ) {
+        $post_type = get_post_type( $post_id );
+        if ( 'product' === $post_type ) {
             return 'none';
         }
 
         if ( LicensioKb::is_schema_article( $post_id ) ) {
             return (string) Settings::get( 'licensio_kb', 'default_article_type', 'TechArticle' );
+        }
+
+        if ( ! self::is_module_enabled() ) {
+            return 'post' === $post_type ? 'Article' : 'none';
         }
 
         return (string) Settings::get( 'rich_snippet', 'default_article_type', 'Article' );
