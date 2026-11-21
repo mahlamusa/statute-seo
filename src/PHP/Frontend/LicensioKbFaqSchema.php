@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * the article, or the FAQ schema type chosen for it) the knowledge base
  * questions are appended to its `mainEntity`; otherwise a FAQPage with the
  * same shape and `@id` as FaqSchema's is added. Either way every question the
- * page shows is marked up.
+ * page shows is marked up, each once.
  *
  * Gated like the article schema ({@see LicensioKb::is_schema_article()}):
  * module on, Licensio KB active and the module's schema setting on. The
@@ -97,7 +97,7 @@ final class LicensioKbFaqSchema {
 
         $key = FaqSchema::find_faq_page( $graph );
         if ( null === $key ) {
-            $graph[] = FaqSchema::entity( $post, $pairs );
+            $graph[] = FaqSchema::entity( $post, self::unique( $pairs, array() ) );
             return $graph;
         }
 
@@ -107,8 +107,40 @@ final class LicensioKbFaqSchema {
             $existing = empty( $existing ) ? array() : array( $existing );
         }
 
-        $graph[ $key ]['mainEntity'] = array_merge( $existing, FaqSchema::questions( $pairs ) );
+        $pairs = self::unique( $pairs, array_column( $existing, 'name' ) );
+        if ( ! empty( $pairs ) ) {
+            $graph[ $key ]['mainEntity'] = array_merge( $existing, FaqSchema::questions( $pairs ) );
+        }
 
         return $graph;
+    }
+
+    /**
+     * Drop the pairs whose question is already marked up.
+     *
+     * The same question in two FAQ blocks, or in a block and the Statute SEO
+     * FAQ section, is marked up once, where it first appears.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array{question: string, answer: string}> $pairs Plain text pairs.
+     * @param array<int, mixed>                                   $names Questions already in the FAQPage.
+     *
+     * @return array<int, array{question: string, answer: string}> The pairs with a new question, in order.
+     */
+    private static function unique( array $pairs, array $names ): array {
+        $seen   = array_fill_keys( array_filter( $names, 'is_string' ), true );
+        $unique = array();
+
+        foreach ( $pairs as $pair ) {
+            if ( isset( $seen[ $pair['question'] ] ) ) {
+                continue;
+            }
+
+            $seen[ $pair['question'] ] = true;
+            $unique[]                  = $pair;
+        }
+
+        return $unique;
     }
 }

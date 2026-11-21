@@ -159,7 +159,7 @@ final class LicensioKbFaqEntries {
      * @return string Plain text, trimmed.
      */
     private static function plain_text( $value ): string {
-        $text = html_entity_decode( wp_strip_all_tags( (string) $value ), ENT_QUOTES, 'UTF-8' );
+        $text = SchemaOutput::plain_text( wp_strip_all_tags( (string) $value ) );
 
         // Decoding &nbsp; gives U+00A0, which trim() leaves in place.
         return trim( str_replace( "\u{00A0}", ' ', $text ) );

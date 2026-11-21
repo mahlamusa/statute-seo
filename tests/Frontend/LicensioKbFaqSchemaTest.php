@@ -508,6 +508,76 @@ class LicensioKbFaqSchemaTest extends TestCase {
     }
 
     /**
+     * A question already marked up, by the FAQ section or an earlier block, is not repeated.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_repeated_questions_are_marked_up_once(): void {
+        $this->stub_module();
+        $this->load_kb(
+            array(
+                'start'   => array(
+                    self::entry( 1, 'Own?', 'From the block.' ),
+                    self::entry( 2, 'Install?', 'Upload it.' ),
+                ),
+                'billing' => array( self::entry( 3, 'Install?', 'Another article, same title.' ) ),
+            )
+        );
+        $this->blocks = array( self::faq_block( 'start' ), self::faq_block( 'billing' ) );
+        $own          = FaqSchema::entity(
+            $this->article(),
+            array(
+                array(
+                    'question' => 'Own?',
+                    'answer'   => 'From the FAQ section.',
+                ),
+            )
+        );
+        $schema       = new LicensioKbFaqSchema( new LicensioKbFaqEntries() );
+
+        $merged = $schema->add_schema_graph( array( $own ) );
+        $added  = $schema->add_schema_graph( array() );
+
+        $this->assertSame( array( 'Own?', 'Install?' ), array_column( $merged[0]['mainEntity'], 'name' ) );
+        $this->assertSame( 'From the FAQ section.', $merged[0]['mainEntity'][0]['acceptedAnswer']['text'] );
+        $this->assertSame( 'Upload it.', $merged[0]['mainEntity'][1]['acceptedAnswer']['text'] );
+        $this->assertSame( array( 'Own?', 'Install?' ), array_column( $added[0]['mainEntity'], 'name' ) );
+        $this->assertSame( 'From the block.', $added[0]['mainEntity'][0]['acceptedAnswer']['text'] );
+    }
+
+    /**
+     * A FAQPage whose questions all repeat existing ones is left as it is.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_existing_faq_page_unchanged_when_every_question_repeats(): void {
+        $this->stub_module();
+        $this->load_kb( array( 'start' => array( self::entry( 1, 'Own?', 'From the block.' ) ) ) );
+        $this->blocks = array( self::faq_block( 'start' ) );
+        $own          = FaqSchema::questions(
+            array(
+                array(
+                    'question' => 'Own?',
+                    'answer'   => 'Yes.',
+                ),
+            )
+        );
+        $graph        = array(
+            array(
+                '@type'      => 'FAQPage',
+                'mainEntity' => $own[0],
+            ),
+        );
+        $this->article();
+
+        $this->assertSame( $graph, ( new LicensioKbFaqSchema( new LicensioKbFaqEntries() ) )->add_schema_graph( $graph ) );
+    }
+
+    /**
      * With no entries left, no FAQPage is added.
      *
      * @since 1.0.0
