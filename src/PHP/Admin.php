@@ -7,6 +7,7 @@ use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Integrations\LicensioKb\ListUrls;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Writing\WritingModule;
 use StatuteSeo\Optimize\BulkProgress;
@@ -405,6 +406,7 @@ class Admin {
         $this->styles()->enqueue_entry( 'js/' . $info['file'], array( 'statute-seo-design-system' ), array() );
 
         $current_user = wp_get_current_user();
+        $tracked      = $this->get_tracked_post_types();
         $config_data  = array(
             'nonce'            => wp_create_nonce( 'wp_rest' ),
             'restUrl'          => rest_url( 'statute-seo/v1/' ),
@@ -424,7 +426,8 @@ class Admin {
                 // The AI page Overview (connection, credits, prices, AI settings) needs the settings permission.
                 'canManageAi'          => current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' ),
             ),
-            'trackedPostTypes' => $this->get_tracked_post_types(),
+            'trackedPostTypes' => $tracked,
+            'listUrls'         => ListUrls::for_types( $tracked ),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),
             'cloud'            => CloudScriptData::get(),
             // The AI page shows the Content AI History tab only when the writer module is on and the user may write.

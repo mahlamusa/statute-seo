@@ -271,7 +271,7 @@ class SiteAuditEngine {
         $resolved = (array) apply_filters( 'statute_seo_site_audit_post_types', $resolved, $configured );
 
         if ( empty( $resolved ) ) {
-            $resolved = TrackedPostTypes::registered( TrackedPostTypes::DEFAULTS );
+            $resolved = TrackedPostTypes::registered( TrackedPostTypes::defaults() );
         }
 
         return $resolved;

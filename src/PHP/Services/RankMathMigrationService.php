@@ -246,7 +246,7 @@ class RankMathMigrationService {
                 }
             }
         }
-        return ! empty( $post_types ) ? $post_types : TrackedPostTypes::DEFAULTS;
+        return ! empty( $post_types ) ? $post_types : TrackedPostTypes::defaults();
     }
 
     /**

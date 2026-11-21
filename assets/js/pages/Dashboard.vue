@@ -13,6 +13,7 @@ import Tag from '@/js/components/ui/Tag.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import DashboardAiCard from './dashboard/DashboardAiCard.vue'
 import { dashboardState, emptyContentHealth } from './dashboard/dashboardData'
+import { fixUrl as pickFixUrl } from './dashboard/fixUrl'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -212,31 +213,13 @@ const actionItems = computed(() => {
 })
 
 /**
- * Build the wp-admin post list URL for a given action item filter key.
- *
- * Picks the tracked post type that holds the most matches for this filter
- * (from `contentHealth.issuesByType`) so the user lands on a list that
- * actually shows the affected items. Falls back to the first tracked type
- * when the breakdown hasn't loaded yet.
+ * The filtered post list URL for an action item filter key.
  *
  * @param {string} filterKey Filter slug (missing_focus_keyword, etc.).
  * @returns {string}
  */
 function fixUrl(filterKey) {
-  const postTypes = Array.isArray(config.trackedPostTypes) && config.trackedPostTypes.length
-    ? config.trackedPostTypes
-    : [ 'post' ]
-  const breakdown = contentHealth.value.issuesByType?.[filterKey] || {}
-  let target = postTypes[0]
-  let max = -1
-  for (const type of postTypes) {
-    const count = breakdown[type] ?? 0
-    if (count > max) {
-      max = count
-      target = type
-    }
-  }
-  return `${adminUrl}edit.php?post_type=${encodeURIComponent(target)}&seo_filter=${encodeURIComponent(filterKey)}`
+  return pickFixUrl(filterKey, config.trackedPostTypes || [], config.listUrls, contentHealth.value.issuesByType?.[filterKey])
 }
 
 const allClear = computed(() => actionItems.value.length === 0 && !loading.value)
