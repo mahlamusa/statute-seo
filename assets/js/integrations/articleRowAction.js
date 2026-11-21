@@ -18,29 +18,24 @@ export const EDIT_ACTION_KEY = 'statute-seo/edit'
 /**
  * The row action handlers of the Articles app.
  *
- * KB shows the action on every row outside Trash to anyone with the KB's
- * article capability, so the per-row rule of the Posts list (the user may
- * edit the post) is checked here: KB fills `edit_url` only for those rows.
- * On any other row the handler throws, and KB shows its failure toast
- * instead of the drawer opening on an article it would refuse to load.
+ * KB declares the action to anyone with the KB's article capability, so the
+ * per-row rule of the Posts list (the user may edit the post) is the
+ * handler's `visible` check: KB fills `edit_url` only for those rows, and
+ * hides the action on the others.
  *
  * @since 1.0.0
  *
- * @param {Window} [target] Event target the drawer listens and dispatches on; the window when left out.
- * @returns {Object<string, {run: function}>} The handlers, keyed by action key.
+ * @param {Window} [target] Event target the drawer listens and dispatches on.
+ * @returns {Object<string, {run: function, visible: function}>} The handlers, keyed by action key.
  */
-export function articleRowActions(target) {
+export function articleRowActions(target = window) {
     return {
         [EDIT_ACTION_KEY]: {
             run(row, ctx) {
-                if (!row || !row.edit_url) {
-                    throw new Error('The current user may not edit this article.')
-                }
-
-                const on = target || window
-                refreshOnSave(ctx, on)
-                openSeoDrawer(row.id, 'post', on)
+                refreshOnSave(ctx, target)
+                openSeoDrawer(row.id, 'post', target)
             },
+            visible: (row) => Boolean(row && row.edit_url),
         },
     }
 }

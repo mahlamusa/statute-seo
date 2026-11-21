@@ -2,10 +2,11 @@
  * Statute SEO - SEO column and Edit SEO row action of the Licensio Knowledge
  * Base Categories and Tags apps.
  *
- * The column shows an Edit SEO button on each term the user may edit, and
- * the row action opens the same drawer. Both open the SEO drawer for the
- * term. The first handler run starts refreshing the saved row after each
- * drawer save, once per screen, whichever of the two runs first.
+ * The column shows an Edit SEO button, and the row action shows, on each
+ * term the user may edit, as the row's SEO cell data says. Both open the
+ * SEO drawer for the term. Each handler run wires the refresh of the saved
+ * row after a drawer save; refreshOnSave keeps one listener per screen, so
+ * a save refreshes the row once.
  *
  * @since 1.0.0
  */
@@ -56,36 +57,30 @@ export function editSeoButton(id, target = window) {
  * @returns {{columns: Object, rowActions: Object}} The screen's column and row action handlers.
  */
 export function termExtensions(target = window) {
-    let wired = false
-
     /**
-     * Wire the drawer save refresh the first time a handler runs.
+     * Whether the user may edit the row's term, from its SEO cell data.
      *
-     * @param {Object} ctx The app context.
-     * @returns {void}
+     * @param {Object} row The row.
+     * @returns {boolean} True when the cell says so.
      */
-    const wire = (ctx) => {
-        if (wired || !ctx || 'function' !== typeof ctx.refresh) return
-        wired = true
-        refreshOnSave(ctx, target)
-    }
+    const canEdit = (row) => Boolean(row && row.extensions && row.extensions[TERM_KEYS.column]?.can_edit)
 
     return {
         columns: {
             [TERM_KEYS.column]: {
                 render(el, row, ctx) {
-                    wire(ctx)
-                    const cell = (row && row.extensions && row.extensions[TERM_KEYS.column]) || {}
-                    if (cell.can_edit) el.appendChild(editSeoButton(row.id, target))
+                    refreshOnSave(ctx, target)
+                    if (canEdit(row)) el.appendChild(editSeoButton(row.id, target))
                 },
             },
         },
         rowActions: {
             [TERM_KEYS.edit]: {
                 run(row, ctx) {
-                    wire(ctx)
+                    refreshOnSave(ctx, target)
                     openSeoDrawer(row.id, 'term', target)
                 },
+                visible: canEdit,
             },
         },
     }

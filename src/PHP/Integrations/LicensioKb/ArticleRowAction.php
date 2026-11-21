@@ -13,10 +13,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Declares the Edit SEO row action on the KB Articles app.
  *
- * The action keeps KB's default capability for the Articles app, so everyone
- * who can use the app sees it. KB has no per-row visibility, so the Posts
- * list rule (the user may edit that post) is applied by the script's handler,
- * from the row's edit link that KB fills only for those rows.
+ * The action keeps KB's default capability for the Articles app. The Posts
+ * list rule (the user may edit that post) is the script handler's per-row
+ * visible check, from the row's edit link that KB fills only for those rows.
  *
  * @since 1.0.0
  */

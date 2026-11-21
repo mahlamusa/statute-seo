@@ -136,6 +136,7 @@ describe('registerExtensions', () => {
         expect(articles.bulkActions).toEqual({})
         expect(Object.keys(articles.rowActions)).toEqual([EDIT_ACTION_KEY])
         expect(typeof articles.rowActions[EDIT_ACTION_KEY].run).toBe('function')
+        expect(typeof articles.rowActions[EDIT_ACTION_KEY].visible).toBe('function')
 
         for (const [, definition] of registry.register.mock.calls.slice(1)) {
             expect(definition).toEqual({ columns: {}, bulkActions: {}, rowActions: {} })
@@ -188,16 +189,11 @@ describe('articleRowActions', () => {
         expect(ctx.refresh).toHaveBeenCalledWith([13])
     })
 
-    it('throws without opening the drawer on a row the user may not edit', () => {
-        const target = new EventTarget()
-        const seen = opens(target)
-        const ctx = { screen: 'articles', refresh: vi.fn() }
-        const { run } = articleRowActions(target)[EDIT_ACTION_KEY]
+    it('shows only on rows the user may edit, as KB fills edit_url', () => {
+        const { visible } = articleRowActions(new EventTarget())[EDIT_ACTION_KEY]
 
-        expect(() => run({ id: 12, edit_url: '' }, ctx)).toThrow()
-        saved(target, { id: 12, type: 'post' })
-
-        expect(seen).toEqual([])
-        expect(ctx.refresh).not.toHaveBeenCalled()
+        expect(visible({ id: 12, edit_url: 'https://example.test/edit' })).toBe(true)
+        expect(visible({ id: 12, edit_url: '' })).toBe(false)
+        expect(visible({ id: 12 })).toBe(false)
     })
 })
