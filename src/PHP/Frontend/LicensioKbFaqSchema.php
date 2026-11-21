@@ -20,7 +20,8 @@ defined( 'ABSPATH' ) || exit;
  * the article, or the FAQ schema type chosen for it) the knowledge base
  * questions are appended to its `mainEntity`; otherwise a FAQPage with the
  * same shape and `@id` as FaqSchema's is added. Either way every question the
- * page shows is marked up, each once.
+ * page shows is marked up, and a question the existing FAQPage already
+ * holds is not repeated.
  *
  * Gated like the article schema ({@see LicensioKb::is_schema_article()}):
  * module on, Licensio KB active and the module's schema setting on. The
@@ -97,7 +98,7 @@ final class LicensioKbFaqSchema {
 
         $key = FaqSchema::find_faq_page( $graph );
         if ( null === $key ) {
-            $graph[] = FaqSchema::entity( $post, self::unique( $pairs, array() ) );
+            $graph[] = FaqSchema::entity( $post, $pairs );
             return $graph;
         }
 
@@ -107,7 +108,7 @@ final class LicensioKbFaqSchema {
             $existing = empty( $existing ) ? array() : array( $existing );
         }
 
-        $pairs = self::unique( $pairs, array_column( $existing, 'name' ) );
+        $pairs = self::without( $pairs, array_column( $existing, 'name' ) );
         if ( ! empty( $pairs ) ) {
             $graph[ $key ]['mainEntity'] = array_merge( $existing, FaqSchema::questions( $pairs ) );
         }
@@ -116,31 +117,28 @@ final class LicensioKbFaqSchema {
     }
 
     /**
-     * Drop the pairs whose question is already marked up.
+     * Drop the pairs whose question the existing FAQPage already holds.
      *
-     * The same question in two FAQ blocks, or in a block and the Statute SEO
-     * FAQ section, is marked up once, where it first appears.
+     * A question in both the Statute SEO FAQ section and a KB FAQ block is
+     * marked up once, with the section's answer.
      *
      * @since 1.0.0
      *
      * @param array<int, array{question: string, answer: string}> $pairs Plain text pairs.
      * @param array<int, mixed>                                   $names Questions already in the FAQPage.
      *
-     * @return array<int, array{question: string, answer: string}> The pairs with a new question, in order.
+     * @return array<int, array{question: string, answer: string}> The pairs with a question not in the FAQPage, in order.
      */
-    private static function unique( array $pairs, array $names ): array {
-        $seen   = array_fill_keys( array_filter( $names, 'is_string' ), true );
-        $unique = array();
+    private static function without( array $pairs, array $names ): array {
+        $names = array_filter( $names, 'is_string' );
 
-        foreach ( $pairs as $pair ) {
-            if ( isset( $seen[ $pair['question'] ] ) ) {
-                continue;
-            }
-
-            $seen[ $pair['question'] ] = true;
-            $unique[]                  = $pair;
-        }
-
-        return $unique;
+        return array_values(
+            array_filter(
+                $pairs,
+                static function ( array $pair ) use ( $names ): bool {
+                    return ! in_array( $pair['question'], $names, true );
+                }
+            )
+        );
     }
 }

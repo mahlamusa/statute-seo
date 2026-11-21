@@ -508,13 +508,13 @@ class LicensioKbFaqSchemaTest extends TestCase {
     }
 
     /**
-     * A question already marked up, by the FAQ section or an earlier block, is not repeated.
+     * A question the existing FAQPage holds is skipped; block questions are kept as the blocks show them.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_repeated_questions_are_marked_up_once(): void {
+    public function test_skips_questions_the_existing_faq_page_holds(): void {
         $this->stub_module();
         $this->load_kb(
             array(
@@ -540,10 +540,9 @@ class LicensioKbFaqSchemaTest extends TestCase {
         $merged = $schema->add_schema_graph( array( $own ) );
         $added  = $schema->add_schema_graph( array() );
 
-        $this->assertSame( array( 'Own?', 'Install?' ), array_column( $merged[0]['mainEntity'], 'name' ) );
+        $this->assertSame( array( 'Own?', 'Install?', 'Install?' ), array_column( $merged[0]['mainEntity'], 'name' ) );
         $this->assertSame( 'From the FAQ section.', $merged[0]['mainEntity'][0]['acceptedAnswer']['text'] );
-        $this->assertSame( 'Upload it.', $merged[0]['mainEntity'][1]['acceptedAnswer']['text'] );
-        $this->assertSame( array( 'Own?', 'Install?' ), array_column( $added[0]['mainEntity'], 'name' ) );
+        $this->assertSame( array( 'Own?', 'Install?', 'Install?' ), array_column( $added[0]['mainEntity'], 'name' ) );
         $this->assertSame( 'From the block.', $added[0]['mainEntity'][0]['acceptedAnswer']['text'] );
     }
 
