@@ -101,28 +101,13 @@ class WpmlProvider extends AbstractProvider {
             return array();
         }
 
-        $languages = $this->get_active_languages();
-        if ( empty( $languages ) ) {
-            return array();
-        }
-
-        $result = array();
-        foreach ( $languages as $code => $locale ) {
-            $translated_id = apply_filters( 'wpml_object_id', $post_id, $post_type, false, $code ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
-            if ( null === $translated_id || (int) $translated_id <= 0 ) {
-                continue;
+        return $this->translations_by_code(
+            $post_id,
+            $post_type,
+            static function ( int $translated_id ) {
+                return get_permalink( $translated_id );
             }
-            $url = get_permalink( (int) $translated_id );
-            if ( ! is_string( $url ) || '' === $url ) {
-                continue;
-            }
-            $result[ $locale ] = array(
-                'id'  => (int) $translated_id,
-                'url' => $url,
-            );
-        }
-
-        return $result;
+        );
     }
 
     /**
@@ -140,25 +125,44 @@ class WpmlProvider extends AbstractProvider {
             return array();
         }
 
-        $languages = $this->get_active_languages();
-        if ( empty( $languages ) ) {
-            return array();
-        }
+        return $this->translations_by_code(
+            $term_id,
+            $taxonomy,
+            static function ( int $translated_id ) use ( $taxonomy ) {
+                return get_term_link( $translated_id, $taxonomy );
+            }
+        );
+    }
+
+    /**
+     * Look up an object in every active language, keyed by hreflang code.
+     *
+     * Languages are added in WPML's language order and the default language
+     * is flagged, so two languages that share an hreflang code resolve the
+     * same way on every page.
+     *
+     * @since 1.0.0
+     *
+     * @param int      $object_id Post or term ID.
+     * @param string   $type      Post type or taxonomy slug.
+     * @param callable $url_for   Returns the URL for a translated object ID.
+     *
+     * @return array<string, array{id: int, url: string}>
+     */
+    private function translations_by_code( int $object_id, string $type, callable $url_for ): array {
+        $default = (string) apply_filters( 'wpml_default_language', null ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
 
         $result = array();
-        foreach ( $languages as $code => $locale ) {
-            $translated_id = apply_filters( 'wpml_object_id', $term_id, $taxonomy, false, $code ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
+        foreach ( $this->get_active_languages() as $code => $locale ) {
+            $translated_id = apply_filters( 'wpml_object_id', $object_id, $type, false, $code ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
             if ( null === $translated_id || (int) $translated_id <= 0 ) {
                 continue;
             }
-            $link = get_term_link( (int) $translated_id, $taxonomy );
-            if ( ! is_string( $link ) || '' === $link ) {
+            $url = $url_for( (int) $translated_id );
+            if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result[ $locale ] = array(
-                'id'  => (int) $translated_id,
-                'url' => $link,
-            );
+            $result = $this->add_translation( $result, $locale, (int) $translated_id, $url, (string) $code === $default );
         }
 
         return $result;

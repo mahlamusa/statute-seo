@@ -353,26 +353,25 @@ class BulkActions {
     /**
      * Queue selected posts for SEO audit via the BulkAuditService.
      *
-     * Only the posts the current user may edit are queued. Core checks the
-     * nonce of the list screen but not the posts sent with a custom bulk
-     * action, so a crafted request could otherwise name any post.
+     * Posts the user may not edit are skipped by the service.
      *
      * @since 1.0.0
      *
      * @param string $redirect_to Redirect URL.
      * @param int[]  $post_ids    Selected post IDs.
      *
-     * @return string Modified redirect URL with count param.
+     * @return string Modified redirect URL with the queued and skipped counts.
      */
     private function handle_audit( string $redirect_to, array $post_ids ): string {
-        $editable = array_filter(
-            $post_ids,
-            static function ( $post_id ): bool {
-                return current_user_can( 'edit_post', (int) $post_id );
-            }
-        );
+        $result = ( new BulkAuditService() )->queue( $post_ids );
 
-        return add_query_arg( 'statute_seo_audited', ( new BulkAuditService() )->queue( $editable ), $redirect_to );
+        return add_query_arg(
+            array(
+                'statute_seo_audited'       => $result['queued'],
+                'statute_seo_audit_skipped' => $result['skipped'],
+            ),
+            $redirect_to
+        );
     }
 
     /**
@@ -391,17 +390,28 @@ class BulkActions {
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- See above; value is sanitized via absint() and escaped via esc_html() at render.
         $count = absint( $_GET['statute_seo_audited'] );
-        if ( $count <= 0 ) {
-            return;
-        }
-        $this->render_notice(
-            'success',
-            sprintf(
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- See above; value is sanitized via absint() and escaped via esc_html() at render.
+        $skipped = isset( $_GET['statute_seo_audit_skipped'] ) ? absint( $_GET['statute_seo_audit_skipped'] ) : 0;
+
+        $parts = array();
+        if ( $count > 0 ) {
+            $parts[] = sprintf(
                 /* translators: %d: number of posts queued */
                 _n( '%d post queued for SEO audit.', '%d posts queued for SEO audit.', $count, 'statute-seo' ),
                 $count
-            )
-        );
+            );
+        }
+        if ( $skipped > 0 ) {
+            $parts[] = sprintf(
+                /* translators: %d: number of posts skipped */
+                _n( '%d post skipped: you are not allowed to edit it.', '%d posts skipped: you are not allowed to edit them.', $skipped, 'statute-seo' ),
+                $skipped
+            );
+        }
+        if ( ! $parts ) {
+            return;
+        }
+        $this->render_notice( $count > 0 ? 'success' : 'warning', implode( ' ', $parts ) );
     }
 
     /**

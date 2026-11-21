@@ -88,10 +88,7 @@ class MultilingualPressProvider extends AbstractProvider {
             if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result[ $this->normalize_locale( (string) $locale ) ] = array(
-                'id'  => 0,
-                'url' => $url,
-            );
+            $result = $this->add_translation( $result, $this->normalize_locale( (string) $locale ), 0, $url, false );
         }
 
         return $result;
