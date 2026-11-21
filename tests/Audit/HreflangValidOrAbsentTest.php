@@ -158,6 +158,20 @@ class HreflangValidOrAbsentTest extends TestCase {
     }
 
     /**
+     * A three-letter code outside the core map warns and says to use a two-letter code if one exists.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unmapped_three_letter_language_warns_to_use_two_letter_code(): void {
+        $result = $this->result_for( $this->links( array( 'eng' ) ) );
+
+        $this->assertSame( 'warning', $result->status );
+        $this->assertStringContainsString( 'If the language has a two-letter ISO 639-1 code, use that instead', $result->message );
+    }
+
+    /**
      * A three-letter language with a two-letter code fails and names that code.
      *
      * @since 1.0.0

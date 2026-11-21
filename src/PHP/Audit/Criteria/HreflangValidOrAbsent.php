@@ -109,11 +109,13 @@ final class HreflangValidOrAbsent extends AbstractCriterion {
     }
 
     /**
-     * Explain why a three-letter language code is expected but ignored by Google.
+     * Explain that Google ignores a three-letter language code.
      *
      * Some languages have no ISO 639-1 code, so their three-letter code is
      * the right one to print. Google ignores it, but other search engines
-     * may use it, so this is a warning and not a failure.
+     * may use it, so this is a warning and not a failure. Only the WordPress
+     * core languages are known to have a two-letter code, so the message
+     * also tells the user to switch when their language has one.
      *
      * @since 1.0.0
      *
@@ -124,7 +126,7 @@ final class HreflangValidOrAbsent extends AbstractCriterion {
     private function three_letter_message( string $code ): string {
         return sprintf(
             /* translators: %s is a hreflang code such as fil-PH */
-            __( 'Hreflang code %s uses a three-letter language code. This language has no two-letter ISO 639-1 code, so the three-letter code is expected. Google ignores it, but other search engines may use it.', 'statute-seo' ),
+            __( 'Hreflang code %s uses a three-letter language code. Google ignores it. If the language has a two-letter ISO 639-1 code, use that instead; if it has none, the three-letter code is expected and other search engines may use it.', 'statute-seo' ),
             $code
         );
     }
