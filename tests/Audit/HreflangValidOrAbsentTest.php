@@ -124,7 +124,7 @@ class HreflangValidOrAbsentTest extends TestCase {
         $result = $this->result_for( $this->links( array( 'en', 'en_GB', 'x-default' ) ) );
 
         $this->assertSame( 'fail', $result->status );
-        $this->assertStringContainsString( 'en_GB', $result->message );
+        $this->assertSame( 'Invalid hreflang language code: en_GB', $result->message );
     }
 
     /**
