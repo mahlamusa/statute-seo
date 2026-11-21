@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Services\DrawerAccess;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -59,7 +61,11 @@ class TermListTableColumns {
     }
 
     /**
-     * Render the trigger button in the SEO column cell.
+     * Render the score chip in the SEO column cell.
+     *
+     * The chip opens the drawer when the user may open it for the term
+     * ({@see DrawerAccess::can_open_term()}), and is read-only otherwise.
+     * Users who may not edit the term get an empty cell.
      *
      * The filter signature passes the existing content as the first arg so the
      * caller can chain — we ignore it and emit the cell content.
@@ -79,6 +85,6 @@ class TermListTableColumns {
         if ( ! current_user_can( 'edit_term', (int) $term_id ) ) {
             return '';
         }
-        return ( new ScoreChipRenderer() )->render( (int) $term_id, 'term', true );
+        return ( new ScoreChipRenderer() )->render( (int) $term_id, 'term', DrawerAccess::can_open_term( (int) $term_id ) );
     }
 }

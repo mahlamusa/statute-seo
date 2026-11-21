@@ -105,8 +105,8 @@ export function scoreRing(score) {
 /**
  * Build the score chip of an article.
  *
- * A clickable button when the user may edit the article, otherwise a
- * read-only pill, as on the Posts list. The button does not carry the
+ * A clickable button when the user may open the SEO drawer for the
+ * article (the cell's `can_edit`), otherwise a read-only pill, as on the Posts list. The button does not carry the
  * drawer's `.statute-seo-trigger` class, whose own click listener would
  * open the drawer a second time.
  *

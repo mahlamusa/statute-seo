@@ -253,6 +253,12 @@ class Breadcrumbs {
                     'url'  => get_post_type_archive_link( $post_type_obj->name ),
                 );
             }
+
+            // A search scoped to the archive is also a post type archive, so it
+            // ends with the search crumb after the archive crumb.
+            if ( is_search() ) {
+                $items[] = self::get_search_item();
+            }
         } elseif ( is_author() ) {
             $author = get_queried_object();
             if ( $author instanceof WP_User ) {
@@ -262,14 +268,7 @@ class Breadcrumbs {
                 );
             }
         } elseif ( is_search() ) {
-            $items[] = array(
-                'name' => sprintf(
-                    /* translators: %s: search query */
-                    __( 'Search: %s', 'statute-seo' ),
-                    get_search_query()
-                ),
-                'url'  => get_search_link(),
-            );
+            $items[] = self::get_search_item();
         } elseif ( is_404() ) {
             $items[] = array(
                 'name' => __( 'Not Found', 'statute-seo' ),
@@ -291,6 +290,41 @@ class Breadcrumbs {
 
         $cache = $items;
         return $cache;
+    }
+
+    /**
+     * Get the URL of the current search results page.
+     *
+     * A search scoped to a post type archive keeps its post type, so it never
+     * shares its URL with the site-wide search for the same term.
+     *
+     * @since 1.0.0
+     *
+     * @return string Search results URL.
+     */
+    public static function get_search_url(): string {
+        $link          = get_search_link();
+        $post_type_obj = is_post_type_archive() ? get_queried_object() : null;
+
+        return $post_type_obj instanceof WP_Post_Type ? add_query_arg( 'post_type', $post_type_obj->name, $link ) : $link;
+    }
+
+    /**
+     * Get the trail item of the current search results page.
+     *
+     * @since 1.0.0
+     *
+     * @return array{name: string, url: string} Search trail item.
+     */
+    private static function get_search_item(): array {
+        return array(
+            'name' => sprintf(
+                /* translators: %s: search query */
+                __( 'Search: %s', 'statute-seo' ),
+                get_search_query()
+            ),
+            'url'  => self::get_search_url(),
+        );
     }
 
     /**

@@ -24,7 +24,7 @@ use StatuteSeo\Integrations\LicensioKb\TermExtensionData;
 class TermExtensionDataTest extends LicensioKbTestCase {
 
     /**
-     * Let the user edit term 3 only.
+     * Let the user edit term 3 only, with the Content Optimizer capability.
      *
      * @since 1.0.0
      *
@@ -32,10 +32,45 @@ class TermExtensionDataTest extends LicensioKbTestCase {
      */
     protected function setUp(): void {
         parent::setUp();
+        $this->stub_capabilities( true );
+    }
+
+    /**
+     * Let the user edit term 3 only.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $optimizer Whether the user has the Content Optimizer capability.
+     *
+     * @return void
+     */
+    private function stub_capabilities( bool $optimizer ): void {
         Functions\when( 'current_user_can' )->alias(
-            static function ( $cap, $id ): bool {
+            static function ( $cap, $id = null ) use ( $optimizer ): bool {
+                if ( 'statute_seo_optimizer' === $cap ) {
+                    return $optimizer;
+                }
+
                 return 'edit_term' === $cap && 3 === $id;
             }
+        );
+    }
+
+    /**
+     * Without the Content Optimizer capability or manage_options, no term
+     * gets the Edit SEO button, because the drawer would refuse the user.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_no_term_opens_the_drawer_without_the_optimizer_capability(): void {
+        $this->stub_capabilities( false );
+        $terms = array( 3 => (object) array( 'term_id' => 3 ) );
+
+        $this->assertSame(
+            array( 3 => array( TermColumns::KEY => array( 'can_edit' => false ) ) ),
+            ( new TermExtensionData() )->fill( array(), $terms, array( TermColumns::KEY ) )
         );
     }
 

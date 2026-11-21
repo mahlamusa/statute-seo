@@ -1,6 +1,6 @@
 <?php
 /**
- * Capability to run the AI bulk actions.
+ * Capability to run the AI bulk actions and open the SEO drawer.
  *
  * @package StatuteSeo\RoleManager
  * @since   1.0.0
@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * Maps the statute_seo_ai_actions meta capability to the AI bulk actions rule.
  *
  * A user may run the AI bulk actions (Optimize SEO, Generate SEO titles and
- * descriptions) with the Content Optimizer capability or manage_options.
+ * descriptions), and open the SEO drawer, with the Content Optimizer
+ * capability or manage_options.
  * Other plugins' screens, such as the Licensio Knowledge Base apps, take one
  * capability name per action, so the rule is a meta capability here: it maps
  * to statute_seo_optimizer for users who have it and to manage_options for

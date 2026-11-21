@@ -208,8 +208,20 @@ function isEditScreen() {
     return EDIT_SCREEN_BODY_CLASSES.some((name) => cls.contains(name))
 }
 
+/**
+ * Mount the score chip into the block editor header.
+ *
+ * Only on post edit screens, and only for users who may use the SEO drawer.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
 export function installGutenbergTrigger() {
     if (!isEditScreen()) return
+    // The chip reads and opens through routes that need the Content Optimizer
+    // capability or manage_options; without them it would only show No data.
+    if (!(window.statuteSeoDrawer || {}).canOptimize) return
 
     if (tryMount()) return
 

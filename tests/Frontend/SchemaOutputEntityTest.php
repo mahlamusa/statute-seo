@@ -50,6 +50,7 @@ class SchemaOutputEntityTest extends TestCase {
             }
         );
         Functions\when( 'get_option' )->justReturn( 0 );
+        Functions\when( 'is_search' )->justReturn( false );
         Functions\when( 'wp_json_encode' )->alias(
             static function ( $data, $flags = 0 ) {
                 return json_encode( $data, $flags ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Stands in for wp_json_encode() itself.

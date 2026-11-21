@@ -8,14 +8,17 @@
 
 namespace StatuteSeo\Integrations\LicensioKb;
 
+use StatuteSeo\Services\DrawerAccess;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Fills the SEO cell of each term row, once per page.
  *
  * KB passes the page's terms keyed by term ID. The cell only says whether
- * the current user may edit the term, which is what the Edit SEO button
- * needs, so no term meta is read.
+ * the current user may open the SEO drawer for the term
+ * ({@see DrawerAccess::can_open_term()}), which is what the Edit SEO button
+ * and row action need, so no term meta is read.
  *
  * @since 1.0.0
  */
@@ -53,7 +56,7 @@ final class TermExtensionData {
         foreach ( array_keys( $terms ) as $id ) {
             $id = (int) $id;
 
-            $data[ $id ][ TermColumns::KEY ] = array( 'can_edit' => current_user_can( 'edit_term', $id ) );
+            $data[ $id ][ TermColumns::KEY ] = array( 'can_edit' => DrawerAccess::can_open_term( $id ) );
         }
 
         return $data;
