@@ -133,6 +133,7 @@ use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
 use StatuteSeo\Integrations\LicensioKb\TermExtensionData;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Frontend\WooCommerceStructuredData;
 use StatuteSeo\Frontend\LicensioKb;
 use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\LocalSeo;
@@ -366,6 +367,7 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'woocommerce' ) ) {
             $woocommerce = new WooCommerce();
             $woocommerce->register_hooks();
+            ( new WooCommerceStructuredData() )->register_hooks();
 
             if ( is_admin() ) {
                 ( new ProductSchemaFields() )->register_hooks();
