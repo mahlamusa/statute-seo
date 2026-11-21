@@ -33,7 +33,9 @@ abstract class LicensioKbTestCase extends TestCase {
     protected array $options = array();
 
     /**
-     * Set up Brain Monkey and the option and post type stubs.
+     * Set up Brain Monkey and the option, post type and taxonomy stubs.
+     *
+     * No taxonomy is public unless a test says so.
      *
      * @since 1.0.0
      *
@@ -54,6 +56,7 @@ abstract class LicensioKbTestCase extends TestCase {
                 return array_key_exists( $name, $this->options ) ? $this->options[ $name ] : $fallback;
             }
         );
+        Functions\when( 'get_taxonomies' )->justReturn( array() );
         Functions\when( 'post_type_exists' )->alias(
             static function ( $type ): bool {
                 return in_array( $type, array( 'post', 'page', LicensioKbIntegration::POST_TYPE ), true );

@@ -128,6 +128,7 @@ use StatuteSeo\Integrations\LicensioKb\ArticleExtensionData;
 use StatuteSeo\Integrations\LicensioKb\ArticleScoreSort;
 use StatuteSeo\Integrations\LicensioKb\LicensioKbAssets;
 use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
+use StatuteSeo\Integrations\LicensioKb\TermExtensionData;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Frontend\LicensioKb;
@@ -277,6 +278,7 @@ class Plugin {
         ( new LicensioKbIntegration() )->register_hooks();
         ( new ArticleExtensionData( new PostSeoColumnValues(), new ScoreChipRenderer() ) )->register_hooks();
         ( new ArticleScoreSort() )->register_hooks();
+        ( new TermExtensionData() )->register_hooks();
 
         // Frontend meta output (runs on frontend, not just admin).
         $meta_output = new MetaOutput();
