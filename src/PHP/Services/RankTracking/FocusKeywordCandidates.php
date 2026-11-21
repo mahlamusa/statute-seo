@@ -44,8 +44,8 @@ final class FocusKeywordCandidates {
     /**
      * Focus keywords not tracked yet.
      *
-     * Skips the posts the current user may not read, such as password
-     * protected posts of other users.
+     * Skips the posts the current user may not edit, since a keyword can
+     * only be tracked for a post the user may edit.
      *
      * @since 1.0.0
      *
@@ -72,7 +72,7 @@ final class FocusKeywordCandidates {
         $seen       = array_fill_keys( $tracked, true );
         $candidates = array();
         foreach ( (array) $post_ids as $post_id ) {
-            if ( ! PostAccess::can_read( (int) $post_id ) ) {
+            if ( ! PostAccess::can_edit( (int) $post_id ) ) {
                 continue;
             }
             $keywords = get_post_meta( (int) $post_id, self::META_KEY, true );

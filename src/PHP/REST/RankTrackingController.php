@@ -37,7 +37,8 @@ defined( 'ABSPATH' ) || exit;
  * - `DELETE` `{ keyword }` stops tracking a keyword and returns the overview.
  * - `POST /locale` `{ country, language }` saves the country and language
  *   new keywords are checked for and returns the setting.
- * - `GET /candidates` lists focus keywords of published content not tracked yet.
+ * - `GET /candidates` lists focus keywords not tracked yet, of published
+ *   content the user may edit.
  * - `GET /posts/{id}` `?days=` returns a post's tracked keywords with their
  *   positions, for the editor drawer.
  *

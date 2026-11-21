@@ -82,16 +82,17 @@ trait PostAccessFixture {
     }
 
     /**
-     * Stub get_post() and current_user_can() for a role.
+     * Stub get_post(), current_user_can() and the hidden posts lookup for a role.
      *
      * @since 1.0.0
      *
-     * @param string $role author, editor, administrator, subscriber or anonymous.
+     * @param string              $role  author, editor, administrator, subscriber or anonymous.
+     * @param array<int, WP_Post> $extra More posts, by ID, besides the fixture posts.
      *
      * @return void
      */
-    protected function act_as( string $role ): void {
-        $posts = self::fixture_posts();
+    protected function act_as( string $role, array $extra = array() ): void {
+        $posts = self::fixture_posts() + $extra;
         $caps  = array(
             'administrator' => array( 'read', 'statute_seo_optimizer', 'manage_options', 'edit_others_posts' ),
             'editor'        => array( 'read', 'statute_seo_optimizer', 'edit_others_posts' ),
@@ -103,6 +104,21 @@ trait PostAccessFixture {
         Functions\when( 'get_post' )->alias(
             static function ( $post_id ) use ( $posts ) {
                 return $posts[ (int) $post_id ] ?? null;
+            }
+        );
+        Functions\when( 'get_current_user_id' )->justReturn( 'author' === $role ? 2 : 0 );
+        Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'cap' => (object) array( 'edit_others_posts' => 'edit_others_posts' ) ) );
+        // Published password protected posts of other authors, as the hidden posts lookup asks for them.
+        Functions\when( 'get_posts' )->alias(
+            static function ( array $args ) use ( $posts ): array {
+                $ids = array();
+                foreach ( $posts as $id => $post ) {
+                    if ( 'publish' === $post->post_status && '' !== $post->post_password && ! in_array( (int) $post->post_author, $args['author__not_in'] ?? array(), true ) ) {
+                        $ids[] = $id;
+                    }
+                }
+
+                return $ids;
             }
         );
         Functions\when( 'is_post_type_viewable' )->alias(

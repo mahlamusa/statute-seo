@@ -218,6 +218,58 @@ class ContentControllerPostAccessTest extends TestCase {
     }
 
     /**
+     * Other users' password protected posts are left out in the query, so a
+     * page stays full when such a post sits in its window; an editor's query
+     * leaves nothing out.
+     *
+     * Runs in its own process because the tracked post types class is
+     * replaced with an alias mock.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_posts_page_stays_full_with_a_hidden_post_in_the_window(): void {
+        $posts = self::fixture_posts();
+        // The hidden post is newest, then 60 published posts of the author.
+        $site  = array( $posts[16] );
+        $extra = array();
+        for ( $id = 100; $id < 160; $id++ ) {
+            $post         = clone $posts[17];
+            $post->ID     = $id;
+            $extra[ $id ] = $post;
+            $site[]       = $post;
+        }
+        $this->act_as( 'author', $extra );
+        $this->stub_list();
+        WP_Query::$handler = static function ( array $args ) use ( $site ): array {
+            $matching = array_values(
+                array_filter(
+                    $site,
+                    static function ( $post ) use ( $args ): bool {
+                        return ! in_array( $post->ID, $args['post__not_in'] ?? array(), true );
+                    }
+                )
+            );
+
+            return array_slice( $matching, ( $args['paged'] - 1 ) * $args['posts_per_page'], $args['posts_per_page'] );
+        };
+
+        $data = ( new ContentController() )->get_posts( $this->list_request() )->get_data();
+
+        $this->assertSame( array( 16 ), WP_Query::$last_args['post__not_in'] );
+        $this->assertCount( 50, $data['posts'] );
+        $this->assertNotContains( 16, array_column( $data['posts'], 'id' ) );
+
+        $this->act_as( 'editor', $extra );
+        ( new ContentController() )->get_posts( $this->list_request() );
+        $this->assertArrayNotHasKey( 'post__not_in', WP_Query::$last_args );
+    }
+
+    /**
      * The export leaves out password protected posts of other users.
      *
      * Runs in its own process because the tracked post types class is

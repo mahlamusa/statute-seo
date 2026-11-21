@@ -151,4 +151,21 @@ class PostAccessTest extends TestCase {
         $this->assertFalse( PostAccess::can_read( 0 ) );
         $this->assertFalse( PostAccess::can_edit( 0 ) );
     }
+
+    /**
+     * The hidden posts lookup finds other users' password protected posts
+     * for an author, and asks nothing for an editor.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_hidden_password_post_ids(): void {
+        $this->act_as( 'author' );
+        $this->assertSame( array( 16 ), PostAccess::hidden_password_post_ids( array( 'post' ) ) );
+
+        $this->act_as( 'editor' );
+        Functions\expect( 'get_posts' )->never();
+        $this->assertSame( array(), PostAccess::hidden_password_post_ids( array( 'post' ) ) );
+    }
 }

@@ -93,25 +93,17 @@ class FocusKeywordCandidatesTest extends TestCase {
     }
 
     /**
-     * Posts the user may not read, such as another user's password protected post, are skipped.
+     * Posts the user may not edit, such as another user's published post, are
+     * skipped, since their keywords could not be tracked for them.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_skips_posts_the_user_may_not_read(): void {
-        Functions\when( 'get_post' )->alias(
-            static function ( $post_id ) {
-                $post                = new WP_Post();
-                $post->ID            = (int) $post_id;
-                $post->post_status   = 'publish';
-                $post->post_password = 11 === (int) $post_id ? 'secret' : '';
-                return $post;
-            }
-        );
+    public function test_skips_posts_the_user_may_not_edit(): void {
         Functions\when( 'current_user_can' )->alias(
-            static function ( string $cap ): bool {
-                return 'read_post' === $cap;
+            static function ( string $cap, $post_id = null ): bool {
+                return 'edit_post' === $cap && 12 === (int) $post_id;
             }
         );
 

@@ -58,4 +58,55 @@ final class PostAccess {
     public static function can_edit( int $post_id ): bool {
         return $post_id > 0 && current_user_can( 'edit_post', $post_id );
     }
+
+    /**
+     * Published, password protected posts of other users that the current user may not read.
+     *
+     * Lists of published posts leave these out in the query, so a page is
+     * never shorter for a post the user cannot see. Only post types whose
+     * `edit_others_posts` capability the user lacks are looked up, so for
+     * editors and administrators this runs no query.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $post_types Post types the list queries.
+     *
+     * @return int[] Post IDs to leave out.
+     */
+    public static function hidden_password_post_ids( array $post_types ): array {
+        $types = array_values(
+            array_filter(
+                $post_types,
+                static function ( string $type ): bool {
+                    $object = get_post_type_object( $type );
+                    return $object && ! current_user_can( $object->cap->edit_others_posts );
+                }
+            )
+        );
+        if ( empty( $types ) ) {
+            return array();
+        }
+
+        $ids = get_posts(
+            array(
+                'post_type'        => $types,
+                'post_status'      => 'publish',
+                'has_password'     => true,
+                'author__not_in'   => array( get_current_user_id() ),
+                'fields'           => 'ids',
+                'posts_per_page'   => -1,
+                'no_found_rows'    => true,
+                'suppress_filters' => false,
+            )
+        );
+
+        return array_values(
+            array_filter(
+                array_map( 'intval', (array) $ids ),
+                static function ( int $post_id ): bool {
+                    return ! self::can_read( $post_id );
+                }
+            )
+        );
+    }
 }

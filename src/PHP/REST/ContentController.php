@@ -190,8 +190,9 @@ class ContentController {
     /**
      * List posts with SEO data (paginated, filterable, sortable).
      *
-     * Leaves out the posts whose SEO data the user may not read. The answer
-     * has no total or page count, which would count the posts left out.
+     * Leaves out the posts whose SEO data the user may not read, in the
+     * query where it can so pages stay full. The answer has no total or
+     * page count.
      *
      * @since 1.0.0
      *
@@ -578,6 +579,13 @@ class ContentController {
             'post_status' => 'publish',
         );
 
+        // Leave out password protected posts the user may not read in the
+        // query itself, so a page is not shorter for a post they cannot see.
+        $hidden = PostAccess::hidden_password_post_ids( $post_types );
+        if ( ! empty( $hidden ) ) {
+            $args['post__not_in'] = $hidden;
+        }
+
         // Search by title.
         $search = sanitize_text_field( $request->get_param( 'search' ) );
         if ( $search ) {
@@ -705,8 +713,9 @@ class ContentController {
     /**
      * The posts of a list whose SEO data the current user may read.
      *
-     * The lists query published posts only, which still include password
-     * protected posts; those need `edit_post` and are left out otherwise.
+     * The query already leaves out other users' password protected posts
+     * ({@see PostAccess::hidden_password_post_ids()}); this is the backstop,
+     * for example for a tracked post type the public cannot view.
      *
      * @since 1.0.0
      *
