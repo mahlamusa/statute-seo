@@ -81,19 +81,21 @@ export function defaultOptionLabel(store) {
 /**
  * Options of the schema type select.
  *
- * The empty option names the default type. A saved type outside the list,
- * such as one imported from another SEO plugin, is kept as an option so the
- * select still shows it.
+ * The empty option names the default type. A type outside the list, such as
+ * one imported from another SEO plugin, is kept as an option while it is
+ * picked and, for the type the post loaded with, for the rest of the drawer
+ * session, so the user can pick it again after trying another.
  *
  * @since 1.0.0
  *
- * @param {Object} store Drawer store with fields and defaults.
+ * @param {Object} store Drawer store with fields, defaults and loadedSchemaType.
  * @returns {{value: string, label: string}[]} Options, the default first.
  */
 export function schemaTypeOptions(store) {
     const options = [ { value: '', label: defaultOptionLabel(store) } ]
-    const saved = store.fields?._statute_seo_schema_type || ''
-    const types = saved && !SCHEMA_TYPES.includes(saved) ? [ ...SCHEMA_TYPES, saved ] : SCHEMA_TYPES
+    const extra = [ store.loadedSchemaType, store.fields?._statute_seo_schema_type ]
+        .filter((type, index, list) => type && !SCHEMA_TYPES.includes(type) && list.indexOf(type) === index)
+    const types = [ ...SCHEMA_TYPES, ...extra ]
     types.forEach((type) => {
         options.push({ value: type, label: 'none' === type ? __( 'None', 'statute-seo' ) : type })
     })

@@ -67,6 +67,8 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         categories: [],
         // Whether a schema type picked on the post is output; only while the Rich Snippet module is on.
         schemaTypeEditable: false,
+        // Schema type saved on the open post when it loaded, kept as a select option after the user picks another.
+        loadedSchemaType: '',
         score: null,
         // Section-keyed map of criterion entries: { basic_seo: [{id,label,status,message,weight}], ... }
         criteria: {},
@@ -161,6 +163,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                     : {}
                 this.categories = data && Array.isArray(data.categories) ? data.categories : []
                 this.schemaTypeEditable = !!(data && data.schema_type_editable)
+                this.loadedSchemaType = this.fields._statute_seo_schema_type || ''
                 this.objectLabel = data && data.label ? data.label : ''
                 this.objectUrl = data && data.url ? data.url : ''
                 this.score = scoreData && typeof scoreData.score === 'number'
@@ -185,6 +188,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.templates = {}
                 this.categories = []
                 this.schemaTypeEditable = false
+                this.loadedSchemaType = ''
                 this.error = err.message || 'Failed to load data.'
             } finally {
                 this.loading = false

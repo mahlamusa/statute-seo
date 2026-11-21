@@ -52,6 +52,18 @@ describe('schemaTypeOptions', () => {
 
         expect(options[options.length - 1]).toEqual({ value: 'none', label: 'None' })
     })
+
+    it('keeps the type the post loaded with after the user picks another', () => {
+        const options = schemaTypeOptions({ ...store('Article', 'BlogPosting'), loadedSchemaType: 'Course' })
+
+        expect(options.map((option) => option.value)).toContain('Course')
+    })
+
+    it('lists a loaded type that is still picked once', () => {
+        const options = schemaTypeOptions({ ...store('Article', 'Course'), loadedSchemaType: 'Course' })
+
+        expect(options.filter((option) => option.value === 'Course')).toHaveLength(1)
+    })
 })
 
 describe('effectiveSchemaType', () => {

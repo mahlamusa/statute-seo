@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use StatuteSeo\Admin\SchemaTypeLabel;
 use StatuteSeo\Frontend\LicensioKb;
 use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\SchemaOutput;
@@ -174,7 +175,7 @@ class ArticleSchemaTypeTest extends TestCase {
     }
 
     /**
-     * The front end prints the default type the resolver gives the drawer.
+     * The front end prints the default type the resolver gives the drawer and the posts list column.
      *
      * @dataProvider cases
      * @runInSeparateProcess
@@ -193,5 +194,6 @@ class ArticleSchemaTypeTest extends TestCase {
 
         $this->assertSame( $printed, $this->printed_article_type() );
         $this->assertSame( $printed, RichSnippet::get_default_schema_type( 9 ) );
+        $this->assertSame( 'none' === $printed ? 'None' : $printed, SchemaTypeLabel::for_post( 9 ) );
     }
 }
