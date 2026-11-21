@@ -16,6 +16,7 @@
 import './drawer.css'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { message } from 'ant-design-vue'
 import App from './App.vue'
 import { useDrawerStore } from './store'
 import { installListTrigger } from './triggers/list'
@@ -27,6 +28,8 @@ import { installBulkMetaTrigger } from './triggers/bulkMeta'
 import { installHostBulkTrigger } from './triggers/hostBulk'
 import { installAddNewWithAi } from '../writing/wizard/addNewWithAi'
 import { openWizardWhenRequested } from '../writing/wizard/wizardLauncher'
+import { configureMessage } from '../lib/configureMessage'
+import { overlayLayer } from '../lib/overlayLayer'
 
 function ensureRoot() {
     let root = document.getElementById('statute-seo-drawer-root')
@@ -39,6 +42,10 @@ function ensureRoot() {
 }
 
 function boot() {
+    // Toasts clear the admin bar and show over the drawer and its dialogs.
+    configureMessage()
+    message.config({ getContainer: () => overlayLayer('toast') })
+
     const app = createApp(App)
     const pinia = createPinia()
     app.use(pinia)

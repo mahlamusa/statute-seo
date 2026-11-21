@@ -33,6 +33,7 @@
  * @since 1.0.0
  */
 import { nextTick, ref, watch } from 'vue'
+import '@/css/z-index.css'
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -106,7 +107,7 @@ watch(() => props.open, (open) => {
 .cdlg-root {
     position: fixed;
     inset: 0;
-    z-index: 100002;
+    z-index: var(--statute-seo-z-dialog-raised);
     display: flex;
     align-items: center;
     justify-content: center;

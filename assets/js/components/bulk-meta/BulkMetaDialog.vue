@@ -51,6 +51,7 @@ import BulkMetaForm from './BulkMetaForm.vue'
 import BulkMetaReview from './BulkMetaReview.vue'
 import { STARTED_EVENT } from '@/js/bulk-meta/bulkMeta'
 import { closeBulkMetaDialog, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
+import '@/css/z-index.css'
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
@@ -150,7 +151,7 @@ watch(() => dialog.view, (view, previous) => {
 .bmd-root {
     position: fixed;
     inset: 0;
-    z-index: 100001;
+    z-index: var(--statute-seo-z-dialog);
     display: flex;
     align-items: center;
     justify-content: center;

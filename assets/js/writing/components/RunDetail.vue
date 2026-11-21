@@ -6,6 +6,7 @@
         :title="null"
         :closable="false"
         wrap-class-name="statute-seo-run-detail"
+        :get-container="dialogLayer"
         :wrap-props="{ 'aria-labelledby': titleId }"
         @cancel="emit('close')"
     >
@@ -90,6 +91,7 @@ import Icon from '@/js/components/ui/Icon.vue'
 import { sanitizeHtml } from '@/js/writing/sanitizeHtml'
 import { outputToHtml } from '@/js/writing/outputHtml'
 import { getRun, kindLabel, outputText, statusLabel, toolLabel } from '@/js/writing/historyApi'
+import { overlayLayer } from '@/js/lib/overlayLayer'
 
 const props = defineProps({
     /** Run to show; 0 closes the dialog. */
@@ -100,6 +102,9 @@ const emit = defineEmits(['close'])
 
 // Names the dialog for screen readers.
 const titleId = `statute-seo-run-detail-${Math.random().toString(36).slice(2)}`
+
+// Renders in the dialog layer, so it opens over the SEO drawer's Write tab.
+const dialogLayer = () => overlayLayer('dialog')
 
 const run = ref(null)
 const error = ref('')

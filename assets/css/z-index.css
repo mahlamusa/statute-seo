@@ -1,0 +1,39 @@
+/**
+ * Statute SEO - Stacking scale of the overlays mounted on the page body.
+ *
+ * One scale for the SEO drawer and everything it opens, placed against the
+ * WordPress admin layers: the admin menu (9990), the admin bar (99999), the
+ * block editor modals (100000) and the media modal (160000). Host apps' sticky
+ * headers and the editors' toolbars sit below the drawer.
+ *
+ * @since 1.0.0
+ */
+
+:root {
+    /* The SEO drawer and its scrim: over the admin menu, the editors and host app headers, under the admin bar. */
+    --statute-seo-z-drawer: 99990;
+    /* Dialogs: over the admin bar like core modals, under the media modal they can open. */
+    --statute-seo-z-dialog: 100001;
+    /* The connect and credits dialogs, which open on top of the other dialogs. */
+    --statute-seo-z-dialog-raised: 100002;
+    /* The connect and credits dialogs while the media modal is open. */
+    --statute-seo-z-dialog-over-media: 170000;
+    /* Toasts, over every dialog. */
+    --statute-seo-z-toast: 100010;
+}
+
+/*
+ * Body-level hosts for ant-design-vue portals, which take no z-index of their
+ * own from the scale: each host lifts its toasts or modal to its layer.
+ */
+.statute-seo-layer {
+    position: relative;
+}
+
+.statute-seo-layer--dialog {
+    z-index: var(--statute-seo-z-dialog);
+}
+
+.statute-seo-layer--toast {
+    z-index: var(--statute-seo-z-toast);
+}
