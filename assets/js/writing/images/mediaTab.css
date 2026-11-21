@@ -6,6 +6,9 @@
  *
  * @since 1.0.0
  */
+
+@import '@/css/z-index.css';
+
 .statute-seo-media-ai {
     --ink:      #002147;
     --ink-3:    #50575e;
@@ -65,5 +68,5 @@
 
 /* The Connect and credits dialogs of the SEO drawer open above the media modal. */
 body.modal-open .cdlg-root {
-    z-index: 170000;
+    z-index: var(--statute-seo-z-dialog-over-media);
 }

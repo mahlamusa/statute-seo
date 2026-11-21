@@ -16,7 +16,8 @@ use StatuteSeo\Services\LazyEvaluationEngine;
 /**
  * LazyEvaluationEngine test suite.
  *
- * Focuses on the pure derive_counts() classifier; the persistence path
+ * Covers the pure derive_counts() classifier and the per-post edit check
+ * of summarize_many(), with cached audits only; the persistence path
  * (which writes post meta and calls into AuditEngine) is covered by the
  * integration suite that runs against a real WordPress install.
  *
@@ -25,14 +26,39 @@ use StatuteSeo\Services\LazyEvaluationEngine;
 class LazyEvaluationEngineTest extends TestCase {
 
     /**
-     * Initialize Brain\Monkey and stub the few WP helpers used by ScoreBands::classify().
+     * Post types of the stubbed posts, by ID; any other ID is a post.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string|false>
+     */
+    private array $post_types = array();
+
+    /**
+     * Initialize Brain\Monkey and stub the WP helpers used by ScoreBands::classify()
+     * and the tracked post types, which are posts, pages and KB articles.
      *
      * @return void
      */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $this->post_types = array();
+
         Functions\when( '__' )->returnArg();
+        Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'wp_kses_post' )->returnArg();
+        Functions\when( 'post_type_exists' )->justReturn( true );
+        Functions\when( 'get_option' )->justReturn(
+            array( 'optimization' => array( 'post_types' => array( 'post', 'page', 'licensio_article' ) ) )
+        );
+        Functions\when( 'get_post_type' )->alias(
+            function ( $post_id ) {
+                return array_key_exists( (int) $post_id, $this->post_types ) ? $this->post_types[ (int) $post_id ] : 'post';
+            }
+        );
     }
 
     /**
@@ -138,11 +164,8 @@ class LazyEvaluationEngineTest extends TestCase {
      * @return void
      */
     public function test_summarize_many_dedupes_and_caps_batch(): void {
-        // get_post() returning null short-circuits into empty_summary so we
-        // don't have to stub AuditEngine. We just want to verify the dedupe +
-        // cap behavior over the iteration loop.
-        Functions\when( 'get_post' )->justReturn( null );
-        Functions\when( 'current_user_can' )->justReturn( false );
+        Functions\when( 'current_user_can' )->justReturn( true );
+        $this->stub_cached_audits( array() );
 
         $engine = new LazyEvaluationEngine();
         $input  = array( 1, 1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10 );
@@ -151,9 +174,149 @@ class LazyEvaluationEngineTest extends TestCase {
         $this->assertCount( 5, $out, 'Cap of 5 must be enforced.' );
         $this->assertSame( array( 1, 2, 3, 4, 5 ), array_keys( $out ), 'Dedupe should preserve first-seen order.' );
         foreach ( $out as $summary ) {
-            $this->assertNull( $summary['score'] );
-            $this->assertSame( 'no-data', $summary['band'] );
-            $this->assertSame( 0, $summary['goodChecks'] );
+            $this->assertSame( 72, $summary['score'] );
+            $this->assertSame( 1, $summary['goodChecks'] );
+            $this->assertTrue( $summary['can_edit'] );
         }
+    }
+
+    /**
+     * A contributor asking for another author's draft gets no entry, and the
+     * draft is never read, audited or written.
+     *
+     * @return void
+     */
+    public function test_summarize_many_leaves_out_posts_the_user_cannot_edit(): void {
+        $this->stub_capabilities(
+            array(
+                'edit_posts' => true,
+                'edit_post'  => array( 11 ),
+            )
+        );
+        $this->stub_cached_audits( array( 12 ) );
+        Functions\expect( 'get_post' )->never();
+        Functions\expect( 'set_transient' )->never();
+        Functions\expect( 'update_post_meta' )->never();
+
+        $out = ( new LazyEvaluationEngine() )->summarize_many( array( 11, 12 ) );
+
+        $this->assertSame( array( 11 ), array_keys( $out ) );
+        $this->assertSame( 72, $out[11]['score'] );
+    }
+
+    /**
+     * A batch with no editable post gives an empty result.
+     *
+     * @return void
+     */
+    public function test_summarize_many_returns_empty_when_no_post_is_editable(): void {
+        Functions\when( 'current_user_can' )->justReturn( false );
+        Functions\expect( 'get_post_meta' )->never();
+        Functions\expect( 'update_post_meta' )->never();
+
+        $this->assertSame( array(), ( new LazyEvaluationEngine() )->summarize_many( array( 5, 6 ) ) );
+    }
+
+    /**
+     * A role with only the KB article capabilities, and no edit_posts, gets
+     * the summary of its own article.
+     *
+     * @return void
+     */
+    public function test_summarize_many_includes_kb_article_for_kb_only_role(): void {
+        $this->stub_capabilities(
+            array(
+                'edit_posts'             => false,
+                'edit_licensio_articles' => true,
+                'edit_post'              => array( 30 ),
+            )
+        );
+        $this->stub_cached_audits( array() );
+
+        $out = ( new LazyEvaluationEngine() )->summarize_many( array( 30, 31 ) );
+
+        $this->assertSame( array( 30 ), array_keys( $out ) );
+        $this->assertSame( 72, $out[30]['score'] );
+        $this->assertTrue( $out[30]['can_edit'] );
+    }
+
+    /**
+     * An editor, who may edit every post, gets every summary.
+     *
+     * @return void
+     */
+    public function test_summarize_many_includes_every_post_for_an_editor(): void {
+        $this->stub_capabilities(
+            array(
+                'edit_posts' => true,
+                'edit_post'  => array( 11, 12 ),
+            )
+        );
+        $this->stub_cached_audits( array() );
+
+        $out = ( new LazyEvaluationEngine() )->summarize_many( array( 11, 12 ) );
+
+        $this->assertSame( array( 11, 12 ), array_keys( $out ) );
+    }
+
+    /**
+     * Stub current_user_can() from a map of capabilities.
+     *
+     * @param array<string, bool|int[]> $caps Capability => whether the user has it, or
+     *                                        for edit_post the IDs the user may edit.
+     *
+     * @return void
+     */
+    private function stub_capabilities( array $caps ): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $id = null ) use ( $caps ) {
+                if ( 'edit_post' === $cap ) {
+                    return in_array( (int) $id, $caps['edit_post'] ?? array(), true );
+                }
+                return ! empty( $caps[ $cap ] );
+            }
+        );
+    }
+
+    /**
+     * Stub get_post_meta() so every post has a cached audit with score 72.
+     *
+     * @param int[] $forbidden Post IDs whose meta must never be read.
+     *
+     * @return void
+     */
+    private function stub_cached_audits( array $forbidden ): void {
+        $audit = '{"score":72,"criteria":{"basic":[{"status":"pass"}]}}';
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) use ( $forbidden, $audit ) {
+                $this->assertNotContains( (int) $post_id, $forbidden, 'Meta of a post the user cannot edit must not be read.' );
+                return '_statute_seo_audit_data' === $key ? $audit : '';
+            }
+        );
+    }
+
+    /**
+     * A revision, a reusable block, an untracked type and a missing post are
+     * left out, and their meta is never read. A revision's audit would be
+     * saved on its parent, over the parent's live audit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_summarize_many_leaves_out_posts_of_untracked_types(): void {
+        $this->post_types = array(
+            21 => 'revision',
+            22 => 'wp_block',
+            23 => 'product',
+            24 => false,
+        );
+        Functions\when( 'current_user_can' )->justReturn( true );
+        $this->stub_cached_audits( array( 21, 22, 23, 24 ) );
+        Functions\expect( 'update_post_meta' )->never();
+
+        $out = ( new LazyEvaluationEngine() )->summarize_many( array( 21, 22, 23, 24, 25 ) );
+
+        $this->assertSame( array( 25 ), array_keys( $out ) );
     }
 }

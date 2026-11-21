@@ -110,7 +110,7 @@ class SchemaTypeLabelTest extends TestCase {
     }
 
     /**
-     * Nothing is output while the Rich Snippets module is off.
+     * With the Rich Snippets module off, the label is the type the resolver gives, as the front end prints it.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -119,10 +119,10 @@ class SchemaTypeLabelTest extends TestCase {
      *
      * @return void
      */
-    public function test_rich_snippets_module_off_shows_none(): void {
-        $this->stub( 'post', false, 'BlogPosting' );
+    public function test_rich_snippets_module_off_shows_the_resolved_type(): void {
+        $this->stub( 'post', false, 'Article' );
 
-        $this->assertSame( 'None', SchemaTypeLabel::for_post( 5 ) );
+        $this->assertSame( 'Article', SchemaTypeLabel::for_post( 5 ) );
     }
 
     /**

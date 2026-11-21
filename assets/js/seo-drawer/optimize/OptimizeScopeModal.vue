@@ -101,6 +101,7 @@ import { ensureCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 import { fetchOptimizePreview } from '../api'
 import { OPTIMIZE_GROUPS, SEO_META_ONLY_GROUPS } from '../constants'
 import { closeOptimizeScope, postCost, useOptimizeScope } from './useOptimizeScope'
+import '@/css/z-index.css'
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
@@ -373,7 +374,7 @@ watch(() => scope.open, (open) => {
 .osm-root {
     position: fixed;
     inset: 0;
-    z-index: 100001;
+    z-index: var(--statute-seo-z-dialog);
     display: flex;
     align-items: center;
     justify-content: center;
