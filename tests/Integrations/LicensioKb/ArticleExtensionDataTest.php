@@ -1,0 +1,255 @@
+<?php
+/**
+ * Tests for ArticleExtensionData.
+ *
+ * @package StatuteSeo\Tests\Integrations\LicensioKb
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Integrations\LicensioKb;
+
+use Brain\Monkey\Filters;
+use Brain\Monkey\Functions;
+use Mockery;
+use StatuteSeo\Admin\PostSeoColumnValues;
+use StatuteSeo\Admin\ScoreChipRenderer;
+use StatuteSeo\Integrations\LicensioKb\ArticleColumns;
+use StatuteSeo\Integrations\LicensioKb\ArticleExtensionData;
+use WP_Post;
+
+/**
+ * The SEO cells of a page of articles are filled in one batch, only for the
+ * SEO columns shown, with the post meta of the page read in one call.
+ *
+ * @since 1.0.0
+ *
+ * @covers \StatuteSeo\Integrations\LicensioKb\ArticleExtensionData
+ */
+class ArticleExtensionDataTest extends LicensioKbTestCase {
+
+    /**
+     * Column values double.
+     *
+     * @since 1.0.0
+     *
+     * @var PostSeoColumnValues|Mockery\MockInterface
+     */
+    private $values;
+
+    /**
+     * Score reader double.
+     *
+     * @since 1.0.0
+     *
+     * @var ScoreChipRenderer|Mockery\MockInterface
+     */
+    private $chip;
+
+    /**
+     * IDs passed to each update_meta_cache() call.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, int[]>
+     */
+    private array $meta_reads = array();
+
+    /**
+     * Set up the doubles.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->values     = Mockery::mock( PostSeoColumnValues::class );
+        $this->chip       = Mockery::mock( ScoreChipRenderer::class );
+        $this->meta_reads = array();
+
+        Functions\when( 'update_meta_cache' )->alias(
+            function ( $type, $ids ) {
+                $this->meta_reads[] = array( $type, $ids );
+
+                return array();
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $id ): bool {
+                return 'edit_post' === $cap && 1 === $id;
+            }
+        );
+    }
+
+    /**
+     * Build articles.
+     *
+     * @since 1.0.0
+     *
+     * @param int ...$ids Article IDs.
+     *
+     * @return WP_Post[] The articles.
+     */
+    private function posts( int ...$ids ): array {
+        return array_map(
+            static function ( int $id ): WP_Post {
+                $post     = new WP_Post();
+                $post->ID = $id;
+
+                return $post;
+            },
+            $ids
+        );
+    }
+
+    /**
+     * Fill a batch.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $data  Data other plugins filled.
+     * @param WP_Post[]                        $posts The page.
+     * @param string[]                         $keys  The keys shown.
+     *
+     * @return mixed The filled data.
+     */
+    private function fill( array $data, array $posts, array $keys ) {
+        return ( new ArticleExtensionData( $this->values, $this->chip ) )->fill( $data, $posts, $keys );
+    }
+
+    /**
+     * The batch filter is hooked with its three arguments.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_registers_the_batch_filter(): void {
+        $data = new ArticleExtensionData( $this->values, $this->chip );
+        Filters\expectAdded( 'licensio_kb_article_extension_data_batch' )->once()->with( array( $data, 'fill' ), 10, 3 );
+
+        $data->register_hooks();
+    }
+
+    /**
+     * With no SEO column shown nothing is read and the data is returned as given.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_leaves_the_data_alone_when_no_seo_column_is_shown(): void {
+        $data = array( 1 => array( 'acme/x' => array( 'text' => 'x' ) ) );
+        $this->values->shouldNotReceive( 'title', 'description', 'details', 'links' );
+        $this->chip->shouldNotReceive( 'resolve_score' );
+
+        $this->assertSame( $data, $this->fill( $data, $this->posts( 1, 2 ), array( 'acme/x' ) ) );
+        $this->assertSame( array(), $this->meta_reads );
+    }
+
+    /**
+     * The page's post meta is read in one call, whatever the number of rows.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_reads_the_page_meta_once(): void {
+        $this->values->shouldReceive( 'title' )->times( 20 )->andReturn( 'T' );
+
+        $this->fill( array(), $this->posts( ...range( 1, 20 ) ), array( ArticleColumns::TITLE ) );
+
+        $this->assertSame( array( array( 'post', range( 1, 20 ) ) ), $this->meta_reads );
+    }
+
+    /**
+     * Only the SEO columns shown are worked out, and other plugins' data is kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_fills_only_the_shown_columns(): void {
+        $posts = $this->posts( 1, 2 );
+        $this->values->shouldReceive( 'title' )->twice()->andReturnUsing(
+            static function ( WP_Post $post ): string {
+                return 'Title ' . $post->ID;
+            }
+        );
+        $this->values->shouldReceive( 'details' )->with( 1 )->once()->andReturn( array( '72', 'Keyword: kb', 'Schema: Article' ) );
+        $this->values->shouldReceive( 'details' )->with( 2 )->once()->andReturn( array( 'N/A', 'Keyword: Not Set', 'Schema: None' ) );
+        $this->values->shouldNotReceive( 'description', 'links' );
+        $this->chip->shouldNotReceive( 'resolve_score' );
+
+        $data = $this->fill(
+            array( 1 => array( 'acme/x' => array( 'text' => 'x' ) ) ),
+            $posts,
+            array( 'acme/x', ArticleColumns::TITLE, ArticleColumns::DETAILS )
+        );
+
+        $this->assertSame(
+            array(
+                1 => array(
+                    'acme/x'                => array( 'text' => 'x' ),
+                    ArticleColumns::TITLE   => array( 'text' => 'Title 1' ),
+                    ArticleColumns::DETAILS => array(
+                        'lines' => array( '72', 'Keyword: kb', 'Schema: Article' ),
+                        'text'  => '72 · Keyword: kb · Schema: Article',
+                    ),
+                ),
+                2 => array(
+                    ArticleColumns::TITLE   => array( 'text' => 'Title 2' ),
+                    ArticleColumns::DETAILS => array(
+                        'lines' => array( 'N/A', 'Keyword: Not Set', 'Schema: None' ),
+                        'text'  => 'N/A · Keyword: Not Set · Schema: None',
+                    ),
+                ),
+            ),
+            $data
+        );
+    }
+
+    /**
+     * The score cell carries the band and whether the user may edit the article.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_score_cell_has_the_band_and_the_edit_capability(): void {
+        $this->chip->shouldReceive( 'resolve_score' )->with( 1, 'post' )->andReturn( 92 );
+        $this->chip->shouldReceive( 'resolve_score' )->with( 2, 'post' )->andReturn( null );
+
+        $data = $this->fill( array(), $this->posts( 1, 2 ), array( ArticleColumns::SCORE ) );
+
+        $this->assertSame( 92, $data[1][ ArticleColumns::SCORE ]['score'] );
+        $this->assertSame( 'Excellent', $data[1][ ArticleColumns::SCORE ]['label'] );
+        $this->assertTrue( $data[1][ ArticleColumns::SCORE ]['can_edit'] );
+        $this->assertSame( '92', $data[1][ ArticleColumns::SCORE ]['text'] );
+        $this->assertStringContainsString( '#1f8a5b', $data[1][ ArticleColumns::SCORE ]['tone'] );
+
+        $this->assertNull( $data[2][ ArticleColumns::SCORE ]['score'] );
+        $this->assertSame( 'No data', $data[2][ ArticleColumns::SCORE ]['label'] );
+        $this->assertFalse( $data[2][ ArticleColumns::SCORE ]['can_edit'] );
+        $this->assertSame( '—', $data[2][ ArticleColumns::SCORE ]['text'] );
+    }
+
+    /**
+     * The description and link counts are text, with a dash for missing counts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_description_and_links_cells(): void {
+        $this->values->shouldReceive( 'description' )->andReturn( 'A description' );
+        $this->values->shouldReceive( 'links' )->with( 1 )->andReturn( '3 internal, 1 external' );
+        $this->values->shouldReceive( 'links' )->with( 2 )->andReturn( null );
+
+        $data = $this->fill( array(), $this->posts( 1, 2 ), array( ArticleColumns::DESC, ArticleColumns::LINKS ) );
+
+        $this->assertSame( array( 'text' => 'A description' ), $data[1][ ArticleColumns::DESC ] );
+        $this->assertSame( array( 'text' => '3 internal, 1 external' ), $data[1][ ArticleColumns::LINKS ] );
+        $this->assertSame( array( 'text' => '—' ), $data[2][ ArticleColumns::LINKS ] );
+    }
+}

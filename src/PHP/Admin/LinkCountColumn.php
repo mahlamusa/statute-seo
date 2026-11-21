@@ -1,7 +1,6 @@
 <?php
 namespace StatuteSeo\Admin;
 
-use StatuteSeo\Frontend\LinkCounter;
 use StatuteSeo\TrackedPostTypes;
 
 defined( 'ABSPATH' ) || exit;
@@ -69,19 +68,8 @@ class LinkCountColumn {
             return;
         }
 
-        $internal = get_post_meta( $post_id, LinkCounter::META_INTERNAL_LINKS, true );
-        $external = get_post_meta( $post_id, LinkCounter::META_EXTERNAL_LINKS, true );
+        $links = ( new PostSeoColumnValues() )->links( $post_id );
 
-        if ( ! is_numeric( $internal ) && ! is_numeric( $external ) ) {
-            echo '&mdash;';
-            return;
-        }
-
-        printf(
-            /* translators: 1: number of internal links, 2: number of external links. */
-            esc_html__( '%1$d internal, %2$d external', 'statute-seo' ),
-            (int) $internal,
-            (int) $external
-        );
+        echo null === $links ? '&mdash;' : esc_html( $links );
     }
 }

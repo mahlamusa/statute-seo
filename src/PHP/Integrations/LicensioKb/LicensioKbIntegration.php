@@ -77,8 +77,7 @@ final class LicensioKbIntegration {
     /**
      * Register the Statute SEO extensions on the KB registry.
      *
-     * Nothing is registered yet; the columns, filter, bulk actions and row
-     * actions are added here as each one ships.
+     * Declares the SEO columns of the Articles app.
      *
      * @since 1.0.0
      *
@@ -87,10 +86,10 @@ final class LicensioKbIntegration {
      * @return void
      */
     public function register_extensions( $registry ): void {
-        unset( $registry );
-
         if ( ! self::is_active() ) {
             return;
         }
+
+        ( new ArticleColumns() )->register( $registry );
     }
 }

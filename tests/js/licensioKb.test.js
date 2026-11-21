@@ -1,11 +1,14 @@
 /**
  * Tests for the Licensio Knowledge Base drawer bridge and extension registration.
  *
+ * @vitest-environment jsdom
+ *
  * @since 1.0.0
  */
 import { describe, expect, it, vi } from 'vitest'
 import { SCREEN_TYPES, openSeoDrawer, refreshOnSave } from '@/js/integrations/drawerBridge'
 import { SCREENS, registerExtensions } from '@/js/integrations/licensioKbExtensions'
+import { COLUMN_KEYS } from '@/js/integrations/articleColumns'
 
 /**
  * Dispatch a drawer save on a target.
@@ -91,15 +94,25 @@ describe('refreshOnSave', () => {
 })
 
 describe('registerExtensions', () => {
-    it('registers an empty definition on each KB app screen', () => {
+    it('registers the SEO columns on the articles screen and empty definitions elsewhere', () => {
         const registry = { register: vi.fn() }
 
         expect(registerExtensions(registry)).toBe(true)
 
         expect(SCREENS).toEqual(['articles', 'categories', 'tags'])
-        expect(registry.register.mock.calls).toEqual(
-            SCREENS.map((screen) => [screen, { columns: {}, bulkActions: {}, rowActions: {} }])
-        )
+        expect(registry.register.mock.calls.map(([screen]) => screen)).toEqual(SCREENS)
+
+        const [, articles] = registry.register.mock.calls[0]
+        expect(Object.keys(articles.columns)).toEqual(Object.values(COLUMN_KEYS))
+        for (const handler of Object.values(articles.columns)) {
+            expect(typeof handler.render).toBe('function')
+        }
+        expect(articles.bulkActions).toEqual({})
+        expect(articles.rowActions).toEqual({})
+
+        for (const [, definition] of registry.register.mock.calls.slice(1)) {
+            expect(definition).toEqual({ columns: {}, bulkActions: {}, rowActions: {} })
+        }
     })
 
     it('does nothing when KB has no extension registry', () => {
