@@ -8,7 +8,7 @@ order: 2
 excerpt: The Up next card on the dashboard lists your biggest content gaps in priority order. Each Fix button opens a filtered list of exactly the posts that need that fix.
 plan: free
 screenshots: [dashboard--action-items--01-up-next.png, dashboard--action-items--02-filtered-post-list.png]
-updated: 2026-11-14
+updated: 2026-11-21
 ---
 
 The **Up next** card on **Statute SEO > Dashboard** turns your content's gaps into a to-do list. Each item says how many posts are affected, and its **Fix** button takes you straight to those posts.
@@ -17,7 +17,7 @@ The **Up next** card on **Statute SEO > Dashboard** turns your content's gaps in
 
 ## The four action items
 
-Items appear in this order, and only when at least one post is affected:
+Items count published posts only, and appear in this order only when at least one published post is affected:
 
 | Item | Which posts | Why it matters |
 |---|---|---|
@@ -33,11 +33,11 @@ When nothing is left, the card shows "All clear: No action items right now. Grea
 ## Fix the posts in an item
 
 1. Click **Fix** next to an item.
-2. The posts list opens filtered to the affected posts, with a notice at the top, for example "SEO filter active: Posts missing a meta description." If several post types are affected, you land on the type with the most affected posts; switch to another type from the admin menu (the filter does not carry over).
+2. The posts list opens on its **Published** view, filtered to the affected posts, so it lists the posts the item counted. A notice at the top says which filter is on, for example "SEO filter active: Posts missing a meta description." If several post types are affected, the item counts them all and you land on the type with the most affected posts; switch to another type from the admin menu (the filter does not carry over).
 3. Work through the list:
    - Click the score chip in a row to open the SEO drawer and fix that post without leaving the list. See [Optimise your first post](../getting-started/06-optimise-your-first-post.md).
    - Or tick several posts and use a bulk action: **Run SEO Audit** re-scores them for free; with Statute Cloud, **Generate SEO titles and descriptions** and **Optimize SEO** fix them with AI.
-4. Click **Clear filter** in the notice to go back to the full list.
+4. Click **Clear filter** in the notice to go back to the published posts, or **All** above the list to see drafts too.
 
 ![The posts list filtered to posts missing a meta description](../_media/dashboard--action-items--02-filtered-post-list.png)
 

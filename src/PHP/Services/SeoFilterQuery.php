@@ -22,6 +22,27 @@ defined( 'ABSPATH' ) || exit;
 final class SeoFilterQuery {
 
     /**
+     * Query arg that carries the filter key on a post list URL.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const QUERY_ARG = 'seo_filter';
+
+    /**
+     * Post status the Dashboard counts and its fix links list.
+     *
+     * The Dashboard counts published content only, so its fix links open the
+     * list on the same status and show the number the Dashboard showed.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const STATUS = 'publish';
+
+    /**
      * Score under which a post counts as low scoring.
      *
      * @since 1.0.0
