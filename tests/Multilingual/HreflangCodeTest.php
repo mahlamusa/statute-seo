@@ -67,6 +67,8 @@ class HreflangCodeTest extends TestCase {
             'lower-case script numeric'     => array( 'zh-hant-419', HreflangCode::NUMERIC_REGION ),
             'three-letter language'         => array( 'fil', HreflangCode::THREE_LETTER_LANGUAGE ),
             'three-letter language, region' => array( 'FIL-ph', HreflangCode::THREE_LETTER_LANGUAGE ),
+            'replaceable language'          => array( 'bel', HreflangCode::REPLACEABLE_LANGUAGE ),
+            'replaceable language, region'  => array( 'YOR-ng', HreflangCode::REPLACEABLE_LANGUAGE ),
         );
     }
 

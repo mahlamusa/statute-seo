@@ -148,7 +148,9 @@ class QTranslateXtProvider extends AbstractProvider {
             return array();
         }
 
-        $result = array();
+        global $q_config;
+        $default = is_array( $q_config ) && isset( $q_config['default_language'] ) ? (string) $q_config['default_language'] : '';
+        $result  = array();
         foreach ( $codes as $code ) {
             $converted = qtranxf_convertURL( $url, $code );
             if ( ! is_string( $converted ) || '' === $converted ) {
@@ -158,10 +160,7 @@ class QTranslateXtProvider extends AbstractProvider {
             if ( '' === $locale ) {
                 continue;
             }
-            $result[ $locale ] = array(
-                'id'  => $object_id,
-                'url' => $converted,
-            );
+            $result = $this->add_translation( $result, $locale, $object_id, $converted, $code === $default );
         }
 
         return $result;

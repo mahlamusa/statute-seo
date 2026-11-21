@@ -5,7 +5,6 @@ import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Ring from '@/js/components/ui/Ring.vue'
 import Bar from '@/js/components/ui/Bar.vue'
-import Pill from '@/js/components/ui/Pill.vue'
 import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Spark from '@/js/components/ui/Spark.vue'
@@ -13,7 +12,8 @@ import Tag from '@/js/components/ui/Tag.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import DashboardAiCard from './dashboard/DashboardAiCard.vue'
 import { dashboardState, emptyContentHealth } from './dashboard/dashboardData'
-import { fixUrl as pickFixUrl } from './dashboard/fixUrl'
+import ActionItem from './dashboard/ActionItem.vue'
+import { actionItems as buildActionItems } from './dashboard/actionItems'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -127,100 +127,12 @@ const heroSubHtml = computed(() => {
 })
 
 /**
- * Action items derived from content-health data.
- * Items with count === 0 are excluded. Each item carries a `filter` key the
- * Fix button uses to deep-link into the wp-admin post list with the matching
- * meta_query applied (see src/PHP/Admin/PostListFilters.php).
+ * Action items derived from content-health data, each with one fix link per
+ * tracked post type that has matches (see dashboard/actionItems.js).
  */
-const actionItems = computed(() => {
-  const ch = contentHealth.value
-  const unoptimised = (ch.total || 0) - (ch.optimized || 0)
-  const all = [
-    {
-      sev: 'critical',
-      icon: 'warn',
-      title: sprintf(
-        /* translators: %d: number of posts missing a focus keyword */
-        _n(
-          'Missing focus keyword on %d post',
-          'Missing focus keyword on %d posts',
-          ch.noFocusKeyword || 0,
-          'statute-seo',
-        ),
-        ch.noFocusKeyword || 0,
-      ),
-      desc: __( 'Posts without a focus keyword cannot be properly optimised.', 'statute-seo' ),
-      count: ch.noFocusKeyword || 0,
-      pill: 'red',
-      filter: 'missing_focus_keyword',
-    },
-    {
-      sev: 'warn',
-      icon: 'warn',
-      title: sprintf(
-        /* translators: %d: number of posts missing a meta description */
-        _n(
-          'Missing meta description on %d post',
-          'Missing meta description on %d posts',
-          ch.missingMeta || 0,
-          'statute-seo',
-        ),
-        ch.missingMeta || 0,
-      ),
-      desc: __( 'Meta descriptions improve click-through rate from search results.', 'statute-seo' ),
-      count: ch.missingMeta || 0,
-      pill: 'gold',
-      filter: 'missing_meta',
-    },
-    {
-      sev: 'warn',
-      icon: 'warn',
-      title: sprintf(
-        /* translators: %d: number of posts with a low SEO score */
-        _n(
-          'Low SEO score (<40) on %d post',
-          'Low SEO score (<40) on %d posts',
-          ch.lowScore || 0,
-          'statute-seo',
-        ),
-        ch.lowScore || 0,
-      ),
-      desc: __( 'These posts need on-page work before they can rank well.', 'statute-seo' ),
-      count: ch.lowScore || 0,
-      pill: 'gold',
-      filter: 'low_score',
-    },
-    {
-      sev: 'info',
-      icon: 'spark',
-      title: sprintf(
-        /* translators: %d: number of posts not yet optimised */
-        _n(
-          '%d post has not been optimised',
-          '%d posts have not been optimised',
-          unoptimised,
-          'statute-seo',
-        ),
-        unoptimised,
-      ),
-      desc: __( 'These posts have no SEO title set — quickest wins for visibility.', 'statute-seo' ),
-      count: unoptimised,
-      pill: 'blue',
-      filter: 'not_optimised',
-    },
-  ]
-  return all.filter((item) => item.count > 0)
-})
-
-/**
- * The filtered post list URL for an action item filter key.
- *
- * @param {string} filterKey Filter slug (missing_focus_keyword, etc.).
- * @returns {string}
- */
-function fixUrl(filterKey) {
-  return pickFixUrl(filterKey, config.trackedPostTypes || [], config.listUrls, contentHealth.value.issuesByType?.[filterKey])
-}
+const actionItems = computed(() =>
+  buildActionItems(contentHealth.value, config.trackedPostTypes || [], config.listUrls, config.postTypeLabels),
+)
 
 const allClear = computed(() => actionItems.value.length === 0 && !loading.value)
 
@@ -497,7 +409,7 @@ onMounted(fetchAll)
         <!-- ---------------------------------------------------------------- -->
         <!-- Action items + Trends                                            -->
         <!-- ---------------------------------------------------------------- -->
-        <div class="grid" style="grid-template-columns: 1.4fr 1fr; gap: 22px; margin-bottom: 22px;">
+        <div class="grid dash-actions">
 
           <!-- Action items -->
           <div class="card">
@@ -524,25 +436,12 @@ onMounted(fetchAll)
 
               <!-- Issue list -->
               <div v-else class="audit-list">
-                <div
-                  v-for="(item, i) in actionItems"
-                  :key="i"
-                  class="issue"
-                >
-                  <div :class="`issue__sev issue__sev--${item.sev}`">
-                    <Icon :name="item.icon" :size="16" />
-                  </div>
-                  <div>
-                    <div class="issue__title">{{ item.title }}</div>
-                    <div class="issue__desc">{{ item.desc }}</div>
-                  </div>
-                  <div class="row">
-                    <Pill :tone="item.pill">{{ item.count }}</Pill>
-                    <a class="btn btn--sm" :href="fixUrl(item.filter)">
-                      {{ __( 'Fix', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
-                    </a>
-                  </div>
-                </div>
+                <ActionItem
+                  v-for="item in actionItems"
+                  :key="item.filter"
+                  :item="item"
+                  :links="item.links"
+                />
               </div>
             </template>
           </div>
