@@ -7,5 +7,7 @@
  * @since 1.0.0
  */
 import { registerExtensions } from './licensioKbExtensions'
+import { registerTermExtensions } from './termColumns'
 
 registerExtensions(window.licensioKb && window.licensioKb.extensions)
+registerTermExtensions(window.licensioKb && window.licensioKb.extensions)

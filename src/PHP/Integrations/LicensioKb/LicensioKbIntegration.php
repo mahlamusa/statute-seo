@@ -79,6 +79,9 @@ final class LicensioKbIntegration {
      *
      * Declares the SEO columns of the Articles app.
      *
+     * The Categories and Tags apps get the SEO column and the Edit SEO row
+     * action.
+     *
      * @since 1.0.0
      *
      * @param object $registry The Licensio_KB_Extensions registry.
@@ -90,6 +93,8 @@ final class LicensioKbIntegration {
             return;
         }
 
+        ( new TermColumns() )->register( $registry );
+        ( new TermRowAction() )->register( $registry );
         ( new ArticleColumns() )->register( $registry );
     }
 }

@@ -7,7 +7,7 @@ defined( 'ABSPATH' ) || exit;
  * Adds an "SEO" column with an "Edit SEO" trigger button to term list tables.
  *
  * Registered for every public taxonomy whose terms have SEO meta registered
- * (see {@see \StatuteSeo\Meta\MetaFields::register_term_meta}).
+ * (see MetaFields::register_term_meta()).
  *
  * @since 1.0.0
  */
@@ -16,13 +16,27 @@ class TermListTableColumns {
     const COLUMN = 'statute_seo';
 
     /**
-     * Register column hooks for every public taxonomy.
+     * Hook the column registration on `admin_init`.
+     *
+     * Plugins register their taxonomies on `init`, after this runs, so the
+     * public taxonomies are read on `admin_init`.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function register_hooks(): void {
+        add_action( 'admin_init', array( $this, 'register_taxonomy_hooks' ) );
+    }
+
+    /**
+     * Register column hooks for every public taxonomy.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function register_taxonomy_hooks(): void {
         $taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
         foreach ( $taxonomies as $taxonomy ) {
             add_filter( "manage_edit-{$taxonomy}_columns", array( $this, 'add_column' ) );
