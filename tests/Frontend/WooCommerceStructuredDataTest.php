@@ -31,7 +31,7 @@ class WooCommerceStructuredDataTest extends TestCase {
      *
      * @var string[]
      */
-    private const POLICY_PAGE_TYPES = array( 'onlinestore', 'breadcrumblist', 'order' );
+    private const POLICY_PAGE_TYPES = array( '', '', 'onlinestore', '', 'breadcrumblist', 'order' );
 
     /**
      * The types WooCommerce asks for on a product page.
@@ -40,7 +40,16 @@ class WooCommerceStructuredDataTest extends TestCase {
      *
      * @var string[]
      */
-    private const PRODUCT_PAGE_TYPES = array( 'product', 'review', 'breadcrumblist', 'order' );
+    private const PRODUCT_PAGE_TYPES = array( 'product', '', '', 'review', 'breadcrumblist', 'order' );
+
+    /**
+     * The types WooCommerce asks for while it builds an order email.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const EMAIL_TYPES = array( '', '', '', '', 'breadcrumblist', 'order' );
 
     /**
      * Set up Brain\Monkey.
@@ -69,7 +78,7 @@ class WooCommerceStructuredDataTest extends TestCase {
     }
 
     /**
-     * The types filter is registered without touching WooCommerce.
+     * The types filter runs last, without touching WooCommerce.
      *
      * @since 1.0.0
      *
@@ -81,7 +90,7 @@ class WooCommerceStructuredDataTest extends TestCase {
         $module = new WooCommerceStructuredData();
         $module->register_hooks();
 
-        $this->assertNotFalse( has_filter( 'woocommerce_structured_data_type_for_page', array( $module, 'filter_types' ) ) );
+        $this->assertSame( PHP_INT_MAX, has_filter( 'woocommerce_structured_data_type_for_page', array( $module, 'filter_types' ) ) );
     }
 
     /**
@@ -110,7 +119,7 @@ class WooCommerceStructuredDataTest extends TestCase {
     public function test_policy_page_keeps_the_online_store_item(): void {
         $types = ( new WooCommerceStructuredData() )->filter_types( self::POLICY_PAGE_TYPES );
 
-        $this->assertSame( array( 'onlinestore', 'order' ), $types );
+        $this->assertSame( array( '', '', 'onlinestore', '', 'order' ), $types );
     }
 
     /**
@@ -123,7 +132,7 @@ class WooCommerceStructuredDataTest extends TestCase {
     public function test_product_page_drops_the_types_statute_seo_prints(): void {
         $types = ( new WooCommerceStructuredData() )->filter_types( self::PRODUCT_PAGE_TYPES );
 
-        $this->assertSame( array( 'order' ), $types );
+        $this->assertSame( array( '', '', 'order' ), $types );
     }
 
     /**
@@ -153,19 +162,72 @@ class WooCommerceStructuredDataTest extends TestCase {
     }
 
     /**
-     * The order type stays, so WooCommerce never gets an empty list.
+     * A list left with only replaced types gets a type no item has.
      *
-     * WooCommerce prints every item it collected when the list is empty,
-     * which would bring the duplicate Product item back.
+     * WooCommerce prints every item it collected when the list has no
+     * types, which would bring the duplicate Product item back. Another
+     * plugin may have removed the order type before this filter runs.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_order_type_keeps_the_list_non_empty(): void {
-        $types = ( new WooCommerceStructuredData() )->filter_types( array( 'product', 'review', 'website', 'breadcrumblist', 'order' ) );
+    public function test_list_of_only_replaced_types_prints_nothing(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( array( 'product', '', '', 'review', 'breadcrumblist' ) );
 
-        $this->assertNotEmpty( $types );
+        $this->assertSame( array( 'statute-seo-none' ), $types );
+    }
+
+    /**
+     * An empty or missing list gets a type no item has.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_empty_list_prints_nothing(): void {
+        $module = new WooCommerceStructuredData();
+
+        $this->assertSame( array( 'statute-seo-none' ), $module->filter_types( array() ) );
+        $this->assertSame( array( 'statute-seo-none' ), $module->filter_types( null ) );
+    }
+
+    /**
+     * Order emails get the same types WooCommerce asked for.
+     *
+     * WooCommerce prints an email's Order item through the same filter, so
+     * the list is returned as it came, even when it has no order type or no
+     * types at all.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_order_email_types_are_untouched(): void {
+        Functions\when( 'doing_action' )->alias(
+            static function ( $hook_name ) {
+                return 'woocommerce_email_order_details' === $hook_name;
+            }
+        );
+
+        $module = new WooCommerceStructuredData();
+
+        $this->assertSame( self::EMAIL_TYPES, $module->filter_types( self::EMAIL_TYPES ) );
+        $this->assertSame( array( 'breadcrumblist' ), $module->filter_types( array( 'breadcrumblist' ) ) );
+        $this->assertSame( array(), $module->filter_types( array() ) );
+    }
+
+    /**
+     * The order type survives outside emails too.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_order_type_is_kept(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::EMAIL_TYPES );
+
+        $this->assertSame( array( '', '', '', '', 'order' ), $types );
     }
 
     /**
