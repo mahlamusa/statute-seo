@@ -9,11 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 vi.mock('@/js/seo-drawer/api', () => ({ bulkOptimizePosts: vi.fn(), bulkAuditPosts: vi.fn() }))
-vi.mock('ant-design-vue', () => ({ message: { success: vi.fn() } }))
+vi.mock('ant-design-vue', () => ({ message: { success: vi.fn(), info: vi.fn() } }))
 
 const api = await import('@/js/seo-drawer/api')
 const { message } = await import('ant-design-vue')
-const { AUDIT_BATCH, HOST_BULK_EVENT, installHostBulkTrigger, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
+const { AUDIT_BATCH, HOST_BULK_EVENT, installHostBulkTrigger, metaResultsNotice, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
 const { closeOptimizeScope, useOptimizeScope } = await import('@/js/seo-drawer/optimize/useOptimizeScope')
 const { closeBulkMetaDialog, useBulkMetaDialog } = await import('@/js/bulk-meta/useBulkMetaDialog')
 const { STARTED_EVENT } = await import('@/js/bulk-meta/bulkMeta')
@@ -119,6 +119,7 @@ describe('meta', () => {
         await nextTick()
 
         expect(onQueued).toHaveBeenCalledTimes(1)
+        expect(message.info).toHaveBeenCalledTimes(1)
     })
 
     it('stops listening once the dialog closes without a run', async () => {
@@ -132,6 +133,7 @@ describe('meta', () => {
         window.dispatchEvent(new CustomEvent(STARTED_EVENT))
 
         expect(onQueued).not.toHaveBeenCalled()
+        expect(message.info).not.toHaveBeenCalled()
     })
 
     it('opens the Connect dialog and settles when the site is not connected', async () => {
@@ -170,6 +172,26 @@ describe('audit', () => {
 
         await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Forbidden')
         expect(onQueued).not.toHaveBeenCalled()
+    })
+})
+
+describe('metaResultsNotice', () => {
+    it('links to the bulk titles and descriptions tool on the AI page', () => {
+        metaResultsNotice({ adminUrl: 'https://example.test/wp-admin/' })
+
+        const { content, duration } = message.info.mock.calls[0][0]
+        const link = content.children[2]
+        expect(link.type).toBe('a')
+        expect(link.props.href).toBe('https://example.test/wp-admin/admin.php?page=statute-seo-ai&tool=bulk-meta')
+        expect(link.children).toBe('Review suggestions')
+        expect(content.children[0]).toContain('wait for your review')
+        expect(duration).toBe(10)
+    })
+
+    it('shows the text alone when the admin URL is missing', () => {
+        metaResultsNotice({})
+
+        expect(typeof message.info.mock.calls[0][0].content).toBe('string')
     })
 })
 

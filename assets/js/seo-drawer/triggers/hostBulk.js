@@ -12,6 +12,7 @@
  *   resolves once it is open; the confirmed optimize is queued through REST.
  * - `meta` opens the bulk titles and descriptions dialog, or the Connect
  *   dialog, and resolves once it is open.
+ *   A queued run gets a notice linking to the review list on the AI page.
  * - `audit` queues an SEO audit of every post through REST, in batches, shows
  *   the Posts list notice and resolves once all are queued.
  *
@@ -21,10 +22,11 @@
  *
  * @since 1.0.0
  */
-import { watch } from 'vue'
-import { _n, sprintf } from '@wordpress/i18n'
+import { h, watch } from 'vue'
+import { __, _n, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import { STARTED_EVENT } from '@/js/bulk-meta/bulkMeta'
+import { BULK_META_TOOL_ID, aiToolUrl } from '@/js/cloud/aiTools'
 import { useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import { bulkAuditPosts } from '../api'
 import { openPostsOptimize } from '../optimize/openOptimize'
@@ -100,11 +102,34 @@ async function optimize(ids, onQueued) {
 }
 
 /**
+ * Tell the user where a queued bulk titles and descriptions run lands.
+ *
+ * The link opens the bulk titles and descriptions tool on the AI page, which
+ * lists the suggestions waiting for review.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} [config] Drawer config (`window.statuteSeoDrawer`), with `adminUrl`.
+ * @returns {void}
+ */
+export function metaResultsNotice(config = window.statuteSeoDrawer || {}) {
+    const text = __( 'Empty fields are filled as Statute Cloud finishes each post. New values for fields that already have one wait for your review.', 'statute-seo' )
+    const content = config.adminUrl
+        ? h('span', [text, ' ', h('a', { href: aiToolUrl(config.adminUrl, BULK_META_TOOL_ID) }, __( 'Review suggestions', 'statute-seo' ))])
+        : text
+
+    message.info({ content, duration: 10 })
+}
+
+/**
  * Open the bulk titles and descriptions dialog, or the Connect dialog, for the posts.
  *
  * The dialog tells the window when it queued a run, before it closes; the
  * listener goes once the dialog closes, so a later run from elsewhere never
- * calls this screen's `onQueued`.
+ * calls this screen's `onQueued`. The Posts list progress banner, which
+ * leads to the review list, is not on other screens, so a queued run also
+ * gets a notice saying where the results land, with a link to the review
+ * list on the AI page.
  *
  * @since 1.0.0
  *
@@ -116,7 +141,10 @@ async function meta(ids, onQueued) {
     if (!(await openBulkMeta(ids))) return
 
     const dialog = useBulkMetaDialog()
-    const listener = () => onQueued()
+    const listener = () => {
+        metaResultsNotice()
+        onQueued()
+    }
     window.addEventListener(STARTED_EVENT, listener)
     const stop = watch(() => dialog.view, (view) => {
         if (view) return

@@ -83,6 +83,15 @@ export function getAiTools() {
 }
 
 /**
+ * Id of the bulk titles and descriptions tool (BulkMetaTool::ID).
+ *
+ * @since 1.0.0
+ *
+ * @type {string}
+ */
+export const BULK_META_TOOL_ID = 'bulk-meta'
+
+/**
  * Link to the AI page with a tool open, for entry points on other screens.
  *
  * @since 1.0.0
@@ -121,5 +130,5 @@ export function requestedAiTool(search) {
  * @returns {boolean} True when the bulk titles and descriptions tool is listed.
  */
 export function canRunOptimizerTools() {
-    return getAiTools().some((tool) => tool.id === 'bulk-meta')
+    return getAiTools().some((tool) => tool.id === BULK_META_TOOL_ID)
 }

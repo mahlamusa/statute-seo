@@ -182,6 +182,8 @@ class DrawerAssets {
                 'descriptionMax'    => 160,
                 'schemaTypeOptions' => $schema_options,
                 'homeUrl'           => home_url( '/' ),
+                // Links to admin pages, such as the AI page from the KB Articles app's bulk titles notice.
+                'adminUrl'          => admin_url(),
                 'siteName'          => get_bloginfo( 'name', 'display' ),
                 'tagline'           => get_bloginfo( 'description', 'display' ),
                 'separator'         => (string) Settings::get( 'titles', 'title_separator', '-' ),
