@@ -383,23 +383,37 @@ class SchemaOutput {
     }
 
     /**
-     * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
+     * The trail the BreadcrumbList lists on this request.
      *
      * Empty when the Breadcrumbs setting is off, so the schema never describes
-     * a trail the site does not show.
+     * a trail the site does not show, and when the trail has only the home
+     * item. Statute SEO prints a BreadcrumbList exactly when this is not empty.
      *
      * @since 1.0.0
      *
-     * @return array BreadcrumbList entity, or an empty array.
+     * @return array<int, array{name: string, url: string}> Trail items, or an empty array.
      */
-    private function get_breadcrumb_schema() {
+    public static function get_breadcrumb_trail(): array {
         if ( ! Settings::get( 'general', 'breadcrumbs', true ) ) {
             return array();
         }
 
         $items = Breadcrumbs::build_items();
 
-        if ( count( $items ) < 2 ) {
+        return count( $items ) < 2 ? array() : $items;
+    }
+
+    /**
+     * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
+     *
+     * @since 1.0.0
+     *
+     * @return array BreadcrumbList entity, or an empty array.
+     */
+    private function get_breadcrumb_schema() {
+        $items = self::get_breadcrumb_trail();
+
+        if ( empty( $items ) ) {
             return array();
         }
 
