@@ -104,6 +104,62 @@ class PostListTableColumnsTest extends TestCase {
     }
 
     /**
+     * Stub the capabilities of a user who may edit post 7.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $optimizer Whether the user has the Content Optimizer capability.
+     *
+     * @return void
+     */
+    private function can_edit_post( bool $optimizer ): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $id = null ) use ( $optimizer ): bool {
+                if ( 'statute_seo_optimizer' === $cap ) {
+                    return $optimizer;
+                }
+
+                return 'edit_post' === $cap && 7 === $id;
+            }
+        );
+    }
+
+    /**
+     * With the Content Optimizer capability, the score chip opens the drawer.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_score_chip_opens_the_drawer_for_an_optimizer(): void {
+        $this->can_edit_post( true );
+        $this->meta['_statute_seo_score'] = '72';
+
+        $cell = $this->cell( PostListTableColumns::COL_SCORE );
+
+        $this->assertStringContainsString( '<button type="button" class="statute-seo-trigger statute-seo-score-chip" data-id="7"', $cell );
+    }
+
+    /**
+     * Without the Content Optimizer capability or manage_options, a user who
+     * may edit the post gets the read-only chip, still with its score.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_score_chip_is_read_only_without_the_optimizer_capability(): void {
+        $this->can_edit_post( false );
+        $this->meta['_statute_seo_score'] = '72';
+
+        $cell = $this->cell( PostListTableColumns::COL_SCORE );
+
+        $this->assertStringNotContainsString( 'statute-seo-trigger', $cell );
+        $this->assertStringNotContainsString( '<button', $cell );
+        $this->assertStringContainsString( '<span class="statute-seo-score-chip__num">72</span>', $cell );
+    }
+
+    /**
      * A custom SEO title shows with its variables resolved.
      *
      * @since 1.0.0

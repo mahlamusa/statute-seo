@@ -18,7 +18,7 @@ export const EDIT_ACTION_KEY = 'statute-seo/edit'
 /**
  * The row action handlers of the Articles app.
  *
- * KB declares the action to anyone with the KB's article capability, so the
+ * PHP declares the action only to users who may use the SEO drawer, so the
  * per-row rule of the Posts list (the user may edit the post) is the
  * handler's `visible` check: KB fills `edit_url` only for those rows, and
  * hides the action on the others.

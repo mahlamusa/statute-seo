@@ -219,7 +219,8 @@ class LazyEvaluationEngineTest extends TestCase {
 
     /**
      * A role with only the KB article capabilities, and no edit_posts, gets
-     * the summary of its own article.
+     * the summary of its own article. Without the Content Optimizer
+     * capability the chip it builds stays read-only.
      *
      * @return void
      */
@@ -237,6 +238,27 @@ class LazyEvaluationEngineTest extends TestCase {
 
         $this->assertSame( array( 30 ), array_keys( $out ) );
         $this->assertSame( 72, $out[30]['score'] );
+        $this->assertFalse( $out[30]['can_edit'] );
+    }
+
+    /**
+     * The summary opens the drawer only for a user who may edit the post and
+     * has the Content Optimizer capability.
+     *
+     * @return void
+     */
+    public function test_summary_opens_the_drawer_with_the_optimizer_capability(): void {
+        $this->stub_capabilities(
+            array(
+                'edit_posts'            => true,
+                'statute_seo_optimizer' => true,
+                'edit_post'             => array( 30 ),
+            )
+        );
+        $this->stub_cached_audits( array() );
+
+        $out = ( new LazyEvaluationEngine() )->summarize_many( array( 30 ) );
+
         $this->assertTrue( $out[30]['can_edit'] );
     }
 
