@@ -22,7 +22,7 @@ Statute SEO re-scores a post every time you save it in the SEO drawer. If you ch
 
 ![Run SEO Audit selected in the Bulk actions menu](../_media/editor--bulk-seo-audit--01-bulk-action.png)
 
-A notice confirms how many posts were queued, for example "1 post queued for SEO audit."
+A notice confirms how many posts were queued, for example "1 post queued for SEO audit." Posts you are not allowed to edit are skipped, and the notice says how many.
 
 ![The notice after queuing the audit](../_media/editor--bulk-seo-audit--02-queued-notice.png)
 

@@ -398,7 +398,7 @@ export function bulkOptimizePosts(postIds, groups, featuredImage = false) {
  * @since 1.0.0
  *
  * @param {number[]} postIds Posts to audit, at most 100 per request.
- * @returns {Promise<{queued: number}>} How many posts were queued.
+ * @returns {Promise<{queued: number, skipped: number}>} How many posts were queued, and how many were skipped because the user may not edit them.
  * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 export function bulkAuditPosts(postIds) {

@@ -9,11 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 vi.mock('@/js/seo-drawer/api', () => ({ bulkOptimizePosts: vi.fn(), bulkAuditPosts: vi.fn() }))
-vi.mock('ant-design-vue', () => ({ message: { success: vi.fn(), info: vi.fn() } }))
+vi.mock('ant-design-vue', () => ({ message: { success: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 
 const api = await import('@/js/seo-drawer/api')
 const { message } = await import('ant-design-vue')
-const { AUDIT_BATCH, HOST_BULK_EVENT, installHostBulkTrigger, metaResultsNotice, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
+const { AUDIT_BATCH, HOST_BULK_EVENT, auditNotice, installHostBulkTrigger, metaResultsNotice, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
 const { closeOptimizeScope, useOptimizeScope } = await import('@/js/seo-drawer/optimize/useOptimizeScope')
 const { closeBulkMetaDialog, useBulkMetaDialog } = await import('@/js/bulk-meta/useBulkMetaDialog')
 const { STARTED_EVENT } = await import('@/js/bulk-meta/bulkMeta')
@@ -172,6 +172,77 @@ describe('audit', () => {
 
         await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Forbidden')
         expect(onQueued).not.toHaveBeenCalled()
+    })
+
+    it('reports the posts the user may not edit as skipped', async () => {
+        install()
+        api.bulkAuditPosts.mockResolvedValue({ queued: 2, skipped: 1 })
+        const onQueued = vi.fn()
+
+        await requestBulk('audit', [1, 2, 3], onQueued)
+
+        expect(message.success).toHaveBeenCalledWith('2 posts queued for SEO audit. 1 post skipped: you are not allowed to edit it.')
+        expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts a refused batch as skipped and still runs the other batches', async () => {
+        install()
+        const ids = Array.from({ length: AUDIT_BATCH + 3 }, (_, i) => i + 1)
+        const forbidden = Object.assign(new Error('Not allowed'), { status: 403 })
+        api.bulkAuditPosts.mockRejectedValueOnce(forbidden).mockResolvedValueOnce({ queued: 2, skipped: 1 })
+        const onQueued = vi.fn()
+
+        await requestBulk('audit', ids, onQueued)
+
+        expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
+        expect(message.success).toHaveBeenCalledWith(`2 posts queued for SEO audit. ${AUDIT_BATCH + 1} posts skipped: you are not allowed to edit them.`)
+        expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('warns and keeps the selection when the user may edit none of the posts', async () => {
+        install()
+        const ids = Array.from({ length: AUDIT_BATCH + 1 }, (_, i) => i + 1)
+        api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Not allowed'), { status: 403 }))
+        const onQueued = vi.fn()
+
+        await requestBulk('audit', ids, onQueued)
+
+        expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
+        expect(message.success).not.toHaveBeenCalled()
+        expect(message.warning).toHaveBeenCalledWith(`${AUDIT_BATCH + 1} posts skipped: you are not allowed to edit them.`)
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+
+    it('rejects when the user is logged out', async () => {
+        install()
+        api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Logged out'), { status: 401 }))
+        const onQueued = vi.fn()
+
+        await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Logged out')
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+
+    it('warns when every post of an accepted batch was skipped', async () => {
+        install()
+        api.bulkAuditPosts.mockResolvedValue({ queued: 0, skipped: 2 })
+        const onQueued = vi.fn()
+
+        await requestBulk('audit', [1, 2], onQueued)
+
+        expect(message.success).not.toHaveBeenCalled()
+        expect(message.warning).toHaveBeenCalledWith('2 posts skipped: you are not allowed to edit them.')
+        expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('auditNotice', () => {
+    it('is empty when there is nothing to report', () => {
+        expect(auditNotice(0, 0)).toBe('')
+    })
+
+    it('says how many were queued and how many were skipped', () => {
+        expect(auditNotice(1, 0)).toBe('1 post queued for SEO audit.')
+        expect(auditNotice(3, 2)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them.')
     })
 })
 

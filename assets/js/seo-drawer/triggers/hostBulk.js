@@ -13,8 +13,11 @@
  * - `meta` opens the bulk titles and descriptions dialog, or the Connect
  *   dialog, and resolves once it is open.
  *   A queued run gets a notice with a button that opens the review list.
- * - `audit` queues an SEO audit of every post through REST, in batches, shows
- *   the Posts list notice and resolves once all are queued.
+ * - `audit` queues an SEO audit of every post the user may edit through
+ *   REST, in batches, shows the Posts list notice with the queued and
+ *   skipped counts and resolves once all are queued. When the user may
+ *   edit none of the posts, the notice says so and `onQueued` is not
+ *   called.
  *
  * `onQueued` is called once the work is queued, so the screen can refresh
  * its rows. It is never called when the user closes a dialog without
@@ -150,25 +153,61 @@ async function meta(ids, onQueued) {
 }
 
 /**
+ * The notice of a queued bulk audit, as the Posts list shows it.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} queued  Posts queued for SEO audit.
+ * @param {number} skipped Posts skipped because the user may not edit them.
+ * @returns {string} The notice; empty when there is nothing to report.
+ */
+export function auditNotice(queued, skipped) {
+    const parts = []
+
+    /* translators: %d: number of posts queued */
+    if (queued > 0) parts.push(sprintf(_n('%d post queued for SEO audit.', '%d posts queued for SEO audit.', queued, 'statute-seo'), queued))
+    /* translators: %d: number of posts skipped */
+    if (skipped > 0) parts.push(sprintf(_n('%d post skipped: you are not allowed to edit it.', '%d posts skipped: you are not allowed to edit them.', skipped, 'statute-seo'), skipped))
+
+    return parts.join(' ')
+}
+
+/**
  * Queue an SEO audit of the posts, AUDIT_BATCH at a time, and show the Posts list notice.
+ *
+ * Each batch queues the posts the user may edit and counts the rest as
+ * skipped. A batch the route refuses because the user may edit none of its
+ * posts counts as skipped too, so the other batches still run. When every
+ * batch is refused, the notice says why and the screen keeps its selection,
+ * as it would show only a generic error for a rejection.
  *
  * @since 1.0.0
  *
  * @param {number[]} ids      Selected posts.
- * @param {Function} onQueued Called once every batch is queued.
- * @returns {Promise<void>} Resolves once every batch is queued.
- * @throws {Error} When a batch fails; the batches before it stay queued.
+ * @param {Function} onQueued Called once every batch is queued, unless every batch was refused.
+ * @returns {Promise<void>} Resolves once every batch is queued or refused.
+ * @throws {Error} When a batch fails for any other reason; the batches before it stay queued.
  */
 async function audit(ids, onQueued) {
     let queued = 0
+    let skipped = 0
+    let accepted = false
     for (let i = 0; i < ids.length; i += AUDIT_BATCH) {
-        const result = await bulkAuditPosts(ids.slice(i, i + AUDIT_BATCH))
-        queued += Number((result && result.queued) || 0)
+        const batch = ids.slice(i, i + AUDIT_BATCH)
+        try {
+            const result = await bulkAuditPosts(batch)
+            queued += Number((result && result.queued) || 0)
+            skipped += Number((result && result.skipped) || 0)
+            accepted = true
+        } catch (error) {
+            if (403 !== error.status) throw error
+            skipped += batch.length
+        }
     }
 
-    /* translators: %d: number of posts queued */
-    if (queued > 0) message.success(sprintf(_n('%d post queued for SEO audit.', '%d posts queued for SEO audit.', queued, 'statute-seo'), queued))
-    await onQueued()
+    const notice = auditNotice(queued, skipped)
+    if (notice) message[queued > 0 ? 'success' : 'warning'](notice)
+    if (accepted) await onQueued()
 }
 
 /**
