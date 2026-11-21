@@ -173,41 +173,54 @@ export function auditNotice(queued, skipped) {
 }
 
 /**
+ * Whether the bulk audit route refused a batch because the user may edit none of its posts.
+ *
+ * Other 403s, such as an expired nonce, are real errors.
+ *
+ * @since 1.0.0
+ *
+ * @param {Error} error Error thrown by bulkAuditPosts().
+ * @returns {boolean} True for the route's own refusal.
+ */
+function isAuditRefused(error) {
+    return 403 === error.status && 'rest_forbidden' === (error.payload || {}).code
+}
+
+/**
  * Queue an SEO audit of the posts, AUDIT_BATCH at a time, and show the Posts list notice.
  *
  * Each batch queues the posts the user may edit and counts the rest as
  * skipped. A batch the route refuses because the user may edit none of its
  * posts counts as skipped too, so the other batches still run. When every
- * batch is refused, the notice says why and the screen keeps its selection,
- * as it would show only a generic error for a rejection.
+ * batch is refused, or nothing is queued, the notice says why and the
+ * screen keeps its selection, as it would show only a generic error for a
+ * rejection.
  *
  * @since 1.0.0
  *
  * @param {number[]} ids      Selected posts.
- * @param {Function} onQueued Called once every batch is queued, unless every batch was refused.
+ * @param {Function} onQueued Called once every batch is queued, when at least one post was queued.
  * @returns {Promise<void>} Resolves once every batch is queued or refused.
  * @throws {Error} When a batch fails for any other reason; the batches before it stay queued.
  */
 async function audit(ids, onQueued) {
     let queued = 0
     let skipped = 0
-    let accepted = false
     for (let i = 0; i < ids.length; i += AUDIT_BATCH) {
         const batch = ids.slice(i, i + AUDIT_BATCH)
         try {
             const result = await bulkAuditPosts(batch)
-            queued += Number((result && result.queued) || 0)
-            skipped += Number((result && result.skipped) || 0)
-            accepted = true
+            queued += result.queued
+            skipped += result.skipped
         } catch (error) {
-            if (403 !== error.status) throw error
+            if (!isAuditRefused(error)) throw error
             skipped += batch.length
         }
     }
 
     const notice = auditNotice(queued, skipped)
     if (notice) message[queued > 0 ? 'success' : 'warning'](notice)
-    if (accepted) await onQueued()
+    if (queued > 0) await onQueued()
 }
 
 /**

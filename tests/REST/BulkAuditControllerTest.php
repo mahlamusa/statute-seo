@@ -145,7 +145,7 @@ class BulkAuditControllerTest extends LicensioKbTestCase {
     }
 
     /**
-     * Each tracked post gets one audit job; untracked and unknown posts are left out.
+     * Each tracked post gets one audit job; untracked and unknown posts are skipped.
      *
      * @since 1.0.0
      *
@@ -161,7 +161,7 @@ class BulkAuditControllerTest extends LicensioKbTestCase {
         $this->assertSame(
             array(
                 'queued'  => 2,
-                'skipped' => 0,
+                'skipped' => 2,
             ),
             $response->get_data()
         );
@@ -189,6 +189,29 @@ class BulkAuditControllerTest extends LicensioKbTestCase {
             $response->get_data()
         );
         $this->assertSame( array( 4, 7 ), $this->queued );
+    }
+
+    /**
+     * A forbidden post, an untracked post and an unknown ID give the same counts, so the route does not tell which posts exist.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_counts_forbidden_untracked_and_unknown_ids_alike(): void {
+        $this->can_edit_all_but( array( 9 ) );
+        $this->track_types();
+
+        $bodies = array();
+        foreach ( array( 9, 12, 404 ) as $other ) {
+            $bodies[] = ( new BulkAuditController() )->queue( $this->request( array( 4, $other ) ) )->get_data();
+        }
+
+        $expected = array(
+            'queued'  => 1,
+            'skipped' => 1,
+        );
+        $this->assertSame( array( $expected, $expected, $expected ), $bodies );
     }
 
     /**

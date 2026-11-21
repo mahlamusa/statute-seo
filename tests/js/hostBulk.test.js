@@ -153,7 +153,7 @@ describe('audit', () => {
     it('queues the posts in batches, shows the Posts list notice and then calls onQueued', async () => {
         install()
         const ids = Array.from({ length: AUDIT_BATCH + 5 }, (_, i) => i + 1)
-        api.bulkAuditPosts.mockImplementation(async (batch) => ({ queued: batch.length }))
+        api.bulkAuditPosts.mockImplementation(async (batch) => ({ queued: batch.length, skipped: 0 }))
         const onQueued = vi.fn()
 
         await requestBulk('audit', ids, onQueued)
@@ -188,7 +188,7 @@ describe('audit', () => {
     it('counts a refused batch as skipped and still runs the other batches', async () => {
         install()
         const ids = Array.from({ length: AUDIT_BATCH + 3 }, (_, i) => i + 1)
-        const forbidden = Object.assign(new Error('Not allowed'), { status: 403 })
+        const forbidden = Object.assign(new Error('Not allowed'), { status: 403, payload: { code: 'rest_forbidden' } })
         api.bulkAuditPosts.mockRejectedValueOnce(forbidden).mockResolvedValueOnce({ queued: 2, skipped: 1 })
         const onQueued = vi.fn()
 
@@ -202,7 +202,7 @@ describe('audit', () => {
     it('warns and keeps the selection when the user may edit none of the posts', async () => {
         install()
         const ids = Array.from({ length: AUDIT_BATCH + 1 }, (_, i) => i + 1)
-        api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Not allowed'), { status: 403 }))
+        api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Not allowed'), { status: 403, payload: { code: 'rest_forbidden' } }))
         const onQueued = vi.fn()
 
         await requestBulk('audit', ids, onQueued)
@@ -222,7 +222,17 @@ describe('audit', () => {
         expect(onQueued).not.toHaveBeenCalled()
     })
 
-    it('warns when every post of an accepted batch was skipped', async () => {
+    it('rejects on any other 403, such as an expired nonce', async () => {
+        install()
+        api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Cookie check failed'), { status: 403, payload: { code: 'rest_cookie_invalid_nonce' } }))
+        const onQueued = vi.fn()
+
+        await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Cookie check failed')
+        expect(message.warning).not.toHaveBeenCalled()
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+
+    it('warns and keeps the selection when every post of an accepted batch was skipped', async () => {
         install()
         api.bulkAuditPosts.mockResolvedValue({ queued: 0, skipped: 2 })
         const onQueued = vi.fn()
@@ -231,7 +241,7 @@ describe('audit', () => {
 
         expect(message.success).not.toHaveBeenCalled()
         expect(message.warning).toHaveBeenCalledWith('2 posts skipped: you are not allowed to edit them.')
-        expect(onQueued).toHaveBeenCalledTimes(1)
+        expect(onQueued).not.toHaveBeenCalled()
     })
 })
 

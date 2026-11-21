@@ -26,7 +26,9 @@ defined( 'ABSPATH' ) || exit;
  * who may edit the listed posts; this route takes any IDs, so it queues only
  * the posts the user may edit and reports how many it skipped. It refuses
  * the request only when the user may edit none of them. Posts of a type
- * Statute SEO does not track are left out, as they have no SEO audit.
+ * Statute SEO does not track have no SEO audit, so they are skipped too, as
+ * are IDs that match no post: the skipped count is the same either way, so
+ * it does not tell the user which posts exist.
  *
  * @since 1.0.0
  */
@@ -79,18 +81,24 @@ class BulkAuditController {
      *
      * @param WP_REST_Request $request Request with post_ids.
      *
-     * @return WP_REST_Response The number of posts queued, as `queued`, and of posts skipped because the user may not edit them, as `skipped`.
+     * @return WP_REST_Response The number of posts queued, as `queued`, and of the other IDs, as `skipped`.
      */
     public function queue( WP_REST_Request $request ): WP_REST_Response {
-        $tracked  = TrackedPostTypes::get();
-        $post_ids = array_filter(
-            $this->post_ids( $request ),
+        $tracked     = TrackedPostTypes::get();
+        $post_ids    = $this->post_ids( $request );
+        $tracked_ids = array_filter(
+            $post_ids,
             static function ( int $post_id ) use ( $tracked ): bool {
                 return in_array( get_post_type( $post_id ), $tracked, true );
             }
         );
 
-        return new WP_REST_Response( ( new BulkAuditService() )->queue( $post_ids ), 200 );
+        $result = ( new BulkAuditService() )->queue( $tracked_ids );
+
+        // Count missing and untracked posts as skipped too, so the counts never tell which IDs exist.
+        $result['skipped'] += count( $post_ids ) - count( $tracked_ids );
+
+        return new WP_REST_Response( $result, 200 );
     }
 
     /**
