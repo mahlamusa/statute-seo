@@ -118,8 +118,11 @@ final class TrackedPostTypes {
     /**
      * Singular and plural labels of post types, for naming them in the admin.
      *
-     * The Dashboard names each type in a card's per type counts with these.
-     * Types that are not registered are left out.
+     * The Dashboard names each type in a card's title and per type fix links
+     * with these: the singular label for one match, the plural otherwise.
+     * WordPress registers only these two forms, so languages with more than
+     * two plural forms get the general plural. Types that are not registered
+     * are left out.
      *
      * @since 1.0.0
      *

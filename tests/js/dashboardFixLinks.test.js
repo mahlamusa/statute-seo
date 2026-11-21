@@ -28,7 +28,7 @@ const labels = {
   licensio_article: { singular: 'Article', plural: 'Articles' },
 }
 
-const item = { sev: 'warn', icon: 'warn', title: 'Missing meta description on 8 posts', desc: 'Desc', count: 8, pill: 'gold' }
+const item = { sev: 'warn', icon: 'warn', title: 'Missing meta description on 8 items', desc: 'Desc', count: 8, pill: 'gold' }
 
 /**
  * Render an action item to an HTML string.
@@ -39,7 +39,7 @@ const item = { sev: 'warn', icon: 'warn', title: 'Missing meta description on 8 
  * @returns {Promise<string>} Rendered markup.
  */
 function render(links) {
-  return renderToString(createSSRApp(ActionItem, { item, links }))
+  return renderToString(createSSRApp(ActionItem, { item: { ...item, links } }))
 }
 
 /**
@@ -88,6 +88,7 @@ describe('ActionItem', () => {
     expect(html).toContain('>8<')
     expect(hrefs(html)).toEqual([listUrls.post.missing_meta])
     expect(html).toMatch(/>\s*Fix\s*<svg/)
+    expect(html).toContain('aria-label="Fix 8 Posts"')
   })
 
   it('shows one Fix link per affected type, each with its count and label, summing to the total', async () => {
@@ -101,6 +102,7 @@ describe('ActionItem', () => {
     expect(html).toContain('Fix 3 Posts')
     expect(html).toContain('Fix 5 Articles')
     expect(html).not.toContain('Pages')
+    expect(html).not.toMatch(/<a[^>]*aria-label/)
     expect(links.reduce((sum, link) => sum + link.count, 0)).toBe(item.count)
     links.forEach((link) => expect(link.count).toBe(breakdown[link.type]))
   })

@@ -16,13 +16,29 @@ import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 
 const props = defineProps({
-  // { sev, icon, title, desc, count, pill } of the action item.
+  // { sev, icon, title, desc, count, pill, links } from actionItems(); links
+  // holds one fix link per post type with matches.
   item: { type: Object, required: true },
-  // Fix links from fixLinks(): one per post type with matches.
-  links: { type: Array, required: true },
 })
 
-const split = computed(() => props.links.length > 1)
+const split = computed(() => props.item.links.length > 1)
+
+/**
+ * The name of a fix link: its count and post type label.
+ *
+ * @since 1.0.0
+ *
+ * @param {{count: number, label: string}} link Fix link.
+ * @returns {string} The link name, e.g. "Fix 3 Posts".
+ */
+function fixName(link) {
+  return sprintf(
+    /* translators: 1: number of matching items, 2: post type label, e.g. "Posts" */
+    __( 'Fix %1$d %2$s', 'statute-seo' ),
+    link.count,
+    link.label,
+  )
+}
 </script>
 
 <template>
@@ -34,21 +50,21 @@ const split = computed(() => props.links.length > 1)
       <div class="issue__title">{{ item.title }}</div>
       <div class="issue__desc">{{ item.desc }}</div>
       <ul v-if="split" class="issue__split" :aria-label="__( 'Fix by post type', 'statute-seo' )">
-        <li v-for="link in links" :key="link.type">
+        <li v-for="link in item.links" :key="link.type">
           <a class="btn btn--sm" :href="link.url">
-            {{ sprintf(
-              /* translators: 1: number of matching items, 2: post type label, e.g. "Posts" */
-              __( 'Fix %1$d %2$s', 'statute-seo' ),
-              link.count,
-              link.label,
-            ) }} <Icon name="arrow-right" :size="11" />
+            {{ fixName(link) }} <Icon name="arrow-right" :size="11" />
           </a>
         </li>
       </ul>
     </div>
     <div class="row">
       <Pill :tone="item.pill">{{ item.count }}</Pill>
-      <a v-if="!split" class="btn btn--sm" :href="links[0]?.url || ''">
+      <a
+        v-if="!split"
+        class="btn btn--sm"
+        :href="item.links[0]?.url || ''"
+        :aria-label="item.links[0] ? fixName(item.links[0]) : undefined"
+      >
         {{ __( 'Fix', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
       </a>
     </div>

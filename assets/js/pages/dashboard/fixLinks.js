@@ -15,7 +15,9 @@
  *
  * The links follow the tracked type order. Each one carries the type's
  * match count and its singular or plural label, so the number shown next
- * to a link is the length of the list it opens.
+ * to a link is the length of the list it opens. WordPress gives a post
+ * type only a singular and a general plural label, so languages with more
+ * than two plural forms get the general plural for every count above one.
  *
  * @since 1.0.0
  *

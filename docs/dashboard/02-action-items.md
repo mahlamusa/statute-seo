@@ -17,14 +17,14 @@ The **Up next** card on **Statute SEO > Dashboard** turns your content's gaps in
 
 ## The four action items
 
-Items count published posts only, and appear in this order only when at least one published post is affected:
+Items count published posts, pages and other optimised post types (such as Knowledge Base articles), and appear in this order only when at least one is affected. When one post type is affected, the title names it, for example "Missing meta description on 3 Posts"; when several are, it says "items", for example "Missing meta description on 8 items".
 
 | Item | Which posts | Why it matters |
 |---|---|---|
-| **Missing focus keyword on N posts** | No focus keyword set | Most SEO checks measure a post against its focus keyword, so these posts can't be properly optimised. |
-| **Missing meta description on N posts** | No meta description | Without one, search engines pick a snippet from the page, which is often less persuasive. |
-| **Low SEO score (<40) on N posts** | SEO score under 40 | These posts need on-page work before they can rank well. |
-| **N posts have not been optimised** | No SEO title set | The quickest wins: a written SEO title is the single most visible change. |
+| **Missing focus keyword on N items** | No focus keyword set | Most SEO checks measure a post against its focus keyword, so these posts can't be properly optimised. |
+| **Missing meta description on N items** | No meta description | Without one, search engines pick a snippet from the page, which is often less persuasive. |
+| **Low SEO score (<40) on N items** | SEO score under 40 | These posts need on-page work before they can rank well. |
+| **N items have not been optimised** | No SEO title set | The quickest wins: a written SEO title is the single most visible change. |
 
 When nothing is left, the card shows "All clear: No action items right now. Great work!"
 
