@@ -16,8 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * Builds the breadcrumb trail of a knowledge base article from its category hierarchy.
  *
  * The trail runs Home > knowledge base archive > parent categories > primary
- * category > article. The Home, archive and article items are kept as they
- * came in and the categories are replaced. The primary category follows the
+ * category > article. The items up to the archive and the article are kept as
+ * they came in and the categories are replaced. The primary category follows the
  * module's rule ({@see LicensioKb::get_primary_category()}), so the trail, the
  * BreadcrumbList schema built from it and the article section always name the
  * same category.
@@ -97,15 +97,20 @@ final class LicensioKbBreadcrumbs {
             return $items;
         }
 
-        // Keep the Home item, the archive item and the current article as
-        // they came in: Licensio KB renames the archive item, and the article
-        // carries its custom breadcrumb title.
-        $trail   = array( reset( $items ) );
+        // Keep every item up to and including the archive item, and the
+        // current article, as they came in: Licensio KB renames the archive
+        // item, the article carries its custom breadcrumb title, and other
+        // code may add crumbs ahead of the archive. Without an archive item
+        // only the first item is kept.
+        $items   = array_values( $items );
+        $trail   = array( $items[0] );
         $archive = get_post_type_archive_link( LicensioKb::POST_TYPE );
-        foreach ( $items as $item ) {
-            if ( is_string( $archive ) && '' !== $archive && $archive === $item['url'] ) {
-                $trail[] = $item;
-                break;
+        if ( is_string( $archive ) && '' !== $archive ) {
+            foreach ( $items as $index => $item ) {
+                if ( ( $item['url'] ?? '' ) === $archive ) {
+                    $trail = array_slice( $items, 0, $index + 1 );
+                    break;
+                }
             }
         }
 

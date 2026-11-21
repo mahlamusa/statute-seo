@@ -421,6 +421,45 @@ class LicensioKbBreadcrumbsTest extends TestCase {
     }
 
     /**
+     * Crumbs other code puts ahead of the archive stay in both trails.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_crumbs_ahead_of_archive_are_kept(): void {
+        $support = array(
+            'label' => 'Support',
+            'url'   => 'https://example.test/support/',
+        );
+        $visible = self::kb_trail();
+        array_splice( $visible, 1, 0, array( $support, array( 'label' => 'No link' ) ) );
+        $schema = self::core_trail();
+        array_splice(
+            $schema,
+            1,
+            0,
+            array(
+                array(
+                    'name' => 'Support',
+                    'url'  => 'https://example.test/support/',
+                ),
+            )
+        );
+
+        $breadcrumbs = new LicensioKbBreadcrumbs();
+
+        $this->assertSame(
+            array( 'Home', 'Support', 'No link', 'Knowledge Base', 'Guides', 'Setup', 'Install', 'Install it' ),
+            array_column( $breadcrumbs->filter_kb_items( $visible ), 'label' )
+        );
+        $this->assertSame(
+            array( 'Home', 'Support', 'Documentation', 'Guides', 'Setup', 'Install', 'Custom article crumb' ),
+            array_column( $breadcrumbs->filter_items( $schema ), 'name' )
+        );
+    }
+
+    /**
      * The visible trail of other pages is left alone.
      *
      * @since 1.0.0
