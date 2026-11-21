@@ -19,8 +19,8 @@ Statute SEO recognises these plugins. If more than one is active, the first one 
 
 | Plugin | Who outputs the hreflang links |
 |---|---|
-| WPML | Statute SEO (WPML's own links are removed on pages Statute SEO handles, so there is one set) |
-| Polylang | Statute SEO (Polylang's own links are removed on pages Statute SEO handles, so there is one set) |
+| WPML | Statute SEO (WPML's own links are removed on pages Statute SEO handles, so there is never a second set) |
+| Polylang | Statute SEO (Polylang's own links are removed on pages Statute SEO handles, so there is never a second set) |
 | MultilingualPress | Statute SEO |
 | qTranslate-XT | Statute SEO |
 | Bogo | Statute SEO |
@@ -31,7 +31,7 @@ Statute SEO recognises these plugins. If more than one is active, the first one 
 
 TranslatePress, Weglot, GTranslate and Linguise translate pages on the fly and print their own hreflang links, so Statute SEO leaves them in charge and adds nothing.
 
-With WPML and Polylang, Statute SEO removes the plugin's own hreflang links only on the pages it handles: posts, pages and category, tag or other term archives. Those pages carry one set, the one Statute SEO prints. On other pages, such as date archives or a homepage that shows your latest posts, Statute SEO prints none and the translation plugin's own links stay.
+With WPML and Polylang, Statute SEO removes the plugin's own hreflang links only on the pages it handles: single posts, pages and other single items, and category, tag or other term archives. Those pages carry at most one set, the one Statute SEO prints; a page that is `noindex` or has no indexable translation carries none. On other pages, such as date archives or a homepage that shows your latest posts, Statute SEO prints none and the translation plugin's own links stay.
 
 With MultilingualPress, qTranslate-XT or Bogo, Statute SEO does not remove anything the translation plugin prints. If that plugin also prints hreflang links, a page can carry two sets. View the page source to check, and turn off the plugin's own hreflang output if it has a setting for it.
 

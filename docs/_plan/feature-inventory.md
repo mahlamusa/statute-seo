@@ -126,7 +126,7 @@ Top-level menu **Statute SEO** (slug `statute-seo`, position 25).
 | ID | Slug | Title | Requires | Settings link | Effect |
 |---|---|---|---|---|---|
 | F-2.1 | 404-monitor | 404 Monitor | — | settings#404_monitor | Logs 404s; Status & Tools tab (F-7.2) |
-| F-2.2 | acf | ACF | Advanced Custom Fields | settings#acf | Intended to analyse ACF content (**non-functional**, §14) |
+| F-2.2 | acf | ACF | Advanced Custom Fields | settings#acf | Adds the text of ACF fields to the content the SEO score and audit read (`statute_seo_post_content` filter) |
 | F-2.3 | amp | AMP | AMP plugin | — | AMP head output |
 | F-2.4 | bbpress | bbPress | bbPress | settings#bbpress | Forum titles, noindex, QAPage schema |
 | F-2.5 | buddypress | BuddyPress | BuddyPress | settings#buddypress | Member/group titles, noindex, ProfilePage/Group schema |
@@ -194,7 +194,7 @@ One option `statute_seo_settings` stored as `[group][key]` (`src/PHP/Settings.ph
 
 **F-3.19 Web Stories SEO** (module): title_format, description_format, enable_schema.
 
-**F-3.20 ACF Integration** (module): analyze_fields (non-functional, §14).
+**F-3.20 ACF Integration** (module): analyze_fields: All fields (default) or a list of ACF field names, with options built from the site's ACF field groups (`AcfFieldOptions.php`); only those fields count.
 
 **F-3.21 bbPress SEO** (module): noindex_forums, enable_schema (QAPage); forum_title/topic_title unused.
 
@@ -368,7 +368,7 @@ Capabilities: `statute_seo_dashboard`, `statute_seo_optimizer` (Content Optimize
 
 ## 14. Do not document as working (known gaps, raise as issues)
 
-Gaps 2, 5, 11, 12 and 13 are fixed in the code and were removed; the other numbers are kept.
+Gaps 2, 5, 11, 12, 13 and 14 are fixed in the code and were removed; the other numbers are kept.
 
 | # | Gap | Source |
 |---|---|---|
@@ -380,7 +380,6 @@ Gaps 2, 5, 11, 12 and 13 are fixed in the code and were removed; the other numbe
 | 8 | Text settings go through `sanitize_text_field`: RSS HTML stripped, 404 exclude patterns lose newlines. | `Settings.php:2341-2344` |
 | 9 | Drawer placeholders: Advanced tab Redirects block, Schema tab Article section/date/author; Twitter card type not saved; JSON-LD "Valid" pill always shown; focus keyword "Body" flag always on; list column "Schema: Article" hard-coded. | `assets/js/seo-drawer/tabs/*`, `PostListTableColumns.php` |
 | 10 | Title hint says 40–60 chars, audit passes only 50–60. | `GeneralTab.vue`, `Criteria` |
-| 14 | ACF "Fields to analyze" shows post types as options. | `Settings.vue:591-594` |
 | 15 | Top bar global search is a "coming soon" placeholder. | `AppTopbar.vue` |
 
 ---

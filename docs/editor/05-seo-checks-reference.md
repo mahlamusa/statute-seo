@@ -91,7 +91,7 @@ The JSON-LD, canonical and hreflang checks load the **published** page from your
 | Image alt text (6) | All images in the content have alt text. | Warning if one image has none, fail if several do. Info if there are no images. | Add alt text in the image block settings. |
 | Featured image (4) | A featured image is set. | Warning if the post type does not support featured images, fail if none is set. | Set a featured image. |
 
-An empty alt text (`alt=""`) on its own counts as missing. To mark an image as decorative so it does not fail the check, give it an empty alt and also `role="presentation"` (or `role="none"`) or `aria-hidden="true"`. The easy way is the Image block's **Mark as decorative** checkbox in the block settings, in newer WordPress versions: it saves an empty alt with `role="none"`. Without the checkbox, add the attributes in the block's **Edit as HTML** view. The Site Auditor counts images the same way, and copying AI alt text into your posts leaves decorative images alone.
+An empty alt text (`alt=""`) on its own counts as missing. To mark an image as decorative so it does not fail the check, give it an empty alt and also `role="presentation"` (or `role="none"`) or `aria-hidden="true"`. The easy way, from WordPress 7.1, is the Image block's **Mark as decorative** checkbox in the block settings: it saves an empty alt with `role="none"`. Without the checkbox, add the attributes in the block's **Edit as HTML** view. The Site Auditor counts images the same way, and copying AI alt text into your posts leaves decorative images alone.
 
 ## Links
 
