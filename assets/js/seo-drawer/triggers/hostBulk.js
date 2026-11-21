@@ -12,7 +12,7 @@
  *   resolves once it is open; the confirmed optimize is queued through REST.
  * - `meta` opens the bulk titles and descriptions dialog, or the Connect
  *   dialog, and resolves once it is open.
- *   A queued run gets a notice linking to the review list on the AI page.
+ *   A queued run gets a notice with a button that opens the review list.
  * - `audit` queues an SEO audit of every post through REST, in batches, shows
  *   the Posts list notice and resolves once all are queued.
  *
@@ -26,8 +26,7 @@ import { h, watch } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import { STARTED_EVENT } from '@/js/bulk-meta/bulkMeta'
-import { BULK_META_TOOL_ID, aiToolUrl } from '@/js/cloud/aiTools'
-import { useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
+import { openBulkMetaReview, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import { bulkAuditPosts } from '../api'
 import { openPostsOptimize } from '../optimize/openOptimize'
 import { openBulkMeta } from './bulkMeta'
@@ -104,21 +103,18 @@ async function optimize(ids, onQueued) {
 /**
  * Tell the user where a queued bulk titles and descriptions run lands.
  *
- * The link opens the bulk titles and descriptions tool on the AI page, which
- * lists the suggestions waiting for review.
+ * Its button opens the review list in place, as the Posts list progress
+ * banner does, so it works for everyone who may run the action.
  *
  * @since 1.0.0
  *
- * @param {Object} [config] Drawer config (`window.statuteSeoDrawer`), with `adminUrl`.
  * @returns {void}
  */
-export function metaResultsNotice(config = window.statuteSeoDrawer || {}) {
+export function metaResultsNotice() {
     const text = __( 'Empty fields are filled as Statute Cloud finishes each post. New values for fields that already have one wait for your review.', 'statute-seo' )
-    const content = config.adminUrl
-        ? h('span', [text, ' ', h('a', { href: aiToolUrl(config.adminUrl, BULK_META_TOOL_ID) }, __( 'Review suggestions', 'statute-seo' ))])
-        : text
+    const button = h('button', { type: 'button', class: 'button-link', onClick: () => openBulkMetaReview() }, __( 'Review suggestions', 'statute-seo' ))
 
-    message.info({ content, duration: 10 })
+    message.info({ content: h('span', [text, ' ', button]), duration: 10 })
 }
 
 /**
@@ -128,8 +124,8 @@ export function metaResultsNotice(config = window.statuteSeoDrawer || {}) {
  * listener goes once the dialog closes, so a later run from elsewhere never
  * calls this screen's `onQueued`. The Posts list progress banner, which
  * leads to the review list, is not on other screens, so a queued run also
- * gets a notice saying where the results land, with a link to the review
- * list on the AI page.
+ * gets a notice saying where the results land, with a button that opens the
+ * review list.
  *
  * @since 1.0.0
  *

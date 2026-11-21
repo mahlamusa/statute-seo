@@ -176,22 +176,19 @@ describe('audit', () => {
 })
 
 describe('metaResultsNotice', () => {
-    it('links to the bulk titles and descriptions tool on the AI page', () => {
-        metaResultsNotice({ adminUrl: 'https://example.test/wp-admin/' })
+    it('says where results land and opens the review list in place', () => {
+        metaResultsNotice()
 
         const { content, duration } = message.info.mock.calls[0][0]
-        const link = content.children[2]
-        expect(link.type).toBe('a')
-        expect(link.props.href).toBe('https://example.test/wp-admin/admin.php?page=statute-seo-ai&tool=bulk-meta')
-        expect(link.children).toBe('Review suggestions')
+        const button = content.children[2]
         expect(content.children[0]).toContain('wait for your review')
+        expect(button.type).toBe('button')
+        expect(button.children).toBe('Review suggestions')
         expect(duration).toBe(10)
-    })
 
-    it('shows the text alone when the admin URL is missing', () => {
-        metaResultsNotice({})
-
-        expect(typeof message.info.mock.calls[0][0].content).toBe('string')
+        button.props.onClick()
+        expect(useBulkMetaDialog().view).toBe('review')
+        closeBulkMetaDialog()
     })
 })
 
