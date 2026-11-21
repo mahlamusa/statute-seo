@@ -205,9 +205,10 @@ async function fetchSummaries(ids) {
 /**
  * Create the column handlers of the Articles app.
  *
- * The first render wires the drawer save refresh once, with the context
- * the app passes, and it stays wired for the page: it is not a cell
- * cleanup, so an unmounting cell never stops it.
+ * Each render wires the drawer save refresh with the context the app
+ * passes; refreshOnSave keeps one listener per screen, so a save refreshes
+ * the row once. It stays wired for the page: it is not a cell cleanup, so
+ * an unmounting cell never stops it.
  *
  * A score cell without a score is filled in from the lazy checks endpoint,
  * as on the Posts list: the cells rendered in one cycle go in one request
@@ -222,20 +223,18 @@ async function fetchSummaries(ids) {
  * @returns {Object<string, {render: function}>} Handlers keyed by column key.
  */
 export function articleColumns(target = window) {
-    let wired = false
     const waiting = new Map()
     const answers = new Map()
     let queued = []
 
     /**
-     * Wire the drawer save refresh the first time a cell renders.
+     * Wire the drawer save refresh; every render shares one listener.
      *
      * @param {Object} ctx The app context.
      * @returns {void}
      */
     const wire = (ctx) => {
-        if (wired || !ctx || 'function' !== typeof ctx.refresh) return
-        wired = true
+        if (!ctx || 'function' !== typeof ctx.refresh) return
         refreshOnSave(ctx, target)
     }
 

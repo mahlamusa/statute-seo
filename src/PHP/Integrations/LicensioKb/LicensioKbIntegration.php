@@ -77,7 +77,7 @@ final class LicensioKbIntegration {
     /**
      * Register the Statute SEO extensions on the KB registry.
      *
-     * Declares the SEO columns and bulk actions of the Articles app.
+     * Declares the SEO columns, the bulk actions and the Edit SEO row action of the Articles app.
      *
      * The Categories and Tags apps get the SEO column and the Edit SEO row
      * action.
@@ -97,5 +97,6 @@ final class LicensioKbIntegration {
         ( new TermRowAction() )->register( $registry );
         ( new ArticleColumns() )->register( $registry );
         ( new ArticleBulkActions() )->register( $registry );
+        ( new ArticleRowAction() )->register( $registry );
     }
 }

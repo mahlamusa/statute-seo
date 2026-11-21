@@ -14,8 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * Declares the Edit SEO row action on the KB Categories and Tags apps whose
  * taxonomy has Statute SEO.
  *
- * It keeps KB's default capability for the term apps. Whether the user may
- * edit one term is decided by the drawer's term settings route.
+ * It keeps KB's default capability for the term apps. The script handler's
+ * per-row visible check hides it on terms the user may not edit, from the
+ * SEO column's row data.
  *
  * @since 1.0.0
  */

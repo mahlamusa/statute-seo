@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COLUMN_KEYS, HYDRATE_BATCH, articleColumns, scoreChip } from '@/js/integrations/articleColumns'
+import { EDIT_ACTION_KEY, articleRowActions } from '@/js/integrations/articleRowAction'
 
 /**
  * Build a row with SEO cell data.
@@ -155,6 +156,18 @@ describe('articleColumns', () => {
 
         expect(ctx.refresh).toHaveBeenCalledTimes(1)
         expect(ctx.refresh).toHaveBeenCalledWith([13])
+    })
+
+    it('shares one save listener with the Edit SEO row action', () => {
+        const target = new EventTarget()
+        const ctx = context()
+
+        render(articleColumns(target), COLUMN_KEYS.title, row({ [COLUMN_KEYS.title]: { text: 'T' } }), ctx)
+        articleRowActions(target)[EDIT_ACTION_KEY].run({ id: 12, edit_url: 'https://example.test/edit' }, ctx)
+        target.dispatchEvent(new CustomEvent('statute-seo:saved', { detail: { id: 12, type: 'post' } }))
+
+        expect(ctx.refresh).toHaveBeenCalledTimes(1)
+        expect(ctx.refresh).toHaveBeenCalledWith([12])
     })
 
     it('does not refresh before any cell rendered', () => {

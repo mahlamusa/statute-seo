@@ -11,11 +11,13 @@ namespace StatuteSeo\Tests\Integrations\LicensioKb;
 use Brain\Monkey\Actions;
 use Mockery;
 use StatuteSeo\Integrations\LicensioKb\ArticleColumns;
+use StatuteSeo\Integrations\LicensioKb\ArticleRowAction;
 use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
 
 /**
  * The integration is active only with the KB extension API and tracked KB
- * articles, and then declares the SEO columns of the Articles app.
+ * articles, and then declares the SEO columns and the Edit SEO row action of
+ * the Articles app.
  *
  * The tests that define the API constant run in a separate process, so the
  * constant does not leak into other tests.
@@ -105,7 +107,7 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
     }
 
     /**
-     * When active, the SEO columns and bulk actions are declared on the Articles screen.
+     * When active, the SEO columns, the bulk actions and the Edit SEO row action are declared on the Articles screen.
      *
      * @since 1.0.0
      *
@@ -114,12 +116,13 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
      *
      * @return void
      */
-    public function test_declares_the_article_columns_and_bulk_actions_when_active(): void {
+    public function test_declares_the_article_extensions_when_active(): void {
         $this->define_api();
         $this->track( array( LicensioKbIntegration::POST_TYPE ) );
         $registry = Mockery::mock( 'Licensio_KB_Extensions' );
         $registry->shouldReceive( 'add_column' )->times( count( ArticleColumns::KEYS ) )->with( 'articles', Mockery::type( 'string' ), Mockery::type( 'array' ) )->andReturn( true );
         $registry->shouldReceive( 'add_bulk_action' )->times( 3 )->with( 'articles', Mockery::type( 'string' ), Mockery::type( 'array' ) )->andReturn( true );
+        $registry->shouldReceive( 'add_row_action' )->once()->with( 'articles', ArticleRowAction::KEY, Mockery::type( 'array' ) );
 
         ( new LicensioKbIntegration() )->register_extensions( $registry );
     }
@@ -134,8 +137,7 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
     public function test_declares_nothing_when_inactive(): void {
         $this->track( array( LicensioKbIntegration::POST_TYPE ) );
         $registry = Mockery::mock( 'Licensio_KB_Extensions' );
-        $registry->shouldNotReceive( 'add_column' );
-        $registry->shouldNotReceive( 'add_bulk_action' );
+        $registry->shouldNotReceive( 'add_column', 'add_row_action', 'add_bulk_action' );
 
         ( new LicensioKbIntegration() )->register_extensions( $registry );
     }

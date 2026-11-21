@@ -82,6 +82,15 @@ describe('termExtensions', () => {
         expect(seen).toEqual([{ id: 4, type: 'term' }])
     })
 
+    it('shows the row action only on terms the user may edit', () => {
+        const { visible } = termExtensions(new EventTarget()).rowActions[TERM_KEYS.edit]
+
+        expect(visible(row(7, true))).toBe(true)
+        expect(visible(row(7, false))).toBe(false)
+        expect(visible({ id: 8 })).toBe(false)
+        expect(visible({ id: 9, extensions: {} })).toBe(false)
+    })
+
     it('refreshes a saved term row once when both the cell and the row action ran', () => {
         const target = new EventTarget()
         const handlers = termExtensions(target)
@@ -117,6 +126,7 @@ describe('registerTermExtensions', () => {
         for (const [, definition] of registry.register.mock.calls) {
             expect(Object.keys(definition.columns)).toEqual([TERM_KEYS.column])
             expect(Object.keys(definition.rowActions)).toEqual([TERM_KEYS.edit])
+            expect(typeof definition.rowActions[TERM_KEYS.edit].visible).toBe('function')
         }
     })
 
