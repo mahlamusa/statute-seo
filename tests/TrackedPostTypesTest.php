@@ -389,4 +389,46 @@ class TrackedPostTypesTest extends TestCase {
         $this->assertArrayNotHasKey( 'post_types', $this->options[ Settings::OPTION_KEY ]['optimization'] );
         $this->assertContains( 'licensio_article', TrackedPostTypes::get() );
     }
+
+    /**
+     * Labels name each registered type by its singular and plural label, and skip unknown types.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_labels_name_registered_types(): void {
+        Functions\when( 'get_post_type_object' )->alias(
+            static function ( $type ) {
+                $names = array(
+                    'post'             => array( 'Post', 'Posts' ),
+                    'licensio_article' => array( 'Article', 'Articles' ),
+                );
+                if ( ! isset( $names[ $type ] ) ) {
+                    return null;
+                }
+
+                return (object) array(
+                    'labels' => (object) array(
+                        'singular_name' => $names[ $type ][0],
+                        'name'          => $names[ $type ][1],
+                    ),
+                );
+            }
+        );
+
+        $this->assertSame(
+            array(
+                'post'             => array(
+                    'singular' => 'Post',
+                    'plural'   => 'Posts',
+                ),
+                'licensio_article' => array(
+                    'singular' => 'Article',
+                    'plural'   => 'Articles',
+                ),
+            ),
+            TrackedPostTypes::labels( array( 'post', 'unknown', 'licensio_article' ) )
+        );
+    }
 }

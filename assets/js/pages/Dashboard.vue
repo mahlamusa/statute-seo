@@ -5,7 +5,6 @@ import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Ring from '@/js/components/ui/Ring.vue'
 import Bar from '@/js/components/ui/Bar.vue'
-import Pill from '@/js/components/ui/Pill.vue'
 import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Spark from '@/js/components/ui/Spark.vue'
@@ -13,7 +12,8 @@ import Tag from '@/js/components/ui/Tag.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import DashboardAiCard from './dashboard/DashboardAiCard.vue'
 import { dashboardState, emptyContentHealth } from './dashboard/dashboardData'
-import { fixUrl as pickFixUrl } from './dashboard/fixUrl'
+import ActionItem from './dashboard/ActionItem.vue'
+import { fixLinks } from './dashboard/fixLinks'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -129,7 +129,7 @@ const heroSubHtml = computed(() => {
 /**
  * Action items derived from content-health data.
  * Items with count === 0 are excluded. Each item carries a `filter` key the
- * Fix button uses to deep-link into the wp-admin post list with the matching
+ * Fix links use to deep-link into each post type's list with the matching
  * meta_query applied (see src/PHP/Admin/PostListFilters.php).
  */
 const actionItems = computed(() => {
@@ -213,13 +213,15 @@ const actionItems = computed(() => {
 })
 
 /**
- * The filtered post list URL for an action item filter key.
+ * The fix links of an action item: one per tracked post type with matches.
+ *
+ * @since 1.0.0
  *
  * @param {string} filterKey Filter slug (missing_focus_keyword, etc.).
- * @returns {string}
+ * @returns {Array<{type: string, count: number, label: string, url: string}>}
  */
-function fixUrl(filterKey) {
-  return pickFixUrl(filterKey, config.trackedPostTypes || [], config.listUrls, contentHealth.value.issuesByType?.[filterKey])
+function itemLinks(filterKey) {
+  return fixLinks(filterKey, config.trackedPostTypes || [], config.listUrls, contentHealth.value.issuesByType?.[filterKey], config.postTypeLabels)
 }
 
 const allClear = computed(() => actionItems.value.length === 0 && !loading.value)
@@ -524,25 +526,12 @@ onMounted(fetchAll)
 
               <!-- Issue list -->
               <div v-else class="audit-list">
-                <div
-                  v-for="(item, i) in actionItems"
-                  :key="i"
-                  class="issue"
-                >
-                  <div :class="`issue__sev issue__sev--${item.sev}`">
-                    <Icon :name="item.icon" :size="16" />
-                  </div>
-                  <div>
-                    <div class="issue__title">{{ item.title }}</div>
-                    <div class="issue__desc">{{ item.desc }}</div>
-                  </div>
-                  <div class="row">
-                    <Pill :tone="item.pill">{{ item.count }}</Pill>
-                    <a class="btn btn--sm" :href="fixUrl(item.filter)">
-                      {{ __( 'Fix', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
-                    </a>
-                  </div>
-                </div>
+                <ActionItem
+                  v-for="item in actionItems"
+                  :key="item.filter"
+                  :item="item"
+                  :links="itemLinks(item.filter)"
+                />
               </div>
             </template>
           </div>

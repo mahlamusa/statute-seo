@@ -1181,6 +1181,20 @@
   margin-top: 2px;
 }
 
+/* One Fix link per post type when an issue spans several types. */
+.statute-seo-app-container .issue__split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statute-seo-app-container .issue__split li {
+  margin: 0;
+}
+
 .statute-seo-app-container .audit-list {
   display: flex;
   flex-direction: column;

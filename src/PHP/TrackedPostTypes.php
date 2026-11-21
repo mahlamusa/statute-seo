@@ -116,6 +116,34 @@ final class TrackedPostTypes {
     }
 
     /**
+     * Singular and plural labels of post types, for naming them in the admin.
+     *
+     * The Dashboard names each type in a card's per type counts with these.
+     * Types that are not registered are left out.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, string> $types Post type slugs.
+     *
+     * @return array<string, array{singular: string, plural: string}> Labels by post type slug.
+     */
+    public static function labels( array $types ): array {
+        $labels = array();
+        foreach ( $types as $type ) {
+            $object = get_post_type_object( $type );
+            if ( null === $object ) {
+                continue;
+            }
+            $labels[ $type ] = array(
+                'singular' => (string) $object->labels->singular_name,
+                'plural'   => (string) $object->labels->name,
+            );
+        }
+
+        return $labels;
+    }
+
+    /**
      * Sanitize a stored post type list, falling back to the defaults when it is empty or malformed.
      *
      * @since 1.0.0
