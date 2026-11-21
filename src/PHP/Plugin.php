@@ -46,6 +46,8 @@ use StatuteSeo\REST\LazyChecksController;
 use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
+use StatuteSeo\REST\BulkAuditController;
+use StatuteSeo\RoleManager\AiActionsCapability;
 use StatuteSeo\REST\BulkMetaController;
 use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\KeywordResearchController;
@@ -273,6 +275,9 @@ class Plugin {
             ( new ImageAltTool() )->register_hooks();
             ( new LicensioKbAssets( $drawer ) )->register_hooks();
         }
+
+        // The AI actions meta capability, which the Licensio Knowledge Base bulk actions name.
+        ( new AiActionsCapability() )->register_hooks();
 
         // Licensio Knowledge Base apps. KB fires its registry hook on REST requests too, so this runs outside admin.
         ( new LicensioKbIntegration() )->register_hooks();
@@ -596,6 +601,7 @@ class Plugin {
             new KeywordResearchController(),
             new RankTrackingController(),
             new BulkMetaController(),
+            new BulkAuditController(),
             new OgImageController(),
             new CloudAuditController(),
             new ContentBriefController(),

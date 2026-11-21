@@ -1,0 +1,187 @@
+/**
+ * Tests for the SEO bulk actions the drawer app runs for other plugins' screens.
+ *
+ * @vitest-environment jsdom
+ *
+ * @since 1.0.0
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+vi.mock('@/js/seo-drawer/api', () => ({ bulkOptimizePosts: vi.fn(), bulkAuditPosts: vi.fn() }))
+vi.mock('ant-design-vue', () => ({ message: { success: vi.fn() } }))
+
+const api = await import('@/js/seo-drawer/api')
+const { message } = await import('ant-design-vue')
+const { AUDIT_BATCH, HOST_BULK_EVENT, installHostBulkTrigger, optimizeNotice } = await import('@/js/seo-drawer/triggers/hostBulk')
+const { closeOptimizeScope, useOptimizeScope } = await import('@/js/seo-drawer/optimize/useOptimizeScope')
+const { closeBulkMetaDialog, useBulkMetaDialog } = await import('@/js/bulk-meta/useBulkMetaDialog')
+const { STARTED_EVENT } = await import('@/js/bulk-meta/bulkMeta')
+const { closeCloudDialog, useCloudDialogs } = await import('@/js/cloud/cloudDialogs')
+const { useCloudContext } = await import('@/js/cloud/cloudContext')
+const { requestBulk } = await import('@/js/integrations/articleBulkActions')
+
+let stop = () => {}
+
+/**
+ * Put the shared cloud context in a state.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Context fields to set.
+ * @returns {void}
+ */
+function cloudState(context) {
+    Object.assign(useCloudContext(), { connected: true, unreachable: false, site_moved: false }, context)
+}
+
+/**
+ * Install the trigger on the window, as the drawer app does.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function install() {
+    stop = installHostBulkTrigger(window)
+}
+
+afterEach(() => {
+    stop()
+    closeOptimizeScope()
+    closeBulkMetaDialog()
+    closeCloudDialog()
+    vi.clearAllMocks()
+})
+
+describe('installHostBulkTrigger', () => {
+    it('ignores unknown actions, so the screen learns the drawer did not take them', () => {
+        install()
+        const event = new CustomEvent(HOST_BULK_EVENT, { detail: { action: 'constructor', ids: [1] }, cancelable: true })
+
+        expect(window.dispatchEvent(event)).toBe(true)
+    })
+
+    it('uses the event name the KB script dispatches', async () => {
+        const { HOST_BULK_EVENT: kbEvent } = await import('@/js/integrations/articleBulkActions')
+
+        expect(kbEvent).toBe(HOST_BULK_EVENT)
+    })
+})
+
+describe('optimize', () => {
+    it('opens the bulk scope modal and settles once it is open, queueing only on confirm', async () => {
+        install()
+        cloudState({})
+        const onQueued = vi.fn()
+        api.bulkOptimizePosts.mockResolvedValue({ queued: 2, skipped: 1 })
+
+        await requestBulk('optimize', [4, 9, 12], onQueued)
+
+        expect(useOptimizeScope().open).toBe(true)
+        expect(useOptimizeScope().bulk).toBe(true)
+        expect(useOptimizeScope().postIds).toEqual([4, 9, 12])
+        expect(onQueued).not.toHaveBeenCalled()
+
+        await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
+
+        expect(api.bulkOptimizePosts).toHaveBeenCalledWith([4, 9], ['content'], false)
+        expect(message.success).toHaveBeenCalledWith('2 posts queued for SEO optimization. 1 post skipped: nothing to optimize.')
+        expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('opens the Connect dialog and settles when the site is not connected', async () => {
+        install()
+        cloudState({ connected: false })
+        const onQueued = vi.fn()
+
+        await requestBulk('optimize', [4], onQueued)
+
+        expect(useOptimizeScope().open).toBe(false)
+        expect(useCloudDialogs().dialog).toBe('connect')
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+})
+
+describe('meta', () => {
+    it('opens the generate dialog and calls onQueued when it queues a run', async () => {
+        install()
+        cloudState({})
+        const onQueued = vi.fn()
+
+        await requestBulk('meta', [3, '5'], onQueued)
+
+        expect(useBulkMetaDialog().view).toBe('generate')
+        expect(useBulkMetaDialog().postIds).toEqual([3, 5])
+
+        window.dispatchEvent(new CustomEvent(STARTED_EVENT))
+        closeBulkMetaDialog()
+        await nextTick()
+
+        expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops listening once the dialog closes without a run', async () => {
+        install()
+        cloudState({})
+        const onQueued = vi.fn()
+
+        await requestBulk('meta', [3], onQueued)
+        closeBulkMetaDialog()
+        await nextTick()
+        window.dispatchEvent(new CustomEvent(STARTED_EVENT))
+
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+
+    it('opens the Connect dialog and settles when the site is not connected', async () => {
+        install()
+        cloudState({ connected: false })
+        const onQueued = vi.fn()
+
+        await requestBulk('meta', [3], onQueued)
+
+        expect(useBulkMetaDialog().view).toBe('')
+        expect(useCloudDialogs().dialog).toBe('connect')
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+})
+
+describe('audit', () => {
+    it('queues the posts in batches, shows the Posts list notice and then calls onQueued', async () => {
+        install()
+        const ids = Array.from({ length: AUDIT_BATCH + 5 }, (_, i) => i + 1)
+        api.bulkAuditPosts.mockImplementation(async (batch) => ({ queued: batch.length }))
+        const onQueued = vi.fn()
+
+        await requestBulk('audit', ids, onQueued)
+
+        expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
+        expect(api.bulkAuditPosts.mock.calls[0][0]).toHaveLength(AUDIT_BATCH)
+        expect(api.bulkAuditPosts.mock.calls[1][0]).toEqual(ids.slice(AUDIT_BATCH))
+        expect(message.success).toHaveBeenCalledWith(`${AUDIT_BATCH + 5} posts queued for SEO audit.`)
+        expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects when a batch fails, so the screen shows its error', async () => {
+        install()
+        api.bulkAuditPosts.mockRejectedValue(new Error('Forbidden'))
+        const onQueued = vi.fn()
+
+        await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Forbidden')
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+})
+
+describe('optimizeNotice', () => {
+    it('is empty when there is nothing to report', () => {
+        expect(optimizeNotice({ queued: 0 })).toBe('')
+        expect(optimizeNotice(null)).toBe('')
+    })
+
+    it('reports skipped posts even when none were queued', () => {
+        expect(optimizeNotice({ queued: 0, in_progress: 1, too_long: 2 })).toBe(
+            '2 posts skipped: too long to optimize with AI. 1 post skipped: an AI optimization is already running for it.'
+        )
+    })
+})

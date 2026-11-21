@@ -105,7 +105,7 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
     }
 
     /**
-     * When active, the SEO columns are declared on the Articles screen.
+     * When active, the SEO columns and bulk actions are declared on the Articles screen.
      *
      * @since 1.0.0
      *
@@ -114,11 +114,12 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
      *
      * @return void
      */
-    public function test_declares_the_article_columns_when_active(): void {
+    public function test_declares_the_article_columns_and_bulk_actions_when_active(): void {
         $this->define_api();
         $this->track( array( LicensioKbIntegration::POST_TYPE ) );
         $registry = Mockery::mock( 'Licensio_KB_Extensions' );
         $registry->shouldReceive( 'add_column' )->times( count( ArticleColumns::KEYS ) )->with( 'articles', Mockery::type( 'string' ), Mockery::type( 'array' ) )->andReturn( true );
+        $registry->shouldReceive( 'add_bulk_action' )->times( 3 )->with( 'articles', Mockery::type( 'string' ), Mockery::type( 'array' ) )->andReturn( true );
 
         ( new LicensioKbIntegration() )->register_extensions( $registry );
     }
@@ -134,6 +135,7 @@ class LicensioKbIntegrationTest extends LicensioKbTestCase {
         $this->track( array( LicensioKbIntegration::POST_TYPE ) );
         $registry = Mockery::mock( 'Licensio_KB_Extensions' );
         $registry->shouldNotReceive( 'add_column' );
+        $registry->shouldNotReceive( 'add_bulk_action' );
 
         ( new LicensioKbIntegration() )->register_extensions( $registry );
     }

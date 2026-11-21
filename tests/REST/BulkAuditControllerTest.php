@@ -1,0 +1,163 @@
+<?php
+/**
+ * Tests for BulkAuditController.
+ *
+ * @package StatuteSeo\Tests\REST
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\REST;
+
+use Brain\Monkey\Functions;
+use Mockery;
+use StatuteSeo\REST\BulkAuditController;
+use StatuteSeo\Tests\Integrations\LicensioKb\LicensioKbTestCase;
+use WP_Error;
+use WP_REST_Request;
+
+/**
+ * The bulk audit route queues one audit job per tracked post the user may edit.
+ *
+ * Extends the Licensio KB test case for its settings and post type stubs,
+ * which TrackedPostTypes reads.
+ *
+ * @since 1.0.0
+ *
+ * @covers \StatuteSeo\REST\BulkAuditController
+ * @covers \StatuteSeo\Services\BulkAuditService
+ */
+class BulkAuditControllerTest extends LicensioKbTestCase {
+
+    /**
+     * Audit jobs queued, as post IDs.
+     *
+     * @since 1.0.0
+     *
+     * @var int[]
+     */
+    private array $queued = array();
+
+    /**
+     * Stub the WP helpers the route uses and record queued jobs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->queued = array();
+
+        Functions\when( 'absint' )->alias(
+            static function ( $value ): int {
+                return abs( (int) $value );
+            }
+        );
+        Functions\when( '_prime_post_caches' )->justReturn( null );
+        Functions\when( 'rest_authorization_required_code' )->justReturn( 403 );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            function ( $hook, $args ) {
+                $this->queued[] = $args[0];
+                return 1;
+            }
+        );
+    }
+
+    /**
+     * A request with these post IDs.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, mixed> $post_ids Post IDs.
+     *
+     * @return WP_REST_Request The request.
+     */
+    private function request( array $post_ids ): WP_REST_Request {
+        $request = new WP_REST_Request();
+        $request->set_param( 'post_ids', $post_ids );
+        return $request;
+    }
+
+    /**
+     * The route takes at most MAX_POSTS IDs, as a POST under statute-seo/v1.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_registers_the_route(): void {
+        $registered = array();
+        Functions\expect( 'register_rest_route' )->once()->andReturnUsing(
+            function ( $rest_namespace, $route, $args ) use ( &$registered ) {
+                $registered = array( $rest_namespace, $route, $args );
+            }
+        );
+
+        ( new BulkAuditController() )->register_routes();
+
+        $this->assertSame( 'statute-seo/v1', $registered[0] );
+        $this->assertSame( '/posts/bulk-audit', $registered[1] );
+        $this->assertSame( 'POST', $registered[2]['methods'] );
+        $this->assertSame( BulkAuditController::MAX_POSTS, $registered[2]['args']['post_ids']['maxItems'] );
+        $this->assertTrue( $registered[2]['args']['post_ids']['required'] );
+    }
+
+    /**
+     * A user who may edit every post is allowed.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_allows_users_who_may_edit_every_post(): void {
+        Functions\expect( 'current_user_can' )->twice()->with( 'edit_post', Mockery::type( 'int' ) )->andReturn( true );
+
+        $this->assertTrue( ( new BulkAuditController() )->check_permission( $this->request( array( 4, '9', 4 ) ) ) );
+    }
+
+    /**
+     * One post the user may not edit refuses the whole request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refuses_when_one_post_is_not_editable(): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $post_id ): bool {
+                return 'edit_post' === $cap && 9 !== $post_id;
+            }
+        );
+
+        $result = ( new BulkAuditController() )->check_permission( $this->request( array( 4, 9 ) ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'rest_forbidden', $result->get_error_code() );
+    }
+
+    /**
+     * Each tracked post gets one audit job; other post types are skipped.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_queues_one_audit_per_tracked_post(): void {
+        $this->track( array( 'post', 'licensio_article' ) );
+        Functions\when( 'get_post_type' )->alias(
+            static function ( $post_id ) {
+                return array(
+                    4  => 'licensio_article',
+                    9  => 'post',
+                    12 => 'attachment',
+                )[ $post_id ] ?? false;
+            }
+        );
+
+        $response = ( new BulkAuditController() )->queue( $this->request( array( 4, 9, 12, 404, 4 ) ) );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 'queued' => 2 ), $response->get_data() );
+        $this->assertSame( array( 4, 9 ), $this->queued );
+    }
+}

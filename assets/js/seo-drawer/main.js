@@ -7,7 +7,8 @@
  * its detail is `{ id, type }`, plus `tab` to open on a given tab.
  * The app also hosts the optimize scope modal used by the AI tab and the
  * Posts-list "Optimize SEO" bulk action, and the dialog of the Posts-list
- * "Generate SEO titles and descriptions" bulk action, and the Content AI
+ * "Generate SEO titles and descriptions" bulk action (also run for other
+ * plugins' screens, such as the Licensio Knowledge Base Articles app), and the Content AI
  * article wizard with its Posts list "Add new with AI" button.
  *
  * @since 1.0.0
@@ -23,6 +24,7 @@ import { installGutenbergTrigger } from './triggers/gutenberg'
 import { installBulkOptimizeTrigger } from './triggers/bulkOptimize'
 import '../cloud/tools'
 import { installBulkMetaTrigger } from './triggers/bulkMeta'
+import { installHostBulkTrigger } from './triggers/hostBulk'
 import { installAddNewWithAi } from '../writing/wizard/addNewWithAi'
 import { openWizardWhenRequested } from '../writing/wizard/wizardLauncher'
 
@@ -57,6 +59,7 @@ function boot() {
     installGutenbergTrigger()
     installBulkOptimizeTrigger()
     installBulkMetaTrigger()
+    installHostBulkTrigger()
 
     // The article wizard: a Posts list button, and the edit screen that button opens.
     const config = window.statuteSeoDrawer || {}

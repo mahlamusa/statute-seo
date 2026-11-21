@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SCREEN_TYPES, openSeoDrawer, refreshOnSave } from '@/js/integrations/drawerBridge'
 import { SCREENS, registerExtensions } from '@/js/integrations/licensioKbExtensions'
 import { COLUMN_KEYS } from '@/js/integrations/articleColumns'
+import { BULK_ACTIONS } from '@/js/integrations/articleBulkActions'
 
 /**
  * Dispatch a drawer save on a target.
@@ -94,7 +95,7 @@ describe('refreshOnSave', () => {
 })
 
 describe('registerExtensions', () => {
-    it('registers the SEO columns on the articles screen and empty definitions elsewhere', () => {
+    it('registers the SEO columns and bulk actions on the articles screen and empty definitions elsewhere', () => {
         const registry = { register: vi.fn() }
 
         expect(registerExtensions(registry)).toBe(true)
@@ -107,7 +108,10 @@ describe('registerExtensions', () => {
         for (const handler of Object.values(articles.columns)) {
             expect(typeof handler.render).toBe('function')
         }
-        expect(articles.bulkActions).toEqual({})
+        expect(Object.keys(articles.bulkActions)).toEqual(Object.keys(BULK_ACTIONS))
+        for (const handler of Object.values(articles.bulkActions)) {
+            expect(typeof handler.run).toBe('function')
+        }
         expect(articles.rowActions).toEqual({})
 
         for (const [, definition] of registry.register.mock.calls.slice(1)) {
