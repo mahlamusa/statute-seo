@@ -278,7 +278,7 @@ class Plugin {
             ( new LicensioKbAssets( $drawer ) )->register_hooks();
         }
 
-        // The AI actions meta capability, which the Licensio Knowledge Base bulk actions name.
+        // The AI actions meta capability, which the Licensio Knowledge Base bulk actions and Edit SEO row action name.
         ( new AiActionsCapability() )->register_hooks();
 
         // Licensio Knowledge Base apps. KB fires its registry hook on REST requests too, so this runs outside admin.

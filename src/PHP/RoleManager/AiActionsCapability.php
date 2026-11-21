@@ -1,6 +1,6 @@
 <?php
 /**
- * Capability to run the AI bulk actions.
+ * Capability to run the AI bulk actions and open the SEO drawer.
  *
  * @package StatuteSeo\RoleManager
  * @since   1.0.0

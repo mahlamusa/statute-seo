@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\RoleManager\AiActionsCapability;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -24,6 +26,10 @@ final class DrawerAccess {
 
     /**
      * Whether the current user has the Content Optimizer capability or manage_options.
+     *
+     * The same rule as the drawer routes' permission check. Other plugins'
+     * screens, which take one capability name, name it as
+     * {@see AiActionsCapability::NAME}.
      *
      * @since 1.0.0
      *
