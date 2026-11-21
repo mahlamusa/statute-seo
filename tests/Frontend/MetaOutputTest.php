@@ -128,6 +128,8 @@ class MetaOutputTest extends TestCase {
     /**
      * Stub a singular product or web story request for the meta description.
      *
+     * @since 1.0.0
+     *
      * @param bool   $is_product        Whether the queried post is a WooCommerce product.
      * @param bool   $is_web_story      Whether the queried post is a web story.
      * @param string $meta_description  Stored custom meta description, or empty.

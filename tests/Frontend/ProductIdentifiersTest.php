@@ -193,6 +193,8 @@ class ProductIdentifiersTest extends TestCase {
             /**
              * Product name.
              *
+             * @since 1.0.0
+             *
              * @return string
              */
             public function get_name() {
@@ -202,6 +204,8 @@ class ProductIdentifiersTest extends TestCase {
             /**
              * Short description of the product.
              *
+             * @since 1.0.0
+             *
              * @return string
              */
             public function get_short_description() {
@@ -210,6 +214,8 @@ class ProductIdentifiersTest extends TestCase {
 
             /**
              * Any other product getter returns an empty value.
+             *
+             * @since 1.0.0
              *
              * @param string $name      Method name.
              * @param array  $arguments Arguments.
