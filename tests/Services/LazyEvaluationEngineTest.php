@@ -300,6 +300,8 @@ class LazyEvaluationEngineTest extends TestCase {
      * left out, and their meta is never read. A revision's audit would be
      * saved on its parent, over the parent's live audit.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_summarize_many_leaves_out_posts_of_untracked_types(): void {

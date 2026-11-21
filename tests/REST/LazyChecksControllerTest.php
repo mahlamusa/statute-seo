@@ -149,6 +149,8 @@ class LazyChecksControllerTest extends TestCase {
     /**
      * A role that can edit only KB articles passes, through the KB article type's own edit capability.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_check_permission_allows_kb_only_role(): void {
@@ -160,6 +162,8 @@ class LazyChecksControllerTest extends TestCase {
 
     /**
      * A user who can edit posts passes.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -173,6 +177,8 @@ class LazyChecksControllerTest extends TestCase {
     /**
      * A subscriber, or an anonymous user, who can edit no tracked post type is refused.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_check_permission_denies_user_who_can_edit_no_tracked_type(): void {
@@ -184,6 +190,8 @@ class LazyChecksControllerTest extends TestCase {
 
     /**
      * Track posts, pages and KB articles, each with its own edit capability, and grant the given capabilities.
+     *
+     * @since 1.0.0
      *
      * @param string[] $caps Capabilities the current user has.
      *
