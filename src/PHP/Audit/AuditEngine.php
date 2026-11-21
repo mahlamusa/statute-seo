@@ -117,21 +117,17 @@ final class AuditEngine {
      *
      * @since 1.0.0
      *
-     * @param int                  $post_id        Post ID to audit.
-     * @param array<string, mixed> $meta_overrides Optional. Meta values that
-     *                                             stand in for missing per-post
-     *                                             meta during scoring. Passed
-     *                                             straight to AuditContext.
+     * @param int $post_id Post ID to audit.
      *
      * @return array{error?: string, score?: int, criteria?: array, audited_at?: int, engine_version?: string, score_breakdown?: array} Audit result or error.
      */
-    public function run_quick_audit( int $post_id, array $meta_overrides = array() ): array {
+    public function run_quick_audit( int $post_id ): array {
         $post = get_post( $post_id );
         if ( ! $post instanceof WP_Post ) {
             return array( 'error' => 'Post not found' );
         }
 
-        $context = new AuditContext( $post, $meta_overrides );
+        $context = new AuditContext( $post );
         $results = array();
         foreach ( $this->resolve_criteria() as $criterion ) {
             $results[] = $criterion->evaluate( $post, $context );

@@ -6,7 +6,6 @@ use StatuteSeo\Plugin;
 use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Utils\ScoreBands;
-use StatuteSeo\Utils\TitleTemplate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -232,23 +231,9 @@ class LazyEvaluationEngine {
             return $this->read_cached_audit( $post_id );
         }
 
-        $meta_overrides = array();
-        $seo_title      = get_post_meta( $post_id, '_statute_seo_title', true );
-        $meta_desc      = get_post_meta( $post_id, '_statute_seo_meta_description', true );
-
-        if ( empty( $seo_title ) || empty( $meta_desc ) ) {
-            $simulated = $this->resolve_global_templates( $post_id );
-            if ( empty( $seo_title ) && ! empty( $simulated['title'] ) ) {
-                $meta_overrides['_statute_seo_title'] = $simulated['title'];
-            }
-            if ( empty( $meta_desc ) && ! empty( $simulated['description'] ) ) {
-                $meta_overrides['_statute_seo_meta_description'] = $simulated['description'];
-            }
-        }
-
         set_transient( $lock_key, 1, self::LOCK_TTL );
         try {
-            $audit = Plugin::get_instance()->get_audit_service()->run_quick_audit( $post_id, $meta_overrides );
+            $audit = Plugin::get_instance()->get_audit_service()->run_quick_audit( $post_id );
         } finally {
             delete_transient( $lock_key );
         }
@@ -314,29 +299,6 @@ class LazyEvaluationEngine {
             'badChecks'  => $counts['badChecks'],
             'audited_at' => is_string( $audited_at ) && '' !== $audited_at ? $audited_at : null,
             'can_edit'   => current_user_can( 'edit_post', $post_id ),
-        );
-    }
-
-    /**
-     * Simulate meta titles and descriptions based on global settings templates.
-     *
-     * @since 1.0.0
-     *
-     * @param int $post_id Post ID.
-     * @return array{title: string, description: string}
-     */
-    private function resolve_global_templates( int $post_id ): array {
-        $post = get_post( $post_id );
-        if ( ! $post ) {
-            return array(
-                'title'       => '',
-                'description' => '',
-            );
-        }
-
-        return array(
-            'title'       => TitleTemplate::resolve_title( $post ),
-            'description' => TitleTemplate::resolve_description( $post ),
         );
     }
 }
