@@ -4,7 +4,9 @@ namespace StatuteSeo\Tests\Meta;
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use ReflectionClassConstant;
 use StatuteSeo\Meta\MetaFields;
+use StatuteSeo\REST\TermSettingsController;
 
 /**
  * Covers the SEO meta key registration and the keyword sanitizer.
@@ -51,7 +53,6 @@ class MetaFieldsTest extends TestCase {
         Functions\when( '__' )->returnArg();
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();
-        Functions\when( 'get_taxonomies' )->justReturn( array( 'category', 'post_tag' ) );
 
         $post_meta_calls = 0;
         Functions\expect( 'register_post_meta' )->andReturnUsing(
@@ -59,7 +60,6 @@ class MetaFieldsTest extends TestCase {
                 $post_meta_calls++;
             }
         );
-        Functions\when( 'register_term_meta' )->justReturn( true );
         Functions\when( 'register_meta' )->justReturn( true );
 
         MetaFields::register();
@@ -69,20 +69,33 @@ class MetaFieldsTest extends TestCase {
     }
 
     /**
-     * Term meta keys are registered for every taxonomy.
+     * Term meta waits for the end of init, so the taxonomies other plugins
+     * register on init get it too.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_register_calls_register_term_meta_for_each_taxonomy(): void {
-        Functions\when( 'get_option' )->justReturn( array() );
-        Functions\when( '__' )->returnArg();
-        Functions\when( 'sanitize_text_field' )->returnArg();
-        Functions\when( 'sanitize_textarea_field' )->returnArg();
-        Functions\when( 'get_taxonomies' )->justReturn( array( 'category', 'post_tag' ) );
+    public function test_register_defers_term_meta_to_the_end_of_init(): void {
         Functions\when( 'register_post_meta' )->justReturn( true );
         Functions\when( 'register_meta' )->justReturn( true );
+        Functions\expect( 'register_term_meta' )->never();
+        Functions\expect( 'get_taxonomies' )->never();
+
+        MetaFields::register();
+
+        $this->assertSame( PHP_INT_MAX, has_action( 'init', array( MetaFields::class, 'register_term_meta' ) ) );
+    }
+
+    /**
+     * Term meta keys are registered for every public taxonomy.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_register_term_meta_for_each_taxonomy(): void {
+        Functions\expect( 'get_taxonomies' )->once()->with( array( 'public' => true ), 'names' )->andReturn( array( 'category', 'post_tag' ) );
 
         $term_meta_calls = 0;
         Functions\expect( 'register_term_meta' )->andReturnUsing(
@@ -91,10 +104,41 @@ class MetaFieldsTest extends TestCase {
             }
         );
 
-        MetaFields::register();
+        MetaFields::register_term_meta();
 
-        // 13 term keys * 2 taxonomies = 26 calls.
-        $this->assertGreaterThanOrEqual( 20, $term_meta_calls );
+        // 14 term keys * 2 taxonomies.
+        $this->assertSame( 28, $term_meta_calls );
+    }
+
+    /**
+     * A taxonomy another plugin registers on init gets a sanitizer for every
+     * key the term drawer saves.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_register_term_meta_gives_plugin_taxonomies_the_drawer_sanitizers(): void {
+        Functions\when( 'get_taxonomies' )->justReturn( array( 'licensio_category' => 'licensio_category' ) );
+
+        $registered = array();
+        Functions\when( 'register_term_meta' )->alias(
+            function ( $taxonomy, $key, $args ) use ( &$registered ) {
+                $registered[ $taxonomy ][ $key ] = $args;
+                return true;
+            }
+        );
+
+        MetaFields::register_term_meta();
+
+        $editable = ( new ReflectionClassConstant( TermSettingsController::class, 'EDITABLE_KEYS' ) )->getValue();
+        foreach ( $editable as $key ) {
+            $this->assertArrayHasKey( $key, $registered['licensio_category'] );
+            $this->assertIsCallable( $registered['licensio_category'][ $key ]['sanitize_callback'] );
+        }
+
+        Functions\expect( 'sanitize_text_field' )->once()->with( '<script>x</script>Title' )->andReturn( 'Title' );
+        $this->assertSame( 'Title', $registered['licensio_category']['_statute_seo_title']['sanitize_callback']( '<script>x</script>Title' ) );
     }
 
     /**
@@ -109,9 +153,7 @@ class MetaFieldsTest extends TestCase {
         Functions\when( '__' )->returnArg();
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();
-        Functions\when( 'get_taxonomies' )->justReturn( array() );
         Functions\when( 'register_post_meta' )->justReturn( true );
-        Functions\when( 'register_term_meta' )->justReturn( true );
 
         $user_meta_calls = 0;
         Functions\expect( 'register_meta' )->andReturnUsing(
@@ -139,8 +181,6 @@ class MetaFieldsTest extends TestCase {
         Functions\expect( '__' )->never();
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();
-        Functions\when( 'get_taxonomies' )->justReturn( array() );
-        Functions\when( 'register_term_meta' )->justReturn( true );
         Functions\when( 'register_meta' )->justReturn( true );
         Functions\when( 'register_post_meta' )->justReturn( true );
 

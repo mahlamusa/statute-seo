@@ -19,7 +19,8 @@ class TermSettingsController {
     /**
      * SEO meta keys the drawer reads and writes for terms.
      *
-     * Matches the term-meta keys registered in {@see \StatuteSeo\Meta\MetaFields::register_term_meta}.
+     * Matches the term-meta keys registered in MetaFields::register_term_meta(),
+     * whose sanitizers run when the values are saved.
      *
      * @since 1.0.0
      *
