@@ -4,11 +4,12 @@ namespace StatuteSeo\Audit\Criteria;
 use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
+use StatuteSeo\Multilingual\HreflangCode;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Checks that hreflang tags, if present, use valid BCP 47 language codes.
+ * Checks that hreflang tags, if present, use valid hreflang codes.
  *
  * If no hreflang tags are emitted, this criterion passes (single-language
  * sites do not need them). Only fails on explicitly invalid codes.
@@ -81,7 +82,7 @@ final class HreflangValidOrAbsent extends AbstractCriterion {
         }
 
         foreach ( $m[1] as $lang_code ) {
-            if ( ! preg_match( '/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|[0-9]{3})?$/', $lang_code ) && 'x-default' !== $lang_code ) {
+            if ( ! HreflangCode::is_valid( $lang_code ) ) {
                 return $this->fail(
                     sprintf(
                         /* translators: %s is an invalid hreflang language code */
