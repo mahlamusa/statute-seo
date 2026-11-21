@@ -10,6 +10,11 @@ namespace StatuteSeo\Tests\Frontend;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Mockery;
+use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Frontend\WooCommerceStructuredData;
@@ -18,10 +23,15 @@ use StatuteSeo\Frontend\WooCommerceStructuredData;
  * WooCommerce keeps printing the structured data Statute SEO does not replace,
  * such as the return policy on the refund and returns policy page.
  *
+ * Each test runs in its own process because the breadcrumb trail class is
+ * replaced by an alias mock.
+ *
  * @since 1.0.0
  *
  * @covers \StatuteSeo\Frontend\WooCommerceStructuredData
  */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState( false )]
 class WooCommerceStructuredDataTest extends TestCase {
 
     /**
@@ -52,7 +62,16 @@ class WooCommerceStructuredDataTest extends TestCase {
     private const EMAIL_TYPES = array( '', '', '', '', 'breadcrumblist', 'order' );
 
     /**
-     * Set up Brain\Monkey.
+     * The breadcrumb trail class, replaced so each test picks the trail.
+     *
+     * @since 1.0.0
+     *
+     * @var MockInterface
+     */
+    private $breadcrumbs;
+
+    /**
+     * Set up Brain\Monkey and a product page trail of two items.
      *
      * @since 1.0.0
      *
@@ -63,10 +82,13 @@ class WooCommerceStructuredDataTest extends TestCase {
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
         Functions\when( 'get_option' )->justReturn( array() );
+
+        $this->breadcrumbs = Mockery::mock( 'alias:\StatuteSeo\Frontend\Breadcrumbs' );
+        $this->breadcrumbs->shouldReceive( 'build_items' )->andReturn( $this->trail( 2 ) )->byDefault();
     }
 
     /**
-     * Tear down Brain\Monkey.
+     * Tear down Brain\Monkey and Mockery.
      *
      * @since 1.0.0
      *
@@ -74,6 +96,7 @@ class WooCommerceStructuredDataTest extends TestCase {
      */
     protected function tearDown(): void {
         Monkey\tearDown();
+        Mockery::close();
         parent::tearDown();
     }
 
@@ -231,20 +254,159 @@ class WooCommerceStructuredDataTest extends TestCase {
     }
 
     /**
-     * WooCommerce prints all its structured data when the Product schema setting is off.
+     * Every combination of the Product schema and Breadcrumbs settings.
      *
-     * Statute SEO prints no Product node then, so WooCommerce's markup is the
-     * only Product markup on the page.
+     * Each set holds the Product schema setting, the Breadcrumbs setting and
+     * the types left on a product page.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{bool, bool, string[]}>
+     */
+    public static function settings_combinations(): array {
+        return array(
+            'product schema on, breadcrumbs on'   => array( true, true, array( '', '', 'order' ) ),
+            'product schema on, breadcrumbs off'  => array( true, false, array( '', '', 'breadcrumblist', 'order' ) ),
+            'product schema off, breadcrumbs on'  => array( false, true, array( 'product', '', '', 'review', 'order' ) ),
+            'product schema off, breadcrumbs off' => array( false, false, array( 'product', '', '', 'review', 'breadcrumblist', 'order' ) ),
+        );
+    }
+
+    /**
+     * WooCommerce keeps each product page item Statute SEO does not print itself.
+     *
+     * Product and Review go only while Product schema is on, and the
+     * BreadcrumbList only while Statute SEO's breadcrumbs are on, so the page
+     * never has two items of a kind or none.
+     *
+     * @since 1.0.0
+     *
+     * @param bool     $product_schema Whether Enable Product schema is on.
+     * @param bool     $breadcrumbs    Whether Statute SEO breadcrumbs are on.
+     * @param string[] $expected       The types left for WooCommerce to print.
+     *
+     * @return void
+     */
+    #[DataProvider( 'settings_combinations' )]
+    public function test_product_page_drops_only_the_types_statute_seo_prints( bool $product_schema, bool $breadcrumbs, array $expected ): void {
+        $this->use_settings( $product_schema, $breadcrumbs );
+
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::PRODUCT_PAGE_TYPES );
+
+        $this->assertSame( $expected, $types );
+    }
+
+    /**
+     * WooCommerce's WebSite item goes in every combination, since Statute SEO always prints one.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $product_schema Whether Enable Product schema is on.
+     * @param bool $breadcrumbs    Whether Statute SEO breadcrumbs are on.
+     *
+     * @return void
+     */
+    #[DataProvider( 'settings_combinations' )]
+    public function test_website_item_is_always_dropped( bool $product_schema, bool $breadcrumbs ): void {
+        $this->use_settings( $product_schema, $breadcrumbs );
+
+        $types = ( new WooCommerceStructuredData() )->filter_types( array( 'website', 'onlinestore' ) );
+
+        $this->assertSame( array( 'onlinestore' ), $types );
+    }
+
+    /**
+     * A list left with no types gets a type no item has in every combination.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $product_schema Whether Enable Product schema is on.
+     * @param bool $breadcrumbs    Whether Statute SEO breadcrumbs are on.
+     *
+     * @return void
+     */
+    #[DataProvider( 'settings_combinations' )]
+    public function test_only_website_left_prints_nothing( bool $product_schema, bool $breadcrumbs ): void {
+        $this->use_settings( $product_schema, $breadcrumbs );
+
+        $module = new WooCommerceStructuredData();
+
+        $this->assertSame( array( 'statute-seo-none' ), $module->filter_types( array( 'website', '' ) ) );
+        $this->assertSame( array( 'statute-seo-none' ), $module->filter_types( array() ) );
+    }
+
+    /**
+     * The policy page keeps WooCommerce's BreadcrumbList while Statute SEO's breadcrumbs are off.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_types_are_untouched_when_product_schema_is_off(): void {
-        Functions\when( 'get_option' )->justReturn( array( 'woocommerce' => array( 'enable_product_schema' => false ) ) );
+    public function test_policy_page_keeps_the_breadcrumb_when_statute_seo_breadcrumbs_are_off(): void {
+        $this->use_settings( true, false );
 
-        $types = ( new WooCommerceStructuredData() )->filter_types( self::PRODUCT_PAGE_TYPES );
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::POLICY_PAGE_TYPES );
 
-        $this->assertSame( self::PRODUCT_PAGE_TYPES, $types );
+        $this->assertSame( array( '', '', 'onlinestore', '', 'breadcrumblist', 'order' ), $types );
+    }
+
+    /**
+     * WooCommerce keeps its BreadcrumbList when Statute SEO's trail has only the home item.
+     *
+     * Statute SEO prints no BreadcrumbList then, even with its breadcrumbs on,
+     * as on a shop page whose trail stops at the home item.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_breadcrumb_is_kept_when_statute_seo_prints_no_trail(): void {
+        $this->use_settings( true, true );
+        $this->breadcrumbs->shouldReceive( 'build_items' )->andReturn( $this->trail( 1 ) );
+
+        $types = ( new WooCommerceStructuredData() )->filter_types( array( 'website', 'breadcrumblist', 'order' ) );
+
+        $this->assertSame( array( 'breadcrumblist', 'order' ), $types );
+    }
+
+    /**
+     * A breadcrumb trail with the given number of items.
+     *
+     * @since 1.0.0
+     *
+     * @param int $count Number of items.
+     *
+     * @return array<int, array{name: string, url: string}> Trail items.
+     */
+    private function trail( int $count ): array {
+        $items = array();
+
+        for ( $i = 0; $i < $count; $i++ ) {
+            $items[] = array(
+                'name' => 'Item ' . $i,
+                'url'  => 'https://example.test/' . $i . '/',
+            );
+        }
+
+        return $items;
+    }
+
+    /**
+     * Store the Product schema and Breadcrumbs settings.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $product_schema Whether Enable Product schema is on.
+     * @param bool $breadcrumbs    Whether Statute SEO breadcrumbs are on.
+     *
+     * @return void
+     */
+    private function use_settings( bool $product_schema, bool $breadcrumbs ): void {
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                'general'     => array( 'breadcrumbs' => $breadcrumbs ),
+                'woocommerce' => array( 'enable_product_schema' => $product_schema ),
+            )
+        );
     }
 }
