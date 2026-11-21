@@ -121,8 +121,9 @@ class SchemaOutput {
                 }
             } elseif ( $post instanceof WP_Post && $post_id ) {
                 // Article schema for posts is core output. The Rich Snippet module only
-                // adds the per-post type choice, so without it posts keep the default Article.
-                $schema_type = RichSnippet::is_module_enabled() ? RichSnippet::get_schema_type( $post_id ) : '';
+                // adds the per-post type choice, so without it the resolver gives posts
+                // the plain Article and other post types none.
+                $schema_type = RichSnippet::get_schema_type( $post_id );
 
                 // Complex types (Recipe, HowTo, FAQ, etc.) are handled by RichSnippet via filter.
                 // Article variants override the default Article @type.

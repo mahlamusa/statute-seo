@@ -428,6 +428,7 @@ class Admin {
             ),
             'trackedPostTypes' => $tracked,
             'listUrls'         => ListUrls::for_types( $tracked ),
+            'postTypeLabels'   => TrackedPostTypes::labels( $tracked ),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),
             'cloud'            => CloudScriptData::get(),
             // The AI page shows the Content AI History tab only when the writer module is on and the user may write.

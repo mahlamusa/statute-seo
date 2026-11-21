@@ -18,6 +18,7 @@ use StatuteSeo\Frontend\RichSnippet;
  * The type picked on a post counts only while the Rich Snippet module is on.
  * Without one, products take none, knowledge base articles take the Licensio
  * KB module's type and every other post takes the Rich Snippet default type.
+ * With the module off, posts take the plain Article and other post types none.
  *
  * @since 1.0.0
  *
@@ -139,6 +140,38 @@ class RichSnippetSchemaTypeTest extends TestCase {
     public function test_saved_type_ignored_with_module_off(): void {
         $this->stub( 'post', 'Recipe', false );
 
-        $this->assertSame( 'BlogPosting', RichSnippet::get_schema_type( 5 ) );
+        $this->assertSame( 'Article', RichSnippet::get_schema_type( 5 ) );
+    }
+
+    /**
+     * A page outputs no schema type while the module is off.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_page_takes_none_with_module_off(): void {
+        $this->stub( 'page', '', false );
+
+        $this->assertSame( 'none', RichSnippet::get_default_schema_type( 5 ) );
+    }
+
+    /**
+     * A page takes the default article type while the module is on.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_page_takes_default_type_with_module_on(): void {
+        $this->stub( 'page', '' );
+
+        $this->assertSame( 'BlogPosting', RichSnippet::get_default_schema_type( 5 ) );
     }
 }

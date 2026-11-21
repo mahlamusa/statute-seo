@@ -1181,6 +1181,20 @@
   margin-top: 2px;
 }
 
+/* One Fix link per post type when an issue spans several types. */
+.statute-seo-app-container .issue__split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statute-seo-app-container .issue__split li {
+  margin: 0;
+}
+
 .statute-seo-app-container .audit-list {
   display: flex;
   flex-direction: column;
@@ -1337,6 +1351,35 @@
 .statute-seo-app-container .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .statute-seo-app-container .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .statute-seo-app-container .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+
+/* Dashboard: action items beside the trends card, stacked on narrow screens. */
+.statute-seo-app-container .dash-actions {
+  grid-template-columns: 1.4fr 1fr;
+  gap: 22px;
+  margin-bottom: 22px;
+}
+
+.statute-seo-app-container .dash-actions > * {
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .statute-seo-app-container .dash-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Small screens: the count and Fix button go under the item text. */
+@media (max-width: 600px) {
+  .statute-seo-app-container .dash-actions .issue {
+    grid-template-columns: auto 1fr;
+  }
+
+  .statute-seo-app-container .dash-actions .issue > .row {
+    grid-column: 2;
+  }
+}
+
 .statute-seo-app-container .stack  { display: flex; flex-direction: column; }
 .statute-seo-app-container .row    { display: flex; align-items: center; gap: 10px; }
 

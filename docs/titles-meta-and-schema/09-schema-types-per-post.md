@@ -8,14 +8,14 @@ order: 9
 excerpt: Set the default article type for your posts and choose a different schema type for a single post in the drawer's Schema tab.
 plan: free
 screenshots: [titles-meta-and-schema--schema-types-per-post--01-default-article-type.png, titles-meta-and-schema--schema-types-per-post--02-schema-tab.png]
-updated: 2026-11-14
+updated: 2026-11-21
 ---
 
 Statute SEO marks every post as an **Article** in its structured data. You can change the article type for the whole site, or pick a different type for one post.
 
 ## Before you start: the Rich Snippet module
 
-Posts always get Article schema. The default article type and the per-post schema types come from the **Rich Snippet** module, which is on by default on new installs. If you switched it off, go to **Statute SEO > Modules** and switch **Rich Snippet** on. While it is off, every post is a plain **Article** whatever the drawer says.
+Posts always get Article schema. The default article type and the per-post schema types come from the **Rich Snippet** module, which is on by default on new installs. If you switched it off, go to **Statute SEO > Modules** and switch **Rich Snippet** on. While it is off, every post is a plain **Article**, pages get no Article schema, and the drawer's **Schema type** is greyed out and shows that default.
 
 ## Set the default article type
 
@@ -29,12 +29,12 @@ Posts always get Article schema. The default article type and the per-post schem
 
 ![The Default article type setting](../_media/titles-meta-and-schema--schema-types-per-post--01-default-article-type.png)
 
-Every post without its own schema type uses this type. Pages do not get Article schema unless you choose a type for them.
+Every post and page without its own schema type uses this type. Knowledge base articles use the type set under **Licensio Knowledge Base** instead (TechArticle unless you change it).
 
 ## Choose a type for one post
 
 1. Open the post's SEO drawer (see [Open the SEO drawer](../editor/01-open-the-seo-drawer.md)) and click the **Schema** tab.
-2. Choose a **Schema type**. Leave it at **— None —** to use the site's default article type.
+2. Choose a **Schema type**. Leave it at **Default (...)** to keep the type named in brackets, which is the type the post gets without one of its own, such as **Default (TechArticle)** for a knowledge base article.
 3. Click **Save changes**.
 
 ![The Schema tab in the SEO drawer](../_media/titles-meta-and-schema--schema-types-per-post--02-schema-tab.png)
@@ -45,8 +45,8 @@ The **JSON-LD preview** card below shows a simplified preview. To see the full o
 
 | Type in the drawer | What appears in the page's structured data |
 |---|---|
-| **— None —** | The default article type from Settings > Rich Snippet (posts only). |
-| **Article**, **BlogPosting** | That article type, with headline, description, dates, author, image and publisher taken from the post. Works on pages too. |
+| **Default (...)** | The type named in brackets: the default article type from Settings > Rich Snippet, or the knowledge base article type for knowledge base articles. |
+| **Article**, **BlogPosting**, **NewsArticle**, **TechArticle** | That article type, with headline, description, dates, author, image and publisher taken from the post. Works on pages too. |
 | **FAQ** | A FAQPage from FAQ data imported from another SEO plugin. You do not need this type for a FAQ section in your content: that outputs FAQPage whatever type you choose. See [FAQ sections and FAQPage schema](10-faq-schema.md). |
 | **HowTo**, **Recipe**, **Event** | An item of that type named after the post, next to the Article. Steps, ingredients, dates and other details are only filled in when they were imported from another SEO plugin. The drawer has no fields for them. |
 | **LocalBusiness** | A LocalBusiness item named after the post, next to the Article. Address and phone are only filled in when they were imported from another SEO plugin. For your business's full details across the whole site, use the Local SEO module. See [Local business details and schema](../integrations/02-local-seo.md). |

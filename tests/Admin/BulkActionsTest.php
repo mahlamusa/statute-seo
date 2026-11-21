@@ -448,4 +448,78 @@ class BulkActionsTest extends TestCase {
         unset( $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] );
         $this->assertSame( 0, $method->invoke( new BulkActions() ) );
     }
+
+    /**
+     * The Posts list audit queues the posts the user may edit and counts the rest as skipped.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_audit_queues_only_the_editable_posts(): void {
+        $queued = array();
+        Functions\when( 'absint' )->alias(
+            static function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+        Functions\when( '_prime_post_caches' )->justReturn( null );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $post_id = 0 ): bool {
+                return 'edit_post' === $cap && 9 !== $post_id;
+            }
+        );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( &$queued ) {
+                $queued[] = $args[0];
+                return 1;
+            }
+        );
+        Functions\when( 'add_query_arg' )->alias(
+            static function ( array $args, string $url ): string {
+                return $url . '?' . http_build_query( $args );
+            }
+        );
+
+        $url = ( new BulkActions() )->handle_bulk_action( 'edit.php', BulkActions::ACTION_AUDIT, array( 4, 9, 7 ) );
+
+        $this->assertSame( 'edit.php?statute_seo_audited=2&statute_seo_audit_skipped=1', $url );
+        $this->assertSame( array( 4, 7 ), $queued );
+    }
+
+    /**
+     * The audit notice shows the queued and skipped counts, and warns when nothing was queued.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_audit_notice_reports_skipped_posts(): void {
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === $number ? $single : $plural;
+            }
+        );
+        Functions\when( 'absint' )->alias(
+            static function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+
+        $_GET['statute_seo_audited']       = '2';
+        $_GET['statute_seo_audit_skipped'] = '1';
+        $html                              = $this->render( array() );
+
+        $this->assertStringContainsString( 'notice-success', $html );
+        $this->assertStringContainsString( '2 posts queued for SEO audit. 1 post skipped: you are not allowed to edit it.', $html );
+
+        $_GET['statute_seo_audited']       = '0';
+        $_GET['statute_seo_audit_skipped'] = '3';
+        $html                              = $this->render( array() );
+        unset( $_GET['statute_seo_audited'], $_GET['statute_seo_audit_skipped'] );
+
+        $this->assertStringContainsString( 'notice-warning', $html );
+        $this->assertStringContainsString( '3 posts skipped: you are not allowed to edit them.', $html );
+        $this->assertStringNotContainsString( 'queued', $html );
+    }
 }

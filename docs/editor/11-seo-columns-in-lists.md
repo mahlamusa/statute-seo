@@ -8,7 +8,7 @@ order: 11
 excerpt: The Posts and Pages lists show each item's SEO score, focus keyword, schema type, SEO title and description. Sort by score to find the pages that need work.
 plan: free
 screenshots: [editor--seo-columns-in-lists--01-posts-list.png]
-updated: 2026-11-15
+updated: 2026-11-21
 ---
 
 Statute SEO adds four columns (five with Link Counter) to the list screens of the post types you optimise (Posts, Pages and Elementor Landing Pages by default), so you can review SEO without opening each post.
@@ -19,7 +19,7 @@ Statute SEO adds four columns (five with Link Counter) to the list screens of th
 
 | Column | Shows |
 |---|---|
-| **SEO Details** | The score, the primary focus keyword ("Keyword: Not Set" if there is none) and the schema type chosen for the post (for example "Schema: Article"). It reads "Schema: None" while the Rich Snippet module is off. |
+| **SEO Details** | The score, the primary focus keyword ("Keyword: Not Set" if there is none) and the schema type the post outputs (for example "Schema: Article"), the same type the SEO drawer's Schema tab names. With the Rich Snippet module off, posts read "Schema: Article", knowledge base articles their knowledge base article type, and other pages "Schema: None". |
 | **SEO Title** | The SEO title, with variables such as `%sep%` and `%sitename%` filled in, as it appears in search results. If the post has no custom title, the title built from your template. |
 | **SEO Desc** | The meta description, shortened, with variables filled in. If the post has none, the description built from your template. |
 | **Links** | How many internal and external links the post contains, for example "2 internal, 1 external". Shown only while the **Link Counter** module is on. See [Count internal and external links](../modules/04-link-counter.md). |
