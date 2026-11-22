@@ -88,8 +88,9 @@ class OpenGraphOutput {
      * Build the array of OG tags for the current page context.
      *
      * A property with several values, such as `article:tag`, holds a list.
-     * On archives og:url is the canonical URL, so page 2 and later of an
-     * author or post type archive name their own page.
+     * Page 2 and later of an author or post type archive name their own page
+     * in og:url, as the term archives do. The knowledge base archive always
+     * names page 1, like its canonical.
      *
      * @since 1.0.0
      *

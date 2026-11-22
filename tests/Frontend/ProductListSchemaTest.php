@@ -57,6 +57,7 @@ class ProductListSchemaTest extends TestCase {
                 return 'https://example.test/product/' . $post_id . '/';
             }
         );
+        Functions\when( 'update_post_thumbnail_cache' )->justReturn( null );
         Functions\when( 'wp_get_attachment_url' )->alias(
             static function ( $attachment_id ) {
                 return 'https://example.test/img/' . $attachment_id . '.jpg';

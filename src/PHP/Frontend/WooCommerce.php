@@ -308,14 +308,9 @@ class WooCommerce {
 
         $schema['offers'] = $this->build_offers_schema( $product, $permalink );
 
-        $review_count   = $product->get_review_count();
-        $average_rating = $product->get_average_rating();
-        if ( $review_count > 0 && $average_rating > 0 ) {
-            $schema['aggregateRating'] = array(
-                '@type'       => 'AggregateRating',
-                'ratingValue' => (float) $average_rating,
-                'reviewCount' => (int) $review_count,
-            );
+        $rating = $this->build_aggregate_rating( $product );
+        if ( ! empty( $rating ) ) {
+            $schema['aggregateRating'] = $rating;
 
             // Review text sits behind the password like the rest of the page.
             $reviews = ProtectedPost::is_protected( $post ) ? array() : $this->get_product_reviews( $post->ID, 10 );
@@ -394,6 +389,29 @@ class WooCommerce {
     }
 
     /**
+     * Build the AggregateRating of a product from its reviews.
+     *
+     * @since 1.0.0
+     *
+     * @param WC_Product $product WooCommerce product.
+     *
+     * @return array AggregateRating node, or an empty array when the product has no rated reviews.
+     */
+    private function build_aggregate_rating( $product ): array {
+        $review_count   = (int) $product->get_review_count();
+        $average_rating = (float) $product->get_average_rating();
+        if ( $review_count < 1 || $average_rating <= 0 ) {
+            return array();
+        }
+
+        return array(
+            '@type'       => 'AggregateRating',
+            'ratingValue' => $average_rating,
+            'reviewCount' => $review_count,
+        );
+    }
+
+    /**
      * Get the store currency for offers.
      *
      * @since 1.0.0
@@ -466,6 +484,9 @@ class WooCommerce {
         if ( empty( $products ) ) {
             return array();
         }
+
+        // One query for the images of every listed product.
+        update_post_thumbnail_cache( $wp_query );
 
         $list_items = array();
         $position   = 1;
@@ -555,14 +576,9 @@ class WooCommerce {
             $item['offers'] = $this->build_offer( $product, (string) $permalink );
         }
 
-        $review_count   = (int) $product->get_review_count();
-        $average_rating = (float) $product->get_average_rating();
-        if ( $review_count > 0 && $average_rating > 0 ) {
-            $item['aggregateRating'] = array(
-                '@type'       => 'AggregateRating',
-                'ratingValue' => $average_rating,
-                'reviewCount' => $review_count,
-            );
+        $rating = $this->build_aggregate_rating( $product );
+        if ( ! empty( $rating ) ) {
+            $item['aggregateRating'] = $rating;
         }
 
         return $item;
