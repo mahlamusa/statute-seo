@@ -21,7 +21,6 @@ Statute SEO recognises these plugins. If more than one is active, the first one 
 |---|---|
 | WPML | Statute SEO (WPML's own links are removed on pages Statute SEO handles, so there is never a second set) |
 | Polylang | Statute SEO (Polylang's own links are removed on pages Statute SEO handles, so there is never a second set) |
-| MultilingualPress | MultilingualPress |
 | qTranslate-XT | Statute SEO and qTranslate-XT, so posts and term archives carry two sets (see below) |
 | Bogo | Statute SEO on translated posts (Bogo's own links are removed there, so there is never a second set); Bogo everywhere else |
 | TranslatePress | TranslatePress |
@@ -37,7 +36,7 @@ With Bogo, Statute SEO removes Bogo's own hreflang links only on a post, page or
 
 With qTranslate-XT, both plugins print hreflang links on posts and term archives, so those pages carry two sets. qTranslate-XT prints its links on every page except 404 pages and has no setting or filter to turn them off. They come from the same function that prints qTranslate-XT's header styles, so Statute SEO cannot remove one without the other and leaves both alone. If you want only Statute SEO's set, a developer can remove qTranslate-XT's head output with `remove_action( 'wp_head', 'qtranxf_wp_head' );` run on the `init` hook. That also removes qTranslate-XT's header styles. With qTranslate-XT's Slugs module on, the links come from that module instead: remove `array( $GLOBALS['qtranslate_slugs'], 'head_hreflang' )` from `wp_head`.
 
-With MultilingualPress 2, the hreflang links come from MultilingualPress itself. It prints them in the page head and also sends them as HTTP `Link` headers, which page source does not show, and it lists only published translations. Statute SEO adds no hreflang links or sitemap alternates of its own and removes nothing MultilingualPress prints. Later MultilingualPress versions have not been checked; view the page source to see which set appears.
+MultilingualPress is not in the list because it prints its own hreflang links. Statute SEO leaves it in charge, adds no hreflang links or sitemap alternates of its own and removes nothing MultilingualPress prints. MultilingualPress 2 prints its links in the page head and also sends them as HTTP `Link` headers, which page source does not show, and it lists only published translations. Later MultilingualPress versions have not been checked; view the page source to see which set appears.
 
 With qTranslate-XT or Bogo, Statute SEO prints no hreflang links on post type archives.
 

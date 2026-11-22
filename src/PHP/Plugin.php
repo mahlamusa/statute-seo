@@ -404,8 +404,8 @@ class Plugin {
         }
 
         // Multilingual hreflang + sitemap xhtml:link. Always-on; the service
-        // detects active translation plugins (WPML/Polylang/MultilingualPress/
-        // qTranslate-XT/Bogo/TranslatePress/Weglot/GTranslate/Linguise) at
+        // detects active translation plugins (WPML/Polylang/qTranslate-XT/
+        // Bogo/TranslatePress/Weglot/GTranslate/Linguise) at
         // request time and no-ops when none are present.
         $multilingual = new MultilingualService();
         $multilingual->register_hooks();
