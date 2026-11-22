@@ -124,12 +124,13 @@ class PostListFiltersTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param string $type   Listed post type.
-     * @param string $plural Plural label of the post type.
+     * @param string        $type   Listed post type.
+     * @param string        $plural   Plural label of the post type.
+     * @param callable|null $esc_html Stand-in for esc_html(); the text unchanged when null.
      *
      * @return string The notice markup.
      */
-    private function notice( string $type, string $plural ): string {
+    private function notice( string $type, string $plural, ?callable $esc_html = null ): string {
         $GLOBALS['typenow'] = $type; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The filter reads the list screen globals; the test sets them and removes them afterwards.
         $_GET['seo_filter'] = 'missing_meta';
         Functions\when( 'get_post_type_object' )->alias(
@@ -138,7 +139,11 @@ class PostListFiltersTest extends TestCase {
             }
         );
         Functions\when( 'remove_query_arg' )->justReturn( 'https://example.test/wp-admin/edit.php' );
-        Functions\when( 'esc_html' )->returnArg();
+        if ( null === $esc_html ) {
+            Functions\when( 'esc_html' )->returnArg();
+        } else {
+            Functions\when( 'esc_html' )->alias( $esc_html );
+        }
         Functions\when( 'esc_url' )->returnArg();
         Functions\when( 'esc_html__' )->returnArg();
 
@@ -160,6 +165,26 @@ class PostListFiltersTest extends TestCase {
 
         $this->assertStringContainsString( 'SEO filter active: Articles missing a meta description.', $html );
         $this->assertStringNotContainsString( 'Posts', $html );
+    }
+
+    /**
+     * A post type label with markup characters is escaped exactly once.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_notice_escapes_the_label_once(): void {
+        $html = $this->notice(
+            'licensio_article',
+            'Q&A',
+            static function ( $text ) {
+                return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+            }
+        );
+
+        $this->assertStringContainsString( 'SEO filter active: Q&amp;A missing a meta description.', $html );
+        $this->assertStringNotContainsString( 'Q&amp;amp;A', $html );
     }
 
     /**
