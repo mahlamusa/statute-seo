@@ -31,9 +31,9 @@ Statute SEO recognises these plugins. If more than one is active, the first one 
 
 TranslatePress, Weglot, GTranslate and Linguise translate pages on the fly and print their own hreflang links, so Statute SEO leaves them in charge and adds nothing.
 
-With WPML and Polylang, Statute SEO removes the plugin's own hreflang links only on the pages it handles: single posts, pages and other single items, category, tag or other term archives, and the archive of a translated post type, such as the knowledge base at `/docs/`. Those pages carry at most one set, the one Statute SEO prints; a page that is `noindex` or has no indexable translation carries none. On other pages, such as date archives or a homepage that shows your latest posts, Statute SEO prints none and the translation plugin's own links stay.
+With WPML and Polylang, Statute SEO removes the plugin's own hreflang links only on the pages it handles: single posts, pages and other single items, category, tag or other term archives, and the archive of a translated post type, such as the knowledge base at `/docs/`. Those pages carry at most one set, the one Statute SEO prints. A page that is itself `noindex` carries none, and a page whose translations are all unpublished or `noindex` carries one link to itself plus `x-default`. On other pages, such as date archives or a homepage that shows your latest posts, Statute SEO prints none and the translation plugin's own links stay.
 
-With Bogo, Statute SEO removes Bogo's own hreflang links only on a post, page or other single item that has translations. Those pages carry at most one set, the one Statute SEO prints; a page that is `noindex` or has no indexable translation carries none. Bogo's own list on those pages includes draft, pending, private and scheduled translations; Statute SEO's leaves them out. Statute SEO does not map Bogo's category, tag or post type archives, so on those pages, and on any other page, Bogo's own links stay.
+With Bogo, Statute SEO removes Bogo's own hreflang links only on a post, page or other single item that has translations. Those pages carry at most one set, the one Statute SEO prints. A page that is itself `noindex` carries none, and a page whose translations are all unpublished or `noindex` carries one link to itself plus `x-default`. Bogo's own list on those pages includes draft, pending, private and scheduled translations; Statute SEO's leaves them out. Statute SEO does not map Bogo's category, tag or post type archives, so on those pages, and on any other page, Bogo's own links stay.
 
 With qTranslate-XT, both plugins print hreflang links on posts and term archives, so those pages carry two sets. qTranslate-XT prints its links on every page except 404 pages and has no setting or filter to turn them off. They come from the same function that prints qTranslate-XT's header styles, so Statute SEO cannot remove one without the other and leaves both alone. If you want only Statute SEO's set, a developer can remove qTranslate-XT's head output with `remove_action( 'wp_head', 'qtranxf_wp_head' );` run on the `init` hook. That also removes qTranslate-XT's header styles. With qTranslate-XT's Slugs module on, the links come from that module instead: remove `array( $GLOBALS['qtranslate_slugs'], 'head_hreflang' )` from `wp_head`.
 
@@ -45,7 +45,7 @@ With qTranslate-XT or Bogo, Statute SEO prints no hreflang links on post type ar
 
 With WPML, Polylang, qTranslate-XT or Bogo active:
 
-**In the page head** of each post, page, category or tag archive and post type archive that has translations:
+**In the page head** of each post, page, category or tag archive and post type archive that has translations. With Bogo, only posts, pages and other single items get these links, and with qTranslate-XT, post type archives get none:
 
 ```html
 <link rel="alternate" hreflang="en-GB" href="https://example.com/about/" />
