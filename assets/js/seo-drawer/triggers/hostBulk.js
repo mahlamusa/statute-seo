@@ -16,8 +16,8 @@
  *   a queued run itself, with the Posts list progress banner
  *   (lib/bulkBanner.js), which the dialog starts with its window event.
  * - `audit` queues an SEO audit of every post the user may edit through
- *   REST, in batches, shows the Posts list notice with the queued and
- *   skipped counts and resolves once all are queued. When the user may
+ *   REST, in batches, shows the Posts list notice with the queued, skipped
+ *   and failed counts and resolves once every batch has run. When the user may
  *   edit none of the posts, the notice says so and `onQueued` is not
  *   called.
  *
@@ -142,17 +142,20 @@ async function meta(ids, onQueued) {
  *
  * @since 1.0.0
  *
- * @param {number} queued  Posts queued for SEO audit.
- * @param {number} skipped Posts skipped: not editable by the user, of a type with no SEO audit, or missing.
+ * @param {number} queued     Posts queued for SEO audit.
+ * @param {number} skipped    Posts skipped: not editable by the user, of a type with no SEO audit, or missing.
+ * @param {number} [failed=0] Posts of the batches whose request failed.
  * @returns {string} The notice; empty when there is nothing to report.
  */
-export function auditNotice(queued, skipped) {
+export function auditNotice(queued, skipped, failed = 0) {
     const parts = []
 
     /* translators: %d: number of posts queued */
     if (queued > 0) parts.push(sprintf(_n('%d post queued for SEO audit.', '%d posts queued for SEO audit.', queued, 'statute-seo'), queued))
     /* translators: %d: number of posts skipped */
     if (skipped > 0) parts.push(sprintf(_n('%d post skipped: you are not allowed to edit it.', '%d posts skipped: you are not allowed to edit them.', skipped, 'statute-seo'), skipped))
+    /* translators: %d: number of posts whose request failed */
+    if (failed > 0) parts.push(sprintf(_n('%d post could not be queued for SEO audit.', '%d posts could not be queued for SEO audit.', failed, 'statute-seo'), failed))
 
     return parts.join(' ')
 }
@@ -176,21 +179,26 @@ function isAuditRefused(error) {
  *
  * Each batch queues the posts the user may edit and counts the rest as
  * skipped. A batch the route refuses because the user may edit none of its
- * posts counts as skipped too, so the other batches still run. When every
- * batch is refused, or nothing is queued, the notice says why and the
+ * posts counts as skipped too, so the other batches still run. A batch that
+ * fails for any other reason counts as failed and the other batches still
+ * run, so the notice keeps the count of the posts already queued. When
+ * every batch is refused, or nothing is queued, the notice says why and the
  * screen keeps its selection, as it would show only a generic error for a
- * rejection.
+ * rejection. When nothing is queued and a batch failed, the first failure
+ * is rethrown, so the screen shows its error.
  *
  * @since 1.0.0
  *
  * @param {number[]} ids      Selected posts.
- * @param {Function} onQueued Called once every batch is queued, when at least one post was queued.
- * @returns {Promise<void>} Resolves once every batch is queued or refused.
- * @throws {Error} When a batch fails for any other reason; the batches before it stay queued.
+ * @param {Function} onQueued Called once every batch has run, when at least one post was queued.
+ * @returns {Promise<void>} Resolves once every batch has run.
+ * @throws {Error} When a batch fails for a reason other than the route's refusal and no post was queued.
  */
 async function audit(ids, onQueued) {
     let queued = 0
     let skipped = 0
+    let failed = 0
+    let firstError = null
     for (let i = 0; i < ids.length; i += AUDIT_BATCH) {
         const batch = ids.slice(i, i + AUDIT_BATCH)
         try {
@@ -198,13 +206,19 @@ async function audit(ids, onQueued) {
             queued += result.queued
             skipped += result.skipped
         } catch (error) {
-            if (!isAuditRefused(error)) throw error
-            skipped += batch.length
+            if (isAuditRefused(error)) {
+                skipped += batch.length
+                continue
+            }
+            failed += batch.length
+            firstError = firstError || error
         }
     }
 
-    const notice = auditNotice(queued, skipped)
-    if (notice) message[queued > 0 ? 'success' : 'warning'](notice)
+    if (firstError && 0 === queued) throw firstError
+
+    const notice = auditNotice(queued, skipped, failed)
+    if (notice) message[queued > 0 && 0 === failed ? 'success' : 'warning'](notice)
     if (queued > 0) await onQueued()
 }
 

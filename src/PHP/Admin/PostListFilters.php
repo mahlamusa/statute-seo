@@ -38,20 +38,43 @@ class PostListFilters {
 
     /**
      * Filter slug => translatable description used in the notice above the
-     * filtered list. Slugs are validated against this map; unknown values
-     * are ignored so an attacker can't trip pre_get_posts.
+     * filtered list.
+     *
+     * Each description names the listed items by the post type's plural
+     * label, so the Articles list says Articles and the Posts list says
+     * Posts.
      *
      * @since 1.0.0
      *
+     * @param string $plural Plural label of the listed post type.
+     *
      * @return array<string, string>
      */
-    private function filter_labels(): array {
+    private function filter_labels( string $plural ): array {
         return array(
-            'missing_focus_keyword' => __( 'Posts missing a focus keyword', 'statute-seo' ),
-            'missing_meta'          => __( 'Posts missing a meta description', 'statute-seo' ),
-            'low_score'             => __( 'Posts with a low SEO score (under 40)', 'statute-seo' ),
-            'not_optimised'         => __( 'Posts with no SEO title set', 'statute-seo' ),
+            /* translators: %s: plural label of the listed post type, such as Posts. */
+            'missing_focus_keyword' => sprintf( __( '%s missing a focus keyword', 'statute-seo' ), $plural ),
+            /* translators: %s: plural label of the listed post type, such as Posts. */
+            'missing_meta'          => sprintf( __( '%s missing a meta description', 'statute-seo' ), $plural ),
+            /* translators: %s: plural label of the listed post type, such as Posts. */
+            'low_score'             => sprintf( __( '%s with a low SEO score (under 40)', 'statute-seo' ), $plural ),
+            /* translators: %s: plural label of the listed post type, such as Posts. */
+            'not_optimised'         => sprintf( __( '%s with no SEO title set', 'statute-seo' ), $plural ),
         );
+    }
+
+    /**
+     * Plural label of the listed post type, such as Posts or Articles.
+     *
+     * @since 1.0.0
+     *
+     * @return string The label; Posts when the type is not registered.
+     */
+    private function plural_label(): string {
+        global $typenow;
+        $type = get_post_type_object( (string) $typenow );
+
+        return $type ? (string) $type->labels->name : __( 'Posts', 'statute-seo' );
     }
 
     /**
@@ -80,7 +103,8 @@ class PostListFilters {
     /**
      * Read the seo_filter query var, sanitise, and validate. Returns an
      * empty string when the request isn't on a tracked post type's list
-     * or the value isn't a known filter slug.
+     * or the value isn't a known filter slug, so an unknown value never
+     * reaches pre_get_posts.
      *
      * @since 1.0.0
      *
@@ -96,7 +120,7 @@ class PostListFilters {
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter param.
         $raw = isset( $_GET[ SeoFilterQuery::QUERY_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ SeoFilterQuery::QUERY_ARG ] ) ) : '';
-        return isset( $this->filter_labels()[ $raw ] ) ? $raw : '';
+        return SeoFilterQuery::is_valid( $raw ) ? $raw : '';
     }
 
     /**
@@ -127,7 +151,8 @@ class PostListFilters {
 
     /**
      * Render an info notice at the top of the filtered post list explaining
-     * what's been narrowed down, with a "Clear filter" link.
+     * what's been narrowed down, with a "Clear filter" link. The notice
+     * names the items by the listed post type's plural label.
      *
      * @since 1.0.0
      *
@@ -139,13 +164,13 @@ class PostListFilters {
             return;
         }
 
-        $labels  = $this->filter_labels();
+        $labels  = $this->filter_labels( $this->plural_label() );
         $label   = $labels[ $filter ];
         $clear   = remove_query_arg( SeoFilterQuery::QUERY_ARG );
         $message = sprintf(
             /* translators: %s: human-readable filter description (e.g. "Posts missing a meta description") */
             __( 'SEO filter active: %s. Bulk-edit or fix items individually below.', 'statute-seo' ),
-            esc_html( $label )
+            $label
         );
 
         printf(

@@ -120,6 +120,62 @@ class PostListFiltersTest extends TestCase {
     }
 
     /**
+     * Render the filter notice of a list screen.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type   Listed post type.
+     * @param string $plural Plural label of the post type.
+     *
+     * @return string The notice markup.
+     */
+    private function notice( string $type, string $plural ): string {
+        $GLOBALS['typenow'] = $type; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The filter reads the list screen globals; the test sets them and removes them afterwards.
+        $_GET['seo_filter'] = 'missing_meta';
+        Functions\when( 'get_post_type_object' )->alias(
+            static function ( $name ) use ( $type, $plural ) {
+                return $name === $type ? (object) array( 'labels' => (object) array( 'name' => $plural ) ) : null;
+            }
+        );
+        Functions\when( 'remove_query_arg' )->justReturn( 'https://example.test/wp-admin/edit.php' );
+        Functions\when( 'esc_html' )->returnArg();
+        Functions\when( 'esc_url' )->returnArg();
+        Functions\when( 'esc_html__' )->returnArg();
+
+        ob_start();
+        ( new PostListFilters() )->render_filter_notice();
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * The Knowledge Base list notice names the items Articles, not Posts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_notice_names_the_knowledge_base_articles(): void {
+        $html = $this->notice( 'licensio_article', 'Articles' );
+
+        $this->assertStringContainsString( 'SEO filter active: Articles missing a meta description.', $html );
+        $this->assertStringNotContainsString( 'Posts', $html );
+    }
+
+    /**
+     * The Posts list notice still names the items Posts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_notice_names_the_posts(): void {
+        $html = $this->notice( 'post', 'Posts' );
+
+        $this->assertStringContainsString( 'SEO filter active: Posts missing a meta description.', $html );
+    }
+
+    /**
      * A list of an untracked post type is left alone.
      *
      * @since 1.0.0

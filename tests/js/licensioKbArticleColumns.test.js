@@ -296,6 +296,47 @@ describe('articleColumns score hydration', () => {
         expect(cell.el.querySelector('span.statute-seo-score-chip .statute-seo-score-chip__num').textContent).toBe('64')
     })
 
+    it('asks for a fresh answer when the row refreshes after a drawer save', async () => {
+        answer(() => ({ score: 40, label: 'Needs work', can_edit: true }))
+        const target = new EventTarget()
+        const columns = articleColumns(target)
+        const ctx = context()
+        const render = () => {
+            const el = document.createElement('div')
+            columns[COLUMN_KEYS.score].render(el, row({ [COLUMN_KEYS.score]: UNSCORED }, 21), ctx)
+            return el
+        }
+        ctx.refresh = vi.fn(() => {
+            render()
+            return Promise.resolve()
+        })
+
+        render()
+        await settle()
+        answer(() => ({ score: 88, label: 'Good', can_edit: true }))
+        target.dispatchEvent(new CustomEvent('statute-seo:saved', { detail: { id: 21, type: 'post' } }))
+        await settle()
+        const again = render()
+
+        expect(ctx.refresh).toHaveBeenCalledWith([21])
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(again.querySelector('.statute-seo-score-chip__num').textContent).toBe('88')
+    })
+
+    it('keeps the answer after a save of a term with the same ID', async () => {
+        answer(() => ({ score: 40, label: 'Needs work', can_edit: true }))
+        const target = new EventTarget()
+        const columns = articleColumns(target)
+
+        scoreCell(columns, 21)
+        await settle()
+        target.dispatchEvent(new CustomEvent('statute-seo:saved', { detail: { id: 21, type: 'term' } }))
+        scoreCell(columns, 21)
+        await settle()
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
     it('leaves the chip as it was when the request fails, and does not retry', async () => {
         fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({}) })
         const columns = articleColumns(new EventTarget())

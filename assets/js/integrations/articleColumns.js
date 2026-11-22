@@ -15,7 +15,7 @@
  */
 import { __, sprintf } from '@wordpress/i18n'
 import { scoreBand } from '../lib/scoreBands'
-import { openSeoDrawer, refreshOnSave } from './drawerBridge'
+import { SCREEN_TYPES, openSeoDrawer, refreshOnSave } from './drawerBridge'
 import { rememberContext } from './articleBulkBanner'
 
 /**
@@ -216,8 +216,10 @@ async function fetchSummaries(ids) {
  * as on the Posts list: the cells rendered in one cycle go in one request
  * (chunked at HYDRATE_BATCH). Each article is asked for once per page, and
  * the answer is reused when its row renders again, so a score that stays
- * empty or a refused request never asks again. A cell torn down before the
- * answer comes is left alone.
+ * empty or a refused request never asks again. A drawer save drops the
+ * saved article's answer before its row refreshes, so the refreshed row
+ * asks for a fresh score. A cell torn down before the answer comes is left
+ * alone.
  *
  * @since 1.0.0
  *
@@ -228,6 +230,12 @@ export function articleColumns(target = window) {
     const waiting = new Map()
     const answers = new Map()
     let queued = []
+
+    // Listens before any render wires the row refresh, so it runs first.
+    target.addEventListener('statute-seo:saved', (event) => {
+        const detail = event.detail || {}
+        if (SCREEN_TYPES.articles === detail.type) answers.delete(parseInt(detail.id, 10))
+    })
 
     /**
      * Wire the drawer save refresh, every render sharing one listener, and the bulk banner's row refresh.
