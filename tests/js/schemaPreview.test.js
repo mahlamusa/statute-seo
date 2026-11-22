@@ -109,6 +109,40 @@ describe('buildJsonLdPreview', () => {
         expect(preview).not.toHaveProperty('@graph')
     })
 
+    it('shows the Article alone when the picked complex type prints nothing for the post', () => {
+        const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
+            fields: { _statute_seo_schema_type: 'FAQ' },
+            schemaTypesBesideArticle: [ 'FAQ', 'Course' ],
+            schemaTypesPrintingNothing: [ 'FAQ' ],
+        }, resolveTemplate)
+
+        expect(preview['@type']).toBe('Article')
+        expect(preview).not.toHaveProperty('@graph')
+    })
+
+    it('shows no type when the picked complex type prints nothing and no Article is printed', () => {
+        const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
+            fields: { _statute_seo_schema_type: 'FAQ' },
+            schemaTypesBesideArticle: [],
+            schemaTypesPrintingNothing: [ 'FAQ' ],
+        }, resolveTemplate)
+
+        expect(preview).not.toHaveProperty('@type')
+    })
+
+    it('names FAQ as FAQPage, the type the front end prints', () => {
+        const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
+            fields: { _statute_seo_schema_type: 'FAQ' },
+            schemaTypesBesideArticle: [ 'FAQ' ],
+            schemaTypesPrintingNothing: [],
+        }, resolveTemplate)
+
+        expect(preview['@graph'].map((item) => item['@type'])).toEqual([ 'Article', 'FAQPage' ])
+    })
+
     it('keeps one entity for an article type even when complex types print beside an Article', () => {
         const preview = buildJsonLdPreview({
             schemaTypeEditable: true,

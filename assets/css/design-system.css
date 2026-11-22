@@ -1421,13 +1421,13 @@
 }
 
 /* Dashboard: the hero stacks on narrow screens, like the action items below it. */
-.statute-seo-app-container .hero > * {
-  min-width: 0;
-}
-
 @media (max-width: 960px) {
   .statute-seo-app-container .hero {
     grid-template-columns: 1fr;
+  }
+
+  .statute-seo-app-container .hero > * {
+    min-width: 0;
   }
 }
 

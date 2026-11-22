@@ -600,23 +600,22 @@ onMounted(fetchAll)
   line-height: 1.55;
 }
 
-/* Hero score card: the ring beside the stat bars, the ring above them on phones. */
+/*
+ * Hero score card: the ring beside the stat bars, which wrap under the ring
+ * when the card is too narrow for both (from about 1280px down to the
+ * stacked hero, and on phones).
+ */
 .hero-score {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
+  gap: 24px;
 }
 
-@media (max-width: 600px) {
-  .hero-score {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-  }
-
-  .hero-score > div {
-    width: 100%;
-  }
+.hero-score > div {
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 /* The period switcher goes under the Trends title when they do not fit side by side. */
