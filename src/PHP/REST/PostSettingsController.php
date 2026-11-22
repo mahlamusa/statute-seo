@@ -4,6 +4,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Frontend\RichSnippet;
+use StatuteSeo\Frontend\SchemaOutput;
 use StatuteSeo\Frontend\TwitterCardType;
 use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Meta\RobotsDirectives;
@@ -105,6 +106,9 @@ class PostSettingsController {
      * Rich Snippet module off, a page).
      * `schema_type_editable` says whether a schema type picked on the post is
      * output, which only holds while the Rich Snippet module is on.
+     * `schema_types_beside_article` lists the complex types the front end
+     * prints next to a plain Article for this post, so the preview shows both
+     * (empty when it prints a complex type alone).
      * `categories` lists the saved categories the primary category can be
      * chosen from.
      *
@@ -134,22 +138,23 @@ class PostSettingsController {
 
         return new WP_REST_Response(
             array(
-                'fields'               => $fields,
-                'label'                => $post->post_title,
-                'url'                  => get_permalink( $post_id ),
-                'defaults'             => array(
+                'fields'                      => $fields,
+                'label'                       => $post->post_title,
+                'url'                         => get_permalink( $post_id ),
+                'defaults'                    => array(
                     '_statute_seo_title'            => TitleTemplate::resolve_title( $post ),
                     '_statute_seo_meta_description' => TitleTemplate::resolve_description( $post ),
                     'featured_image'                => $featured_image_url ? $featured_image_url : '',
                     TwitterCardType::META_KEY       => TwitterCardType::site_default(),
                     '_statute_seo_schema_type'      => RichSnippet::is_article_type( $default_schema ) ? $default_schema : '',
                 ),
-                'templates'            => array(
+                'templates'                   => array(
                     '_statute_seo_title'            => TitleTemplate::get_title_template( $post->post_type ),
                     '_statute_seo_meta_description' => TitleTemplate::get_description_template( $post->post_type ),
                 ),
-                'categories'           => PrimaryTerm::category_options( $post ),
-                'schema_type_editable' => RichSnippet::is_module_enabled(),
+                'categories'                  => PrimaryTerm::category_options( $post ),
+                'schema_type_editable'        => RichSnippet::is_module_enabled(),
+                'schema_types_beside_article' => SchemaOutput::prints_article_beside_complex_type( $post ) ? RichSnippet::complex_types() : array(),
             ),
             200
         );

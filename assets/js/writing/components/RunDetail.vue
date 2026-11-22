@@ -84,14 +84,14 @@
  *
  * @since 1.0.0
  */
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import { Modal as AModal } from 'ant-design-vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import { sanitizeHtml } from '@/js/writing/sanitizeHtml'
 import { outputToHtml } from '@/js/writing/outputHtml'
 import { getRun, kindLabel, outputText, statusLabel, toolLabel } from '@/js/writing/historyApi'
-import { overlayLayer } from '@/js/lib/overlayLayer'
+import { DIALOG_CONTAINER, overlayLayer } from '@/js/lib/overlayLayer'
 
 const props = defineProps({
     /** Run to show; 0 closes the dialog. */
@@ -104,7 +104,8 @@ const emit = defineEmits(['close'])
 const titleId = `statute-seo-run-detail-${Math.random().toString(36).slice(2)}`
 
 // Renders in the dialog layer, so it opens over the SEO drawer's Write tab.
-const dialogLayer = () => overlayLayer('dialog')
+// The SEO drawer provides a host inside its root, where its styles apply; elsewhere the body-level dialog layer.
+const dialogLayer = inject(DIALOG_CONTAINER, () => overlayLayer('dialog'), false)
 
 const run = ref(null)
 const error = ref('')

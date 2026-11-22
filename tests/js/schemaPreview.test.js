@@ -78,6 +78,47 @@ describe('buildJsonLdPreview', () => {
 
         expect(preview['@type']).toBe('TechArticle')
     })
+
+    it('shows the plain Article and the complex type when the front end prints both', () => {
+        const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
+            fields: { _statute_seo_schema_type: 'Course', _statute_seo_title: 'Learn Law' },
+            defaults: { _statute_seo_schema_type: 'Article' },
+            schemaTypesBesideArticle: [ 'Recipe', 'Course' ],
+            objectUrl: 'https://example.test/law/',
+        }, resolveTemplate)
+
+        expect(preview).toEqual({
+            '@context': 'https://schema.org',
+            '@graph': [
+                { '@type': 'Article', name: 'Learn Law', description: '', url: 'https://example.test/law/' },
+                { '@type': 'Course', name: 'Learn Law', description: '', url: 'https://example.test/law/' },
+            ],
+        })
+    })
+
+    it('shows the complex type alone when the front end prints no Article beside it', () => {
+        const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
+            fields: { _statute_seo_schema_type: 'Course' },
+            defaults: { _statute_seo_schema_type: 'Article' },
+            schemaTypesBesideArticle: [],
+        }, resolveTemplate)
+
+        expect(preview['@type']).toBe('Course')
+        expect(preview).not.toHaveProperty('@graph')
+    })
+
+    it('keeps one entity for an article type even when complex types print beside an Article', () => {
+        const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
+            fields: { _statute_seo_schema_type: 'BlogPosting' },
+            schemaTypesBesideArticle: [ 'Course' ],
+        }, resolveTemplate)
+
+        expect(preview['@type']).toBe('BlogPosting')
+        expect(preview).not.toHaveProperty('@graph')
+    })
 })
 
 describe('highlightJson', () => {

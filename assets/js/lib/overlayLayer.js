@@ -1,6 +1,20 @@
 import '@/css/z-index.css'
 
 /**
+ * Injection key of the host that dialogs of an app render into.
+ *
+ * An app whose styles are scoped to its own root, such as the SEO drawer,
+ * provides a function that returns a dialog layer host inside that root, so
+ * its dialogs keep the app's tokens and utility classes. Without it, dialogs
+ * render into the body-level dialog layer.
+ *
+ * @since 1.0.0
+ *
+ * @type {symbol}
+ */
+export const DIALOG_CONTAINER = Symbol('statuteSeoDialogContainer')
+
+/**
  * Body-level host element for an overlay layer of the stacking scale.
  *
  * ant-design-vue renders toasts and modals into `document.body` with its own

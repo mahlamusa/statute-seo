@@ -16,23 +16,32 @@ import { effectiveSchemaType } from './schemaType'
  * (TechArticle for a knowledge base article with no type of its own, say) and
  * is left out when the post outputs none, the name falls back to the post
  * title when the post has no SEO title, and the description is the resolved
- * SEO meta description.
+ * SEO meta description. When the front end prints a plain Article next to
+ * the picked complex type (a post with Course, say), the preview is a graph
+ * of both.
  *
  * @since 1.0.0
  *
- * @param {Object}   store           Drawer store with fields, defaults, schemaTypeEditable, objectLabel and objectUrl.
+ * @param {Object}   store           Drawer store with fields, defaults, schemaTypeEditable, schemaTypesBesideArticle, objectLabel and objectUrl.
  * @param {Function} resolveTemplate Resolver that substitutes template variables in a string.
  * @returns {Object} JSON-LD preview object.
  */
 export function buildJsonLdPreview(store, resolveTemplate) {
     const fields = store.fields || {}
     const type = effectiveSchemaType(store)
-    const obj = { '@context': 'https://schema.org' }
-    if (type && 'none' !== type) obj['@type'] = type
-    obj.name = fields._statute_seo_title ? resolveTemplate(fields._statute_seo_title) : (store.objectLabel || '')
-    obj.description = fields._statute_seo_meta_description ? resolveTemplate(fields._statute_seo_meta_description) : ''
-    if (store.objectUrl) obj.url = store.objectUrl
-    return obj
+    const entity = (entityType) => {
+        const obj = {}
+        if (entityType && 'none' !== entityType) obj['@type'] = entityType
+        obj.name = fields._statute_seo_title ? resolveTemplate(fields._statute_seo_title) : (store.objectLabel || '')
+        obj.description = fields._statute_seo_meta_description ? resolveTemplate(fields._statute_seo_meta_description) : ''
+        if (store.objectUrl) obj.url = store.objectUrl
+        return obj
+    }
+    const beside = Array.isArray(store.schemaTypesBesideArticle) ? store.schemaTypesBesideArticle : []
+    if (type && beside.includes(type)) {
+        return { '@context': 'https://schema.org', '@graph': [ entity('Article'), entity(type) ] }
+    }
+    return { '@context': 'https://schema.org', ...entity(type) }
 }
 
 /**

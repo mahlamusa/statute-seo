@@ -408,6 +408,17 @@ class RichSnippet {
     }
 
     /**
+     * Complex schema types this class builds.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Schema types, such as Recipe and Course.
+     */
+    public static function complex_types(): array {
+        return array_keys( self::COMPLEX_TYPE_BUILDERS );
+    }
+
+    /**
      * Check if a schema type is an Article variant.
      *
      * @param string $type Schema type.

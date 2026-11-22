@@ -8,7 +8,7 @@ order: 9
 excerpt: Set the default article type for your posts and choose a different schema type for a single post in the drawer's Schema tab.
 plan: free
 screenshots: [titles-meta-and-schema--schema-types-per-post--01-default-article-type.png, titles-meta-and-schema--schema-types-per-post--02-schema-tab.png]
-updated: 2026-11-21
+updated: 2026-11-22
 ---
 
 Statute SEO marks every post as an **Article** in its structured data. You can change the article type for the whole site, or pick a different type for one post.
@@ -39,7 +39,7 @@ Every post and page without its own schema type uses this type. Knowledge base a
 
 ![The Schema tab in the SEO drawer](../_media/titles-meta-and-schema--schema-types-per-post--02-schema-tab.png)
 
-The **JSON-LD preview** card below shows a simplified preview. To see the full output, view the page source after saving. The **Valid** pill shows the result of the page's last JSON-LD check, and the **Copy** button copies the preview.
+The **JSON-LD preview** card below shows a simplified preview. For a post with a type such as **Recipe** or **Course**, it shows both items the post prints: the Article and the item of that type. To see the full output, view the page source after saving. The **Valid** pill shows the result of the page's last JSON-LD check, and the **Copy** button copies the preview.
 
 ## What each type outputs
 

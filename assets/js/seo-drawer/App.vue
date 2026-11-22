@@ -123,10 +123,12 @@
     -->
     <ConnectDialog />
     <CreditsDialog />
+    <!-- Dialogs that portal out of their component, such as the Content AI run detail, render here, inside the drawer root where its styles apply. -->
+    <div ref="dialogHost" class="statute-seo-layer statute-seo-layer--dialog" />
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, provide, ref, watch, onMounted, onUnmounted } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import { configureMessage } from '@/js/lib/configureMessage'
@@ -151,11 +153,18 @@ import BulkMetaDialog from '@/js/components/bulk-meta/BulkMetaDialog.vue'
 import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
 import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
 import { refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
+import { DIALOG_CONTAINER } from '@/js/lib/overlayLayer'
 
 configureMessage()
 
 const store = useDrawerStore()
 const activeTab = ref('general')
+
+// Dialogs of the drawer's components render into this host inside the drawer
+// root: the drawer's tokens and utility classes are scoped to that root, and
+// the screens the drawer loads on do not load the admin app design system.
+const dialogHost = ref(null)
+provide(DIALOG_CONTAINER, () => dialogHost.value)
 
 // The Write and Chat tabs show only when the Content AI writer module is on and the user may use it.
 const canWrite = Boolean((window.statuteSeoDrawer || {}).canWrite)

@@ -424,6 +424,19 @@ body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
     }
 }
 
+/*
+ * Phones: the admin bar is no longer fixed and scrolls away with the page,
+ * so an offset would leave a strip of page under it. The drawer covers the
+ * whole screen instead, over the admin bar.
+ */
+@media screen and (max-width: 600px) {
+    body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
+        top: 0;
+        height: 100%;
+        z-index: var(--statute-seo-z-drawer-phone);
+    }
+}
+
 /* ── Drawer panel ─────────────────────────────────────────────── */
 :where(#statute-seo-drawer-root) .drawer {
     position: absolute;

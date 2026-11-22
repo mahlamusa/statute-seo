@@ -371,6 +371,13 @@
   }
 }
 
+/* Phones: the admin bar scrolls away with the page, so the top bar sticks to the top. */
+@media screen and (max-width: 600px) {
+  .statute-seo-app-container .topbar {
+    top: 0;
+  }
+}
+
 .statute-seo-app-container .topbar__brand-row {
   display: flex;
   align-items: center;
@@ -953,6 +960,9 @@
 
 .statute-seo-app-container .spark {
   display: block;
+  /* Shrinks with its viewBox when the card is narrower than the chart. */
+  max-width: 100%;
+  height: auto;
 }
 
 .statute-seo-app-container .wave {
@@ -1408,6 +1418,17 @@
   padding: 8px 0 32px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 28px;
+}
+
+/* Dashboard: the hero stacks on narrow screens, like the action items below it. */
+.statute-seo-app-container .hero > * {
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .statute-seo-app-container .hero {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* --- Scrollbar (rail) ---------------------------------------- */

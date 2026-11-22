@@ -69,6 +69,8 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         schemaTypeEditable: false,
         // Schema type saved on the open post when it loaded, kept as a select option after the user picks another.
         loadedSchemaType: '',
+        // Complex schema types the front end prints next to a plain Article for the open post.
+        schemaTypesBesideArticle: [],
         score: null,
         // Section-keyed map of criterion entries: { basic_seo: [{id,label,status,message,weight}], ... }
         criteria: {},
@@ -164,6 +166,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.categories = data && Array.isArray(data.categories) ? data.categories : []
                 this.schemaTypeEditable = !!(data && data.schema_type_editable)
                 this.loadedSchemaType = this.fields._statute_seo_schema_type || ''
+                this.schemaTypesBesideArticle = data && Array.isArray(data.schema_types_beside_article) ? data.schema_types_beside_article : []
                 this.objectLabel = data && data.label ? data.label : ''
                 this.objectUrl = data && data.url ? data.url : ''
                 this.score = scoreData && typeof scoreData.score === 'number'
@@ -189,6 +192,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.categories = []
                 this.schemaTypeEditable = false
                 this.loadedSchemaType = ''
+                this.schemaTypesBesideArticle = []
                 this.error = err.message || 'Failed to load data.'
             } finally {
                 this.loading = false
