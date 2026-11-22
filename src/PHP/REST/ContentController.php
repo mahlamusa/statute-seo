@@ -9,7 +9,6 @@ use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\ModuleRegistry;
-use StatuteSeo\Services\ScoreSortQuery;
 use WP_Post;
 use WP_Query;
 use WP_REST_Request;
@@ -649,8 +648,9 @@ class ContentController {
         }
 
         if ( 'score' === $orderby ) {
-            // The shared score sort keeps the posts without a score, as the posts list does.
-            $args = ScoreSortQuery::apply( $args, $order );
+            $args['meta_key'] = '_statute_seo_score'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            $args['orderby']  = 'meta_value_num';
+            $args['order']    = $order;
         } else {
             $allowed_orderby = array( 'title', 'date', 'type' );
             if ( in_array( $orderby, $allowed_orderby, true ) ) {

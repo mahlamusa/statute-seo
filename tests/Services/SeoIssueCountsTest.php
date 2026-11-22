@@ -262,8 +262,9 @@ class SeoIssueCountsTest extends TestCase {
      * @return void
      */
     public function test_every_screen_counts_the_same_low_score_posts(): void {
-        $types = array( 'post', 'licensio_article' );
-        $card  = ( new DashboardController() )->get_content_health( new WP_REST_Request() )->get_data()['lowScore'];
+        $types  = array( 'post', 'licensio_article' );
+        $health = ( new DashboardController() )->get_content_health( new WP_REST_Request() )->get_data();
+        $card   = $health['lowScore'];
 
         Functions\when( 'current_time' )->justReturn( '2026-11-22' );
         Functions\when( 'update_option' )->justReturn( true );
@@ -273,7 +274,8 @@ class SeoIssueCountsTest extends TestCase {
             }
         );
         $GLOBALS['wpdb'] = new CountingWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the average score query; each test runs in its own process.
-        $trends          = ScoreHistoryService::record_snapshot()['low_score'];
+        $snapshot        = ScoreHistoryService::record_snapshot();
+        $trends          = $snapshot['low_score'];
 
         $filter = 0;
         $sorted = array(
@@ -289,6 +291,7 @@ class SeoIssueCountsTest extends TestCase {
 
         $this->assertSame( 2, $card );
         $this->assertSame( $card, $trends, 'Trends chart' );
+        $this->assertSame( $health['missingMeta'], $snapshot['missing_meta'], 'Trends chart missing meta' );
         $this->assertSame( $card, $filter, 'Low-score filter' );
         $this->assertSame( $card, $sorted['filter first'], 'Low-score filter sorted by score, filter applied first' );
         $this->assertSame( $card, $sorted['sort first'], 'Low-score filter sorted by score, sort applied first' );

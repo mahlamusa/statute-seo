@@ -303,6 +303,8 @@ class LazyEvaluationEngineTest extends TestCase {
     /**
      * Stub get_post_meta() so every post has a cached audit with score 72.
      *
+     * @since 1.0.0
+     *
      * @param int[] $forbidden Post IDs whose meta must never be read.
      *
      * @return void
