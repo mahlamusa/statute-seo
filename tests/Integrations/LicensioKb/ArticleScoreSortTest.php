@@ -106,7 +106,7 @@ class ArticleScoreSortTest extends LicensioKbTestCase {
         $asc  = $sort->sort( self::ARGS, array(), $this->request( ArticleColumns::SCORE, 'asc' ) );
 
         $this->assertArrayNotHasKey( 'meta_key', $desc, 'A top-level meta_key would drop articles without a score.' );
-        $this->assertSame( $this->score_group(), $desc['meta_query'] );
+        $this->assertSame( array( $this->score_group() ), $desc['meta_query'], 'The score clauses are nested so a filter appended later is still required.' );
         $this->assertSame(
             array(
                 'statute_seo_score' => 'DESC',

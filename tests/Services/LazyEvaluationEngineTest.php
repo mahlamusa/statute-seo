@@ -11,7 +11,6 @@ namespace StatuteSeo\Tests\Services;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
-use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Services\LazyEvaluationEngine;
 
 /**
@@ -302,14 +301,14 @@ class LazyEvaluationEngineTest extends TestCase {
     }
 
     /**
-     * Stub get_post_meta() so every post has a current cached audit with score 72.
+     * Stub get_post_meta() so every post has a cached audit with score 72.
      *
      * @param int[] $forbidden Post IDs whose meta must never be read.
      *
      * @return void
      */
     private function stub_cached_audits( array $forbidden ): void {
-        $audit = '{"score":72,"criteria":{"basic":[{"status":"pass"}]},"engine_version":"' . AuditEngine::ENGINE_VERSION . '"}';
+        $audit = '{"score":72,"criteria":{"basic":[{"status":"pass"}]}}';
         Functions\when( 'get_post_meta' )->alias(
             function ( $post_id, $key ) use ( $forbidden, $audit ) {
                 $this->assertNotContains( (int) $post_id, $forbidden, 'Meta of a post the user cannot edit must not be read.' );

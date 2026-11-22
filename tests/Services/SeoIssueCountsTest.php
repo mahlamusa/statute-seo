@@ -13,11 +13,15 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Admin\PostListFilters;
+use StatuteSeo\Admin\PostListTableColumns;
+use StatuteSeo\Admin\ScoreChipRenderer;
 use StatuteSeo\Integrations\LicensioKb\ArticleSeoFilter;
 use StatuteSeo\Integrations\LicensioKb\ListUrls;
 use StatuteSeo\REST\DashboardController;
+use StatuteSeo\Services\ScoreHistoryService;
 use StatuteSeo\Services\SeoFilterQuery;
 use StatuteSeo\Services\SeoIssueCounts;
+use StatuteSeo\Tests\Support\CountingWpdb;
 use StatuteSeo\Tests\Support\ObjectCacheStub;
 use WP_Query;
 use WP_REST_Request;
@@ -37,6 +41,9 @@ require_once dirname( __DIR__ ) . '/Sitemap/stubs/WP_Query.php';
  *
  * @covers \StatuteSeo\Services\SeoIssueCounts
  * @covers \StatuteSeo\REST\DashboardController
+ * @covers \StatuteSeo\Services\ScoreHistoryService
+ * @covers \StatuteSeo\Services\ScoreSortQuery
+ * @covers \StatuteSeo\Admin\PostListTableColumns
  *
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
@@ -245,6 +252,173 @@ class SeoIssueCountsTest extends TestCase {
             $this->assertSame( $health['issuesByType'][ $key ]['licensio_article'], $kb, "$key KB app" );
             $this->assertSame( $sum, $cards[ $key ], "$key card" );
         }
+    }
+
+    /**
+     * The score chip, the low-score filter with and without the score sort, the Dashboard card and the Trends chart count the same posts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_every_screen_counts_the_same_low_score_posts(): void {
+        $types = array( 'post', 'licensio_article' );
+        $card  = ( new DashboardController() )->get_content_health( new WP_REST_Request() )->get_data()['lowScore'];
+
+        Functions\when( 'current_time' )->justReturn( '2026-11-22' );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'get_option' )->alias(
+            static function ( $name ) {
+                return ScoreHistoryService::OPTION_KEY === $name ? array() : array( 'optimization' => array( 'post_types' => array( 'post', 'licensio_article' ) ) );
+            }
+        );
+        $GLOBALS['wpdb'] = new CountingWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the average score query; each test runs in its own process.
+        $trends          = ScoreHistoryService::record_snapshot()['low_score'];
+
+        $filter = 0;
+        $sorted = array(
+            'filter first' => 0,
+            'sort first'   => 0,
+        );
+        foreach ( $types as $type ) {
+            $url                     = ListUrls::url( $type, 'low_score' );
+            $filter                 += $this->match_count( $this->core_list_args( $url ) );
+            $sorted['filter first'] += $this->match_count( $this->sorted_core_list_args( $url, false ) );
+            $sorted['sort first']   += $this->match_count( $this->sorted_core_list_args( $url, true ) );
+        }
+
+        $this->assertSame( 2, $card );
+        $this->assertSame( $card, $trends, 'Trends chart' );
+        $this->assertSame( $card, $filter, 'Low-score filter' );
+        $this->assertSame( $card, $sorted['filter first'], 'Low-score filter sorted by score, filter applied first' );
+        $this->assertSame( $card, $sorted['sort first'], 'Low-score filter sorted by score, sort applied first' );
+        $this->assertSame( $card, $this->low_score_chips(), 'Score chips' );
+    }
+
+    /**
+     * Sorting the posts list by score keeps the posts without a score.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_posts_list_score_sort_keeps_unscored_posts(): void {
+        $published = SeoIssueCounts::published( array( 'licensio_article' ) );
+        $vars      = array(
+            'post_type'   => 'licensio_article',
+            'post_status' => SeoFilterQuery::STATUS,
+            'orderby'     => PostListTableColumns::COL_SCORE,
+            'order'       => 'asc',
+            'meta_query'  => '', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- In-memory query arguments.
+        );
+
+        ( new PostListTableColumns() )->handle_sort_by_score( $this->list_query( $vars ) );
+
+        $this->assertArrayNotHasKey( 'meta_key', $vars, 'A top-level meta_key would drop the posts without a score.' );
+        $this->assertSame( 4, $published );
+        $this->assertSame( $published, $this->match_count( $vars ) );
+        $this->assertSame(
+            array(
+                'statute_seo_score' => 'ASC',
+                'ID'                => 'ASC',
+            ),
+            $vars['orderby']
+        );
+    }
+
+    /**
+     * Number of published posts of the tracked types whose score chip shows a low score.
+     *
+     * Post IDs are the fixture positions plus one.
+     *
+     * @since 1.0.0
+     *
+     * @return int Posts whose chip shows a score under the low score threshold.
+     */
+    private function low_score_chips(): int {
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) {
+                $meta = self::POSTS[ $post_id - 1 ]['meta'];
+                if ( '_statute_seo_audit_data' === $key ) {
+                    return isset( $meta['_statute_seo_score'] ) ? wp_json_encode( array( 'score' => (int) $meta['_statute_seo_score'] ) ) : '';
+                }
+
+                return $meta[ $key ] ?? '';
+            }
+        );
+
+        $renderer = new ScoreChipRenderer();
+        $count    = 0;
+        foreach ( self::POSTS as $index => $post ) {
+            $score = $renderer->resolve_score( $index + 1, 'post' );
+            if ( SeoFilterQuery::STATUS === $post['status'] && null !== $score && $score < SeoFilterQuery::LOW_SCORE ) {
+                ++$count;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * The query the core posts list runs for a fix link URL when sorted by score.
+     *
+     * Both run on `pre_get_posts` at the same priority, so either may run first.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url        Fix link URL.
+     * @param bool   $sort_first Whether the score sort runs before the SEO filter.
+     *
+     * @return array<string, mixed> Query arguments.
+     */
+    private function sorted_core_list_args( string $url, bool $sort_first ): array {
+        $params                            = $this->params( $url );
+        $GLOBALS['typenow']                = $params['post_type']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The core list filter reads the list screen globals; each test runs in its own process.
+        $_GET[ SeoFilterQuery::QUERY_ARG ] = $params[ SeoFilterQuery::QUERY_ARG ];
+
+        $vars  = array(
+            'post_type'   => $params['post_type'],
+            'post_status' => $params['post_status'],
+            'orderby'     => PostListTableColumns::COL_SCORE,
+            'order'       => 'desc',
+            'meta_query'  => '', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- In-memory query arguments.
+        );
+        $query = $this->list_query( $vars );
+        $steps = array(
+            array( new PostListFilters(), 'apply_meta_query' ),
+            array( new PostListTableColumns(), 'handle_sort_by_score' ),
+        );
+        foreach ( $sort_first ? array_reverse( $steps ) : $steps as $step ) {
+            $step( $query );
+        }
+
+        return $vars;
+    }
+
+    /**
+     * A main posts list query whose query vars are read from and written to an array.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $vars Query vars, updated by reference.
+     *
+     * @return WP_Query The query mock.
+     */
+    private function list_query( array &$vars ): WP_Query {
+        $query = Mockery::mock( WP_Query::class );
+        $query->shouldReceive( 'is_main_query' )->andReturn( true );
+        $query->shouldReceive( 'get' )->andReturnUsing(
+            static function ( $name ) use ( &$vars ) {
+                return $vars[ $name ] ?? '';
+            }
+        );
+        $query->shouldReceive( 'set' )->andReturnUsing(
+            static function ( $name, $value ) use ( &$vars ): void {
+                $vars[ $name ] = $value;
+            }
+        );
+
+        return $query;
     }
 
     /**

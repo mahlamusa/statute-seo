@@ -56,20 +56,4 @@ final class AuditMetaStore {
 
         return is_array( $audit ) ? $audit : null;
     }
-
-    /**
-     * Whether a stored audit was made by the current audit engine.
-     *
-     * An audit from an older engine version may score differently, so its
-     * score is not shown and the post list audits the post again.
-     *
-     * @since 1.0.0
-     *
-     * @param array<string, mixed> $audit Stored audit.
-     *
-     * @return bool True when the audit carries the current engine version.
-     */
-    public static function is_current( array $audit ): bool {
-        return isset( $audit['engine_version'] ) && AuditEngine::ENGINE_VERSION === $audit['engine_version'];
-    }
 }
