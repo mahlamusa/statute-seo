@@ -273,7 +273,7 @@ All head output hangs off action `statute_seo_head` fired on `wp_head` priority 
 **F-5.9 Category base removal** (`CategoryBase.php`; limits in §14).
 **F-5.10 RSS before/after content** (`RssOutput.php`).
 **F-5.11 Crawl optimisation** removals (F-3.14).
-**F-5.12 Hreflang** (`src/PHP/Multilingual/*`): WPML, Polylang, MultilingualPress, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate, Linguise; outputs `<link rel="alternate" hreflang>` + x-default and sitemap `xhtml:link` (skips plugins that output their own: TranslatePress, Weglot, GTranslate, Linguise).
+**F-5.12 Hreflang** (`src/PHP/Multilingual/*`): WPML, Polylang, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate, Linguise; outputs `<link rel="alternate" hreflang>` + x-default and sitemap `xhtml:link` (skips plugins that output their own: TranslatePress, Weglot, GTranslate, Linguise; MultilingualPress is not detected and prints its own).
 **F-5.13 AMP** (`Amp.php`, module) and **Web Stories** (`WebStories.php`, module, replaces the Web Stories plugin's own meta).
 
 ---

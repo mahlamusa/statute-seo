@@ -11,7 +11,6 @@ namespace StatuteSeo\Multilingual;
 use StatuteSeo\Multilingual\Providers\BogoProvider;
 use StatuteSeo\Multilingual\Providers\GTranslateProvider;
 use StatuteSeo\Multilingual\Providers\LinguiseProvider;
-use StatuteSeo\Multilingual\Providers\MultilingualPressProvider;
 use StatuteSeo\Multilingual\Providers\PolylangProvider;
 use StatuteSeo\Multilingual\Providers\QTranslateXtProvider;
 use StatuteSeo\Multilingual\Providers\TranslatePressProvider;
@@ -47,7 +46,6 @@ class ProviderRegistry {
     public const DEFAULT_PRIORITY = array(
         'wpml',
         'polylang',
-        'multilingualpress',
         'qtranslate-xt',
         'bogo',
         'translatepress',
@@ -125,15 +123,14 @@ class ProviderRegistry {
      */
     private static function get_providers(): array {
         return array(
-            'wpml'              => new WpmlProvider(),
-            'polylang'          => new PolylangProvider(),
-            'multilingualpress' => new MultilingualPressProvider(),
-            'qtranslate-xt'     => new QTranslateXtProvider(),
-            'bogo'              => new BogoProvider(),
-            'translatepress'    => new TranslatePressProvider(),
-            'weglot'            => new WeglotProvider(),
-            'gtranslate'        => new GTranslateProvider(),
-            'linguise'          => new LinguiseProvider(),
+            'wpml'           => new WpmlProvider(),
+            'polylang'       => new PolylangProvider(),
+            'qtranslate-xt'  => new QTranslateXtProvider(),
+            'bogo'           => new BogoProvider(),
+            'translatepress' => new TranslatePressProvider(),
+            'weglot'         => new WeglotProvider(),
+            'gtranslate'     => new GTranslateProvider(),
+            'linguise'       => new LinguiseProvider(),
         );
     }
 

@@ -75,7 +75,7 @@ Import posts, terms and settings from Yoast SEO, Rank Math, All in One SEO, SEOP
 
 * WooCommerce: product titles, Open Graph product tags, and Product, Offer and review schema.
 * Local SEO: site-wide LocalBusiness schema with address, opening hours and profiles.
-* Multilingual hreflang for WPML, Polylang, MultilingualPress, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate and Linguise.
+* Multilingual hreflang for WPML, Polylang, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate and Linguise. MultilingualPress prints its own hreflang links, so Statute SEO adds none.
 * bbPress, BuddyPress, Web Stories and AMP.
 * Elementor 3.20 or newer: Content AI on Text Editor and Heading widgets and the SEO drawer in page settings, on posts, pages and landing pages, which are scored, audited and in the sitemap by default.
 

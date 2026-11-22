@@ -8,7 +8,7 @@ order: 7
 excerpt: Reference for the remaining Statute SEO hooks - hreflang and translation plugins, redirect matching, the Redirections screen JavaScript hooks, Statute Cloud, background jobs, email reports and the admin screens.
 plan: free
 screenshots: []
-updated: 2026-11-17
+updated: 2026-11-22
 ---
 
 This article covers the Statute SEO hooks that are not about head output, schema, breadcrumbs, sitemaps or SEO checks. All of them are **Since: 1.0.0**.
@@ -24,7 +24,7 @@ This article covers the Statute SEO hooks that are not about head output, schema
 
 ## Multilingual and hreflang
 
-Statute SEO detects one translation plugin per request and uses it for `hreflang` links in the head and `xhtml:link` alternates in the sitemaps. Supported plugins, in the order they are checked: WPML (`wpml`), Polylang (`polylang`), MultilingualPress (`multilingualpress`), qTranslate-XT (`qtranslate-xt`), Bogo (`bogo`), TranslatePress (`translatepress`), Weglot (`weglot`), GTranslate (`gtranslate`), Linguise (`linguise`). TranslatePress, Weglot, GTranslate and Linguise print their own hreflang, so Statute SEO prints none when one of them is the active provider.
+Statute SEO detects one translation plugin per request and uses it for `hreflang` links in the head and `xhtml:link` alternates in the sitemaps. Supported plugins, in the order they are checked: WPML (`wpml`), Polylang (`polylang`), qTranslate-XT (`qtranslate-xt`), Bogo (`bogo`), TranslatePress (`translatepress`), Weglot (`weglot`), GTranslate (`gtranslate`), Linguise (`linguise`). TranslatePress, Weglot, GTranslate and Linguise print their own hreflang, so Statute SEO prints none when one of them is the active provider. MultilingualPress also prints its own hreflang, so Statute SEO does not detect it and prints none on its sites.
 
 ### statute_seo_multilingual_provider_priority (filter)
 
