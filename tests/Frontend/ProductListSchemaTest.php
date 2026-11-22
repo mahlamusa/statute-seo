@@ -123,16 +123,14 @@ class ProductListSchemaTest extends TestCase {
             }
 
             /**
-             * Lowest or highest variation price.
+             * Prices of the purchasable variations, keyed by variation ID.
              *
              * @since 1.0.0
              *
-             * @param string $min_or_max Either min or max.
-             *
-             * @return string
+             * @return array<string, array<int, string>>
              */
-            public function get_variation_price( $min_or_max = 'min' ) {
-                return $this->values[ 'variation_' . $min_or_max ];
+            public function get_variation_prices() {
+                return array( 'price' => $this->values['variation_prices'] ?? array() );
             }
 
             /**
@@ -231,7 +229,7 @@ class ProductListSchemaTest extends TestCase {
     }
 
     /**
-     * A variable product lists the range of its variation prices.
+     * A variable product lists the range and number of its variation prices.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -245,10 +243,13 @@ class ProductListSchemaTest extends TestCase {
             array(
                 12 => $this->product(
                     array(
-                        'type'          => 'variable',
-                        'get_price'     => '5',
-                        'variation_min' => '5',
-                        'variation_max' => '8.25',
+                        'type'             => 'variable',
+                        'get_price'        => '5',
+                        'variation_prices' => array(
+                            21 => '5',
+                            22 => '6',
+                            23 => '8.25',
+                        ),
                     )
                 ),
             )
@@ -261,6 +262,7 @@ class ProductListSchemaTest extends TestCase {
                 '@type'         => 'AggregateOffer',
                 'lowPrice'      => 5.0,
                 'highPrice'     => 8.25,
+                'offerCount'    => 3,
                 'priceCurrency' => 'EUR',
             ),
             $item['offers']
@@ -283,5 +285,49 @@ class ProductListSchemaTest extends TestCase {
         $list = $this->build_list( array( 13 => $this->product( array() ) ) );
 
         $this->assertArrayNotHasKey( 'offers', $list['itemListElement'][0]['item'] );
+    }
+
+    /**
+     * A variable product without purchasable variations gets no offer.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_variable_product_without_prices_has_no_offer(): void {
+        $list = $this->build_list( array( 14 => $this->product( array( 'type' => 'variable' ) ) ) );
+
+        $this->assertArrayNotHasKey( 'offers', $list['itemListElement'][0]['item'] );
+    }
+
+    /**
+     * No rating is listed while the store has review ratings turned off.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_rating_is_left_out_while_review_ratings_are_off(): void {
+        Functions\when( 'wc_review_ratings_enabled' )->justReturn( false );
+
+        $list = $this->build_list(
+            array(
+                11 => $this->product(
+                    array(
+                        'get_price'          => '9.50',
+                        'get_review_count'   => 2,
+                        'get_average_rating' => '4.5',
+                    )
+                ),
+            )
+        );
+
+        $this->assertArrayNotHasKey( 'aggregateRating', $list['itemListElement'][0]['item'] );
     }
 }

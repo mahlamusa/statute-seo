@@ -357,6 +357,8 @@ class WooCommerce {
     /**
      * Build one Offer node for a product or variation.
      *
+     * A product on backorder is BackOrder, as in WooCommerce's own markup.
+     *
      * @since 1.0.0
      *
      * @param WC_Product $product WooCommerce product or variation.
@@ -368,7 +370,7 @@ class WooCommerce {
         $availability_map = array(
             'instock'     => 'https://schema.org/InStock',
             'outofstock'  => 'https://schema.org/OutOfStock',
-            'onbackorder' => 'https://schema.org/PreOrder',
+            'onbackorder' => 'https://schema.org/BackOrder',
         );
         $stock_status     = $product->get_stock_status();
 
@@ -391,13 +393,20 @@ class WooCommerce {
     /**
      * Build the AggregateRating of a product from its reviews.
      *
+     * Like WooCommerce's own markup, there is none while the store's review
+     * ratings are turned off.
+     *
      * @since 1.0.0
      *
      * @param WC_Product $product WooCommerce product.
      *
-     * @return array AggregateRating node, or an empty array when the product has no rated reviews.
+     * @return array AggregateRating node, or an empty array when the product has no rated reviews or the store turned review ratings off.
      */
     private function build_aggregate_rating( $product ): array {
+        if ( function_exists( 'wc_review_ratings_enabled' ) && ! wc_review_ratings_enabled() ) {
+            return array();
+        }
+
         $review_count   = (int) $product->get_review_count();
         $average_rating = (float) $product->get_average_rating();
         if ( $review_count < 1 || $average_rating <= 0 ) {
@@ -530,8 +539,8 @@ class WooCommerce {
      * Google requires offers, review or aggregateRating on a Product, and
      * its carousels need an image. So each item carries the product image,
      * one Offer (an AggregateOffer with the lowest and highest variation
-     * price for a variable product) and the rating when the product has
-     * reviews. Review text and per-variation offers stay on the product
+     * price and the number of variations for a variable product) and the
+     * rating when the product has reviews. Review text and per-variation offers stay on the product
      * page, keeping the list free of per-product comment and variation
      * queries.
      *
@@ -562,13 +571,15 @@ class WooCommerce {
         }
 
         if ( $product->is_type( 'variable' ) ) {
-            $low  = (string) $product->get_variation_price( 'min' );
-            $high = (string) $product->get_variation_price( 'max' );
-            if ( '' !== $low && '' !== $high ) {
+            // WooCommerce caches these prices, one per purchasable variation.
+            $prices = $product->get_variation_prices();
+            $prices = isset( $prices['price'] ) && is_array( $prices['price'] ) ? $prices['price'] : array();
+            if ( ! empty( $prices ) ) {
                 $item['offers'] = array(
                     '@type'         => 'AggregateOffer',
-                    'lowPrice'      => (float) $low,
-                    'highPrice'     => (float) $high,
+                    'lowPrice'      => (float) min( $prices ),
+                    'highPrice'     => (float) max( $prices ),
+                    'offerCount'    => count( $prices ),
                     'priceCurrency' => self::get_currency(),
                 );
             }
