@@ -96,7 +96,8 @@ class Breadcrumbs {
      * Posts use their primary category and other post types their primary
      * term, when one is chosen. Pages and other hierarchical post types list
      * their parent posts. Knowledge base categories and tags sit under the
-     * knowledge base archive.
+     * knowledge base archive. A post type archive shown by a page, such as
+     * the WooCommerce shop, is named after that page.
      *
      * @since 1.0.0
      *
@@ -251,6 +252,12 @@ class Breadcrumbs {
                 $items[] = array(
                     'name' => $post_type_obj->labels->name,
                     'url'  => get_post_type_archive_link( $post_type_obj->name ),
+                );
+            } elseif ( $post_type_obj instanceof WP_Post ) {
+                // A page standing in for the archive, such as the WooCommerce shop.
+                $items[] = array(
+                    'name' => self::get_post_breadcrumb_name( $post_type_obj->ID ),
+                    'url'  => get_permalink( $post_type_obj->ID ),
                 );
             }
 

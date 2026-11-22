@@ -349,13 +349,7 @@ class MetaOutput {
         } elseif ( LicensioKb::is_kb_archive() ) {
             $canonical = LicensioKbCollection::archive_url();
         } elseif ( is_author() ) {
-            $author_id = get_queried_object_id();
-            $custom    = get_user_meta( $author_id, '_statute_seo_canonical_url', true );
-            if ( is_string( $custom ) && '' !== $custom ) {
-                $canonical = $custom;
-            } else {
-                $canonical = ArchiveCanonical::paged( get_author_posts_url( $author_id ) );
-            }
+            $canonical = ArchiveCanonical::author( get_queried_object_id() );
         }
 
         if ( ! is_string( $canonical ) || '' === $canonical ) {

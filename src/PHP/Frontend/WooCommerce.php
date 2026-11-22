@@ -380,7 +380,7 @@ class WooCommerce {
         $offer = array(
             '@type'         => 'Offer',
             'price'         => (float) $product->get_price(),
-            'priceCurrency' => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD',
+            'priceCurrency' => self::get_currency(),
             'availability'  => isset( $availability_map[ $stock_status ] ) ? $availability_map[ $stock_status ] : 'https://schema.org/InStock',
             'url'           => $url,
         );
@@ -391,6 +391,17 @@ class WooCommerce {
         }
 
         return $offer;
+    }
+
+    /**
+     * Get the store currency for offers.
+     *
+     * @since 1.0.0
+     *
+     * @return string ISO 4217 currency code, USD when WooCommerce cannot say.
+     */
+    private static function get_currency(): string {
+        return function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
     }
 
     /**
@@ -441,9 +452,12 @@ class WooCommerce {
     /**
      * Build ItemList schema for shop/category pages.
      *
+     * Lists up to ten products of the current page, each as a Product item
+     * built by {@see WooCommerce::build_list_product()}.
+     *
      * @since 1.0.0
      *
-     * @return array
+     * @return array ItemList entity, or an empty array when the page lists no products.
      */
     private function build_product_list_schema(): array {
         global $wp_query;
@@ -464,11 +478,7 @@ class WooCommerce {
             $list_items[] = array(
                 '@type'    => 'ListItem',
                 'position' => $position,
-                'item'     => array(
-                    '@type' => 'Product',
-                    'name'  => SchemaOutput::plain_text( $product_post->post_title ),
-                    'url'   => get_permalink( $product_post->ID ),
-                ),
+                'item'     => $this->build_list_product( $product_post ),
             );
 
             ++$position;
@@ -491,5 +501,70 @@ class WooCommerce {
             '@id'             => ( is_string( $page_url ) ? $page_url : '' ) . '#productlist',
             'itemListElement' => $list_items,
         );
+    }
+
+    /**
+     * Build the Product item of one product in the shop or archive ItemList.
+     *
+     * Google requires offers, review or aggregateRating on a Product, and
+     * its carousels need an image. So each item carries the product image,
+     * one Offer (an AggregateOffer with the lowest and highest variation
+     * price for a variable product) and the rating when the product has
+     * reviews. Review text and per-variation offers stay on the product
+     * page, keeping the list free of per-product comment and variation
+     * queries.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $product_post Product post.
+     *
+     * @return array Product item.
+     */
+    private function build_list_product( WP_Post $product_post ): array {
+        $permalink = get_permalink( $product_post->ID );
+
+        $item = array(
+            '@type' => 'Product',
+            'name'  => SchemaOutput::plain_text( $product_post->post_title ),
+            'url'   => $permalink,
+        );
+
+        $product = self::get_product( $product_post->ID );
+        if ( ! $product ) {
+            return $item;
+        }
+
+        $image_id  = $product->get_image_id();
+        $image_url = $image_id ? wp_get_attachment_url( $image_id ) : false;
+        if ( $image_url ) {
+            $item['image'] = $image_url;
+        }
+
+        if ( $product->is_type( 'variable' ) ) {
+            $low  = (string) $product->get_variation_price( 'min' );
+            $high = (string) $product->get_variation_price( 'max' );
+            if ( '' !== $low && '' !== $high ) {
+                $item['offers'] = array(
+                    '@type'         => 'AggregateOffer',
+                    'lowPrice'      => (float) $low,
+                    'highPrice'     => (float) $high,
+                    'priceCurrency' => self::get_currency(),
+                );
+            }
+        } elseif ( '' !== (string) $product->get_price() ) {
+            $item['offers'] = $this->build_offer( $product, (string) $permalink );
+        }
+
+        $review_count   = (int) $product->get_review_count();
+        $average_rating = (float) $product->get_average_rating();
+        if ( $review_count > 0 && $average_rating > 0 ) {
+            $item['aggregateRating'] = array(
+                '@type'       => 'AggregateRating',
+                'ratingValue' => $average_rating,
+                'reviewCount' => $review_count,
+            );
+        }
+
+        return $item;
     }
 }

@@ -13,8 +13,11 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use ReflectionProperty;
+use StatuteSeo\Frontend\LicensioKb;
 use StatuteSeo\Frontend\OpenGraphOutput;
 use WP_Post;
+use WP_User;
 
 /**
  * OpenGraphOutput social settings test suite.
@@ -260,5 +263,190 @@ class OpenGraphOutputTest extends TestCase {
         Functions\when( 'get_queried_object' )->justReturn( $term );
 
         $this->assertSame( 'https://example.com/category/news/page/2/', $this->build_tags()['og:url'] );
+    }
+
+    /**
+     * Stub an archive request on the given page.
+     *
+     * @since 1.0.0
+     *
+     * @param string          $conditional The archive conditional that is true, such as `is_author`.
+     * @param int             $paged       Current page number, 0 on page 1.
+     * @param string|string[] $post_type   The post_type query var.
+     *
+     * @return void
+     */
+    private function stub_archive_request( string $conditional, int $paged, $post_type = '' ): void {
+        $this->stub_settings( array() );
+        Functions\when( 'is_front_page' )->justReturn( false );
+        foreach ( array( 'is_category', 'is_tag', 'is_tax', 'is_author' ) as $tag ) {
+            Functions\when( $tag )->justReturn( $conditional === $tag );
+        }
+        Functions\when( 'is_post_type_archive' )->alias(
+            static function ( $type = '' ) use ( $conditional, $post_type ) {
+                return 'is_post_type_archive' === $conditional && ( '' === $type || in_array( $type, (array) $post_type, true ) );
+            }
+        );
+        Functions\when( 'is_search' )->justReturn( false );
+        Functions\when( 'is_paged' )->justReturn( $paged > 1 );
+        Functions\when( 'get_query_var' )->alias(
+            static function ( $key ) use ( $paged, $post_type ) {
+                return 'post_type' === $key ? $post_type : $paged;
+            }
+        );
+        Functions\when( 'trailingslashit' )->alias(
+            static function ( $url ) {
+                return rtrim( $url, '/' ) . '/';
+            }
+        );
+        Functions\when( 'user_trailingslashit' )->alias(
+            static function ( $url ) {
+                return rtrim( $url, '/' ) . '/';
+            }
+        );
+        $rewrite                  = Mockery::mock();
+        $rewrite->pagination_base = 'page';
+        $rewrite->shouldReceive( 'using_permalinks' )->andReturn( true );
+        $GLOBALS['wp_rewrite'] = $rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Isolated test process stands in for the rewrite object.
+
+        ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, true );
+    }
+
+    /**
+     * Stub the queried author archive.
+     *
+     * @since 1.0.0
+     *
+     * @param string $custom Custom canonical URL stored on the author, or empty.
+     *
+     * @return void
+     */
+    private function stub_author( string $custom ): void {
+        $author               = new WP_User();
+        $author->ID           = 3;
+        $author->display_name = 'Ada';
+        $author->description  = 'Bio';
+        Functions\when( 'get_queried_object' )->justReturn( $author );
+        Functions\when( 'get_queried_object_id' )->justReturn( 3 );
+        Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.com/author/ada/' );
+        Functions\when( 'get_user_meta' )->alias(
+            static function ( $user_id, $key ) use ( $custom ) {
+                return '_statute_seo_canonical_url' === $key ? $custom : '';
+            }
+        );
+    }
+
+    /**
+     * On page 2 of an author archive og:url names page 2, like the canonical.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_author_og_url_matches_canonical(): void {
+        $this->stub_archive_request( 'is_author', 2 );
+        $this->stub_author( '' );
+
+        $this->assertSame( 'https://example.com/author/ada/page/2/', $this->build_tags()['og:url'] );
+    }
+
+    /**
+     * A custom canonical set on the author is the og:url on every page.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_author_custom_canonical_is_og_url(): void {
+        $this->stub_archive_request( 'is_author', 2 );
+        $this->stub_author( 'https://example.com/about-ada/' );
+
+        $this->assertSame( 'https://example.com/about-ada/', $this->build_tags()['og:url'] );
+    }
+
+    /**
+     * A post type archive prints its archive URL, with the page number when paged.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_post_type_archive_og_url(): void {
+        $this->stub_archive_request( 'is_post_type_archive', 3, 'book' );
+        Functions\when( 'get_post_type_archive_link' )->alias(
+            static function ( $post_type ) {
+                return 'https://example.com/' . $post_type . 's/';
+            }
+        );
+
+        $this->assertSame( 'https://example.com/books/page/3/', $this->build_tags()['og:url'] );
+    }
+
+    /**
+     * The WooCommerce shop, whose queried object is the shop page, prints the shop URL.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_shop_og_url_is_the_product_archive(): void {
+        $this->stub_archive_request( 'is_post_type_archive', 0, array( 'product' ) );
+        $shop     = new WP_Post();
+        $shop->ID = 7;
+        Functions\when( 'get_queried_object' )->justReturn( $shop );
+        Functions\when( 'get_post_type_archive_link' )->alias(
+            static function ( $post_type ) {
+                return 'product' === $post_type ? 'https://example.com/shop/' : false;
+            }
+        );
+
+        $this->assertSame( 'https://example.com/shop/', $this->build_tags()['og:url'] );
+    }
+
+    /**
+     * Every page of the knowledge base archive names page 1, like its canonical.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_kb_archive_og_url_stays_on_page_one(): void {
+        $this->stub_archive_request( 'is_post_type_archive', 2, LicensioKb::POST_TYPE );
+        Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/kb/' );
+
+        $this->assertSame( 'https://example.com/kb/', $this->build_tags()['og:url'] );
+    }
+
+    /**
+     * A search scoped to a post type archive prints no og:url.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_post_type_archive_search_has_no_og_url(): void {
+        $this->stub_archive_request( 'is_post_type_archive', 0, 'book' );
+        Functions\when( 'is_search' )->justReturn( true );
+        Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/books/' );
+
+        $this->assertArrayNotHasKey( 'og:url', $this->build_tags() );
     }
 }
