@@ -453,6 +453,127 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
+     * Bogo head hreflang is emptied on a post while our Bogo provider is active.
+     *
+     * Our own set still prints, so the page carries one hreflang set.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bogo_head_hreflang_is_suppressed_on_post(): void {
+        $this->slug = 'bogo';
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( self::PUBLISHED );
+
+        $service = new MultilingualService();
+        $this->assertSame( array(), $service->filter_bogo_hreflang( $this->bogo_hreflangs() ) );
+        $this->assertStringContainsString( 'hreflang="en-US"', $this->capture_head() );
+    }
+
+    /**
+     * Bogo keeps its hreflang on a post we have no translations for.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bogo_head_hreflang_is_kept_on_post_without_translations(): void {
+        $this->slug = 'bogo';
+        $this->map  = array();
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( self::PUBLISHED );
+
+        $this->assertSame( $this->bogo_hreflangs(), ( new MultilingualService() )->filter_bogo_hreflang( $this->bogo_hreflangs() ) );
+    }
+
+    /**
+     * Bogo keeps its hreflang on a term archive, which our Bogo provider does not map.
+     *
+     * Bogo lists every available locale there, and we print none.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bogo_head_hreflang_is_kept_on_unmapped_term(): void {
+        $this->slug     = 'bogo';
+        $this->map      = array();
+        $term           = new WP_Term();
+        $term->term_id  = self::PUBLISHED;
+        $term->taxonomy = 'category';
+
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'is_category' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+
+        $this->assertSame( $this->bogo_hreflangs(), ( new MultilingualService() )->filter_bogo_hreflang( $this->bogo_hreflangs() ) );
+        $this->assertSame( '', $this->capture_head() );
+    }
+
+    /**
+     * Bogo keeps its hreflang on pages we print none for, such as date archives.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bogo_head_hreflang_is_kept_where_we_print_none(): void {
+        $this->slug = 'bogo';
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'is_category' )->justReturn( false );
+        Functions\when( 'is_tag' )->justReturn( false );
+        Functions\when( 'is_tax' )->justReturn( false );
+
+        $this->assertSame( $this->bogo_hreflangs(), ( new MultilingualService() )->filter_bogo_hreflang( $this->bogo_hreflangs() ) );
+    }
+
+    /**
+     * Bogo hreflang is left alone when another provider is the active one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bogo_head_hreflang_is_kept_when_another_provider_is_active(): void {
+        $this->slug = 'polylang';
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( self::PUBLISHED );
+
+        $this->assertSame( $this->bogo_hreflangs(), ( new MultilingualService() )->filter_bogo_hreflang( $this->bogo_hreflangs() ) );
+    }
+
+    /**
+     * The Bogo filter is registered with the other multilingual hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bogo_filter_is_registered(): void {
+        $service = new MultilingualService();
+        $service->register_hooks();
+
+        $this->assertNotFalse( has_filter( 'bogo_rel_alternate_hreflang', array( $service, 'filter_bogo_hreflang' ) ) );
+    }
+
+    /**
+     * A Bogo hreflang list, in the shape its filter passes.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array{hreflang: string, href: string}>
+     */
+    private function bogo_hreflangs(): array {
+        return array(
+            array(
+                'hreflang' => 'en-US',
+                'href'     => 'https://example.com/en/',
+            ),
+        );
+    }
+
+    /**
      * On page 2 of a term archive each alternate is page 2 of that translation.
      *
      * The set then matches the canonical, which points page 2 at itself.

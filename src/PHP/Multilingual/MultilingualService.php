@@ -25,8 +25,9 @@ defined( 'ABSPATH' ) || exit;
  *   - hooks `statute_seo_head` to emit `<link rel="alternate" hreflang="…">`;
  *   - hooks `statute_seo_sitemap_namespaces` to register `xmlns:xhtml`;
  *   - hooks `statute_seo_sitemap_url_entry` to attach per-URL alternates;
- *   - hooks `pll_rel_hreflang_attributes` and `wpml_hreflangs` to stop
- *     Polylang and WPML printing a second hreflang set where ours prints.
+ *   - hooks `pll_rel_hreflang_attributes`, `wpml_hreflangs` and
+ *     `bogo_rel_alternate_hreflang` to stop Polylang, WPML and Bogo
+ *     printing a second hreflang set where ours prints.
  *
  * No-ops gracefully when no translation plugin is active.
  *
@@ -59,6 +60,7 @@ class MultilingualService {
         add_filter( 'statute_seo_sitemap_url_entry', array( $this, 'annotate_sitemap_entry' ), 10, 2 );
         add_filter( 'pll_rel_hreflang_attributes', array( $this, 'filter_polylang_hreflang' ) );
         add_filter( 'wpml_hreflangs', array( $this, 'filter_wpml_hreflang' ) );
+        add_filter( 'bogo_rel_alternate_hreflang', array( $this, 'filter_bogo_hreflang' ) );
     }
 
     /**
@@ -103,23 +105,45 @@ class MultilingualService {
     }
 
     /**
+     * Empty Bogo's head hreflang list where our own set prints.
+     *
+     * Bogo prints its own hreflang links in `wp_head` and passes them
+     * through its `bogo_rel_alternate_hreflang` filter first. On a singular
+     * post its list includes draft, pending, private and scheduled
+     * translations, so without this a page carries two sets that disagree.
+     * Our Bogo provider maps posts only, so the list is emptied only on a
+     * post we have translations for; term archives, post type archives and
+     * other pages keep Bogo's list.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array{hreflang: string, href: string}> $hreflangs Bogo list of hreflang code and URL pairs.
+     *
+     * @return array<int, array{hreflang: string, href: string}>
+     */
+    public function filter_bogo_hreflang( $hreflangs ) {
+        return $this->suppress_provider_hreflang( $hreflangs, 'bogo', true );
+    }
+
+    /**
      * Empty a translation plugin's own hreflang list where ours prints.
      *
      * @since 1.0.0
      *
-     * @param array<string, string> $hreflangs     The plugin's map of language code to URL.
-     * @param string                $provider_slug Slug of the provider that owns the list.
+     * @param array<mixed> $hreflangs          The plugin's own hreflang list.
+     * @param string       $provider_slug      Slug of the provider that owns the list.
+     * @param bool         $needs_translations Whether to keep the plugin's list on any page our provider has no translations for.
      *
-     * @return array<string, string> An empty list where ours prints, otherwise the list unchanged.
+     * @return array<mixed> An empty list where ours prints, otherwise the list unchanged.
      */
-    private function suppress_provider_hreflang( $hreflangs, string $provider_slug ) {
+    private function suppress_provider_hreflang( $hreflangs, string $provider_slug, bool $needs_translations = false ) {
         $provider = ProviderRegistry::get_active();
         if ( null === $provider || $provider_slug !== $provider->get_slug() ) {
             return $hreflangs;
         }
 
         $queried = $this->resolve_queried_object();
-        if ( null === $queried || ( 'post_type_archive' === $queried['type'] && empty( $this->fetch_translations( $provider, $queried ) ) ) ) {
+        if ( null === $queried || ( ( $needs_translations || 'post_type_archive' === $queried['type'] ) && empty( $this->fetch_translations( $provider, $queried ) ) ) ) {
             return $hreflangs;
         }
 
