@@ -8,14 +8,14 @@ order: 3
 excerpt: Pick one of 45 writing tools, such as an introduction, a product description or a LinkedIn post, fill in a short form and insert or copy the result.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-writing-tools--01-write-tab.png, content-ai--content-ai-writing-tools--02-drawer-write-tab.png, content-ai--content-ai-writing-tools--03-tool-result.png]
-updated: 2026-11-15
+updated: 2026-11-23
 ---
 
 The writing tools library has a tool for each everyday writing job. Pick one, fill in a short form, and the text streams in. Every run is saved to your history.
 
 ## Where to find the tools
 
-- **Statute SEO > AI > Write**: the library on its own, for text you will paste elsewhere (an email, a social post). The tab shows when the site is connected and the **Content AI writer** module is on. Administrators, and editors and authors with the **Content Optimizer** permission, can open the AI page. Writers without the **Settings** permission get the **Write** and **History** tabs there, but not the **Overview** tab.
+- **Statute SEO > AI > Write**: the library on its own, for text you will paste elsewhere (an email, a social post). The tab shows when the site is connected and the **Content AI writer** module is on. Administrators, and editors and authors with the **Content Optimizer** permission, can open the AI page. Writers without the **Settings** permission get the **Tools**, **Write** and **History** tabs there, but not the **Overview** tab.
 
 ![The Write tab on the AI page, with the writing tools by category](../_media/content-ai--content-ai-writing-tools--01-write-tab.png)
 - **The SEO drawer's Write tab** in the post editor: the same library under **Writing tools**, with **Insert at cursor** to put the result into the post. When you edit a WooCommerce product, the Product tools come first and are filled in from the product.

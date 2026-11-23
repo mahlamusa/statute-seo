@@ -8,7 +8,7 @@ order: 7
 excerpt: Create voice profiles that tell the AI how to write for your site, draft one from your own posts with Learn from my posts, and pick the default.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-voice-profiles--01-profile-form.png, content-ai--content-ai-voice-profiles--02-learn-from-my-posts.png]
-updated: 2026-11-17
+updated: 2026-11-23
 ---
 
 A voice profile is a named set of instructions for the AI: the tone, who you write for, your style notes, words to use and words to avoid. Content AI and the other AI tools read it, so what they write sounds like your site.
@@ -17,7 +17,7 @@ Until you create a profile, the AI writes in a professional tone.
 
 ## Who can manage voice profiles
 
-Voice profiles are on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them. Other users need the **Manage AI templates** permission to see the Voices tab, and to open the AI page they need the **Settings** permission or, while the **Content AI writer** module is on, the **Content Optimizer** permission. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+Voice profiles are on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them. Other users need the **Manage AI templates** permission to see the Voices tab, and to open the AI page they need the **Settings** permission or the **Content Optimizer** permission. The Voices tab shows whether the **Content AI writer** module is on or off. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 
 The Voices tab also shows when the site is not connected to Statute Cloud, because profiles are stored on your site. **Learn from my posts** needs a connection.
 

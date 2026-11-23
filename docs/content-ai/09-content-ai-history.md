@@ -8,7 +8,7 @@ order: 9
 excerpt: Every Content AI run is saved on your site. Find, read and copy earlier text on the History tab or in the editor, choose how long it is kept, and export or erase it for a user.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-history--01-history-tab.png, content-ai--content-ai-history--02-run-detail.png]
-updated: 2026-11-15
+updated: 2026-11-23
 ---
 
 Every time Content AI writes for you, the run is saved to your history: what you asked, the text the AI wrote, the post it was for, the voice, language and quality, the words and credits, and whether it finished, was stopped or failed. Runs that you started in the background are saved when their result arrives.
@@ -43,7 +43,7 @@ To narrow the list:
 
 Click **Clear filters** to see everything again.
 
-The History tab shows when the **Content AI writer** module is on (see [Turn modules on and off](../modules/01-manage-modules.md)). Editors and authors with the **Content Optimizer** permission can open **Statute SEO > AI** too: they see the **History** tab (and **Write** on a connected site), but not the **Overview** tab with the credits, account, prices and AI settings.
+The History tab shows when the **Content AI writer** module is on (see [Turn modules on and off](../modules/01-manage-modules.md)). Editors and authors with the **Content Optimizer** permission can open **Statute SEO > AI** too. They see the **Tools** tab first, then **Write** (on a connected site) and **History**. They do not see the **Overview** tab with the credits, account, prices and AI settings.
 
 ## Read, copy or open a run
 
