@@ -14,12 +14,11 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Database;
 
 /**
- * Unit tests for Database::maybe_upgrade() and the install completion check.
+ * Unit tests for Database::maybe_upgrade(), Database::install() and the install completion check.
  *
- * The install path runs dbDelta() from wp-admin, so it is covered by the
- * runtime upgrade test; these tests cover the version gate and
- * Database::tables_exist(), which decides whether install() records the
- * schema version.
+ * The install tests stub dbDelta() and cover what install() does after
+ * the tables are built: record the schema version when every table exists,
+ * or back off with the retry transient when one is missing.
  *
  * @covers \StatuteSeo\Database
  *
@@ -143,6 +142,47 @@ class DatabaseUpgradeTest extends TestCase {
     }
 
     /**
+     * Install records the schema version when every table exists.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_install_records_the_schema_version_when_every_table_exists(): void {
+        $GLOBALS['wpdb'] = $this->schema_wpdb( array() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        Functions\expect( 'dbDelta' )->times( count( Database::tables() ) );
+        Functions\expect( 'update_option' )->once()->with( Database::SCHEMA_VERSION_OPTION, Database::SCHEMA_VERSION, true );
+        Functions\expect( 'set_transient' )->never();
+        Functions\when( 'delete_transient' )->justReturn( true );
+
+        Database::install();
+
+        $this->addToAssertionCount( 1 );
+    }
+
+    /**
+     * Install backs off with the retry transient when a table is missing.
+     *
+     * The version stays unrecorded, so maybe_upgrade() tries again once the
+     * transient expires.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_install_sets_the_retry_transient_when_a_table_is_missing(): void {
+        $GLOBALS['wpdb'] = $this->schema_wpdb( array( 'wp_statute_seo_ai_runs' ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        Functions\when( 'dbDelta' )->justReturn( array() );
+        Functions\expect( 'update_option' )->never();
+        Functions\expect( 'set_transient' )->once()->with( Database::UPGRADE_RETRY_TRANSIENT, 1, 15 * MINUTE_IN_SECONDS );
+        Functions\when( 'delete_transient' )->justReturn( true );
+
+        Database::install();
+
+        $this->addToAssertionCount( 1 );
+    }
+
+    /**
      * A wpdb stand-in that answers SHOW TABLES LIKE for every table but the missing ones.
      *
      * @since 1.0.0
@@ -182,6 +222,15 @@ class DatabaseUpgradeTest extends TestCase {
              */
             public function __construct( array $missing ) {
                 $this->missing = $missing;
+            }
+
+            /**
+             * Charset and collation clause for CREATE TABLE.
+             *
+             * @return string
+             */
+            public function get_charset_collate() {
+                return '';
             }
 
             /**

@@ -14,7 +14,9 @@ class Database {
      * Current database schema version.
      *
      * Bump it whenever a create_*_table() helper changes so existing installs
-     * run install() again through maybe_upgrade().
+     * run install() again through maybe_upgrade(). tables_exist() confirms
+     * only that the tables exist, so a bump that only adds columns or indexes
+     * needs its own completion check in install().
      *
      * @since 1.0.0
      */
@@ -108,6 +110,25 @@ class Database {
     }
 
     /**
+     * Create or update a table from its CREATE TABLE statement.
+     *
+     * Loads dbDelta() from wp-admin when it is not loaded yet.
+     *
+     * @since 1.0.0
+     *
+     * @param string $sql CREATE TABLE statement.
+     *
+     * @return void
+     */
+    private static function apply_schema( string $sql ): void {
+        if ( ! function_exists( 'dbDelta' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        }
+
+        dbDelta( $sql );
+    }
+
+    /**
      * Create or upgrade the 404 logs table.
      *
      * Runs through dbDelta() so additive schema changes (new columns or
@@ -142,8 +163,7 @@ class Database {
             KEY status_created (status, created_at)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
@@ -191,8 +211,7 @@ class Database {
             KEY last_checked (last_checked)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
@@ -234,8 +253,7 @@ class Database {
             KEY expires_at (expires_at)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
@@ -297,8 +315,7 @@ class Database {
             KEY group_id (group_id)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
@@ -342,8 +359,7 @@ class Database {
             KEY created_at (created_at)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
@@ -403,8 +419,7 @@ class Database {
             KEY created_at (created_at)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
@@ -446,8 +461,7 @@ class Database {
             KEY user_post (user_id,post_id)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
@@ -490,8 +504,7 @@ class Database {
             KEY conversation_id (conversation_id,id)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta( $sql );
+        self::apply_schema( $sql );
     }
 
     /**
