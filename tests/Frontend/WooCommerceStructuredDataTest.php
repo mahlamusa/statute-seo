@@ -124,6 +124,86 @@ class WooCommerceStructuredDataTest extends TestCase {
         $module->register_hooks();
 
         $this->assertSame( PHP_INT_MAX, has_filter( 'woocommerce_structured_data_type_for_page', array( $module, 'filter_types' ) ) );
+        $this->assertSame( 10, has_filter( 'woocommerce_structured_data_online_store', array( $module, 'link_online_store' ) ) );
+    }
+
+    /**
+     * On the refund policy page the OnlineStore item is the Organization node.
+     *
+     * It takes the Organization `@id`, name and URL, so the merged node has
+     * one value of each, and keeps its return policy.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_online_store_takes_the_organization_id(): void {
+        $this->use_site_identity( 'Organization' );
+
+        $markup = ( new WooCommerceStructuredData() )->link_online_store( $this->online_store_markup() );
+
+        $this->assertSame(
+            array(
+                '@type'                   => 'OnlineStore',
+                'name'                    => 'Statute Store',
+                'url'                     => 'https://example.test/',
+                'hasMerchantReturnPolicy' => array(
+                    '@type'              => 'MerchantReturnPolicy',
+                    'merchantReturnLink' => 'https://example.test/refund_returns/',
+                ),
+                '@id'                     => 'https://example.test/#organization',
+            ),
+            $markup
+        );
+        $this->assertSame( SchemaOutput::get_publisher_id(), $markup['@id'] );
+    }
+
+    /**
+     * The OnlineStore item is left alone when the site stands for a Person.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_online_store_is_untouched_for_a_person(): void {
+        $this->use_site_identity( 'Person' );
+
+        $markup = ( new WooCommerceStructuredData() )->link_online_store( $this->online_store_markup() );
+
+        $this->assertSame( $this->online_store_markup(), $markup );
+    }
+
+    /**
+     * The OnlineStore item is left alone when no knowledge graph type is set.
+     *
+     * Statute SEO prints no Organization node then, so there is no `@id` to point at.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_online_store_is_untouched_without_a_knowledge_graph_type(): void {
+        $this->use_site_identity( '' );
+
+        $markup = ( new WooCommerceStructuredData() )->link_online_store( $this->online_store_markup() );
+
+        $this->assertSame( $this->online_store_markup(), $markup );
+    }
+
+    /**
+     * Markup another callback replaced with something other than an array is returned as it came.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_online_store_markup_that_is_not_an_array_is_untouched(): void {
+        $this->use_site_identity( 'Organization' );
+
+        $module = new WooCommerceStructuredData();
+
+        $this->assertFalse( $module->link_online_store( false ) );
+        $this->assertNull( $module->link_online_store( null ) );
     }
 
     /**
@@ -425,6 +505,51 @@ class WooCommerceStructuredDataTest extends TestCase {
         }
 
         return $items;
+    }
+
+    /**
+     * The OnlineStore item WooCommerce builds on the refund policy page.
+     *
+     * @since 1.0.0
+     *
+     * @return array OnlineStore structured data.
+     */
+    private function online_store_markup(): array {
+        return array(
+            '@type'                   => 'OnlineStore',
+            'name'                    => 'Site Title',
+            'url'                     => 'https://example.test',
+            'hasMerchantReturnPolicy' => array(
+                '@type'              => 'MerchantReturnPolicy',
+                'merchantReturnLink' => 'https://example.test/refund_returns/',
+            ),
+        );
+    }
+
+    /**
+     * Store the knowledge graph type and a Website name that differs from the site title.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type Knowledge graph type, Organization or Person.
+     *
+     * @return void
+     */
+    private function use_site_identity( string $type ): void {
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                'titles' => array(
+                    'knowledgegraph_type' => $type,
+                    'website_name'        => 'Statute Store',
+                ),
+            )
+        );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Site Title' );
+        Functions\when( 'home_url' )->alias(
+            static function ( $path = '' ) {
+                return 'https://example.test' . $path;
+            }
+        );
     }
 
     /**

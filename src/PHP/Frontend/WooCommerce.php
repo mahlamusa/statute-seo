@@ -5,6 +5,7 @@ use StatuteSeo\Admin\ProductSchemaFields;
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
 use WC_Product;
+use WC_Product_Variable;
 use WP_Comment;
 use WP_Post;
 
@@ -325,9 +326,10 @@ class WooCommerce {
     /**
      * Build offers schema for a product.
      *
-     * A variable product gets one Offer per purchasable variation with a
-     * price, each with its own price, stock status and URL, on the one
-     * Product node. Variations are not output as a ProductGroup.
+     * A variable product, including types built on it such as variable
+     * subscriptions, gets one Offer per purchasable variation with a price,
+     * each with its own price, stock status and URL, on the one Product
+     * node. Variations are not output as a ProductGroup.
      *
      * @since 1.0.0
      *
@@ -337,7 +339,7 @@ class WooCommerce {
      * @return array A single Offer, or a list of Offers for a variable product.
      */
     private function build_offers_schema( $product, $permalink ): array {
-        if ( $product->is_type( 'variable' ) ) {
+        if ( $product instanceof WC_Product_Variable ) {
             $offers = array();
             foreach ( array_slice( $product->get_children(), 0, self::MAX_VARIATION_OFFERS ) as $variation_id ) {
                 $variation = self::get_product( $variation_id );
@@ -564,13 +566,13 @@ class WooCommerce {
             return $item;
         }
 
-        $image_id  = $product->get_image_id();
+        $image_id  = (int) $product->get_image_id();
         $image_url = $image_id ? wp_get_attachment_url( $image_id ) : false;
         if ( $image_url ) {
             $item['image'] = $image_url;
         }
 
-        if ( $product->is_type( 'variable' ) ) {
+        if ( $product instanceof WC_Product_Variable ) {
             // WooCommerce caches these prices, one per purchasable variation.
             $prices = $product->get_variation_prices();
             $prices = isset( $prices['price'] ) && is_array( $prices['price'] ) ? $prices['price'] : array();

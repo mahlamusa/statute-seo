@@ -24,7 +24,8 @@ defined( 'ABSPATH' ) || exit;
  * and keeps the one WooCommerce prints when Statute SEO prints none.
  * Everything else WooCommerce prints is kept, such as the OnlineStore item
  * with the return policy on the refund and returns policy page and the Order
- * item in order emails.
+ * item in order emails. The OnlineStore item takes the `@id` of Statute SEO's
+ * Organization, so both describe the one store.
  *
  * @since 1.0.0
  */
@@ -60,6 +61,39 @@ class WooCommerceStructuredData {
      */
     public function register_hooks(): void {
         add_filter( 'woocommerce_structured_data_type_for_page', array( $this, 'filter_types' ), PHP_INT_MAX );
+        add_filter( 'woocommerce_structured_data_online_store', array( $this, 'link_online_store' ) );
+    }
+
+    /**
+     * Make WooCommerce's OnlineStore item the same node as Statute SEO's Organization.
+     *
+     * OnlineStore is the Organization subtype Google recommends for a web
+     * shop, and the store is the organisation the site stands for, not a
+     * sub-organisation of it, so the item reuses the Organization `@id`
+     * instead of pointing at it through parentOrganization. Nodes with one
+     * `@id` merge into one entity, so the name and URL are set to the
+     * Organization's values to keep the merged node free of conflicting
+     * values. Sites set to a Person, and markup another callback replaced
+     * with something other than an array, are left as they came.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $markup OnlineStore structured data from WooCommerce.
+     *
+     * @return mixed The markup, linked to the Organization when the site is one.
+     */
+    public function link_online_store( $markup ) {
+        $type = Settings::get( 'titles', 'knowledgegraph_type', '' );
+
+        if ( ! is_array( $markup ) || ! is_string( $type ) || 'organization' !== strtolower( $type ) ) {
+            return $markup;
+        }
+
+        $markup['@id']  = SchemaOutput::get_publisher_id();
+        $markup['name'] = SchemaOutput::get_site_name();
+        $markup['url']  = home_url( '/' );
+
+        return $markup;
     }
 
     /**

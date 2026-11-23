@@ -16,6 +16,7 @@ use ReflectionMethod;
 use ReflectionProperty;
 use StatuteSeo\Frontend\WooCommerce;
 use stdClass;
+use WC_Product_Variable;
 use WP_Post;
 
 /**
@@ -82,6 +83,8 @@ class ProductListSchemaTest extends TestCase {
     /**
      * Build a product stand-in.
      *
+     * A `type` of `variable` gives a variable product stand-in.
+     *
      * @since 1.0.0
      *
      * @param array<string, mixed> $values Getter values keyed by method name.
@@ -89,6 +92,10 @@ class ProductListSchemaTest extends TestCase {
      * @return object Product stand-in.
      */
     private function product( array $values ) {
+        if ( 'variable' === ( $values['type'] ?? '' ) ) {
+            return $this->variable_product( $values );
+        }
+
         return new class( $values ) {
 
             /**
@@ -123,13 +130,61 @@ class ProductListSchemaTest extends TestCase {
             }
 
             /**
+             * Any other getter returns its stored value, or an empty string.
+             *
+             * @since 1.0.0
+             *
+             * @param string $name      Method name.
+             * @param array  $arguments Arguments.
+             *
+             * @return mixed
+             */
+            public function __call( $name, $arguments ) {
+                return $this->values[ $name ] ?? '';
+            }
+        };
+    }
+
+    /**
+     * Build a variable product stand-in.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $values Getter values keyed by method name.
+     *
+     * @return WC_Product_Variable Variable product stand-in.
+     */
+    private function variable_product( array $values ): WC_Product_Variable {
+        return new class( $values ) extends WC_Product_Variable {
+
+            /**
+             * Getter values keyed by method name.
+             *
+             * @var array<string, mixed>
+             */
+            private $values;
+
+            /**
+             * Store the getter values.
+             *
+             * @since 1.0.0
+             *
+             * @param array<string, mixed> $values Getter values keyed by method name.
+             */
+            public function __construct( array $values ) {
+                $this->values = $values;
+            }
+
+            /**
              * Prices of the purchasable variations, keyed by variation ID.
              *
              * @since 1.0.0
              *
+             * @param bool $for_display Whether the prices are for display.
+             *
              * @return array<string, array<int, string>>
              */
-            public function get_variation_prices() {
+            public function get_variation_prices( $for_display = false ) {
                 return array( 'price' => $this->values['variation_prices'] ?? array() );
             }
 
