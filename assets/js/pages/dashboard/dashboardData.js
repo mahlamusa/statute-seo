@@ -12,6 +12,19 @@
  */
 
 /**
+ * Query of the "Pages, by score" table: the 10 lowest scoring posts.
+ *
+ * `score_min: 0` keeps the posts that have a score. The posts endpoint
+ * sorts by score without dropping unaudited posts, which would otherwise
+ * come first and show a misleading score of 0.
+ *
+ * @since 1.0.0
+ *
+ * @type {{orderby: string, order: string, per_page: number, score_min: number}}
+ */
+export const PAGES_TABLE_QUERY = Object.freeze({ orderby: 'score', order: 'asc', per_page: 10, score_min: 0 })
+
+/**
  * Content health shown before anything has loaded.
  *
  * @since 1.0.0

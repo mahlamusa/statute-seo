@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { describe, expect, it } from 'vitest'
-import { dashboardState } from '@/js/pages/dashboard/dashboardData'
+import { dashboardState, PAGES_TABLE_QUERY } from '@/js/pages/dashboard/dashboardData'
 
 /**
  * A request that answered with the given body.
@@ -56,5 +56,11 @@ describe('dashboardState', () => {
 
         expect(state.error).toBe(true)
         expect(state.contentHealth.total).toBe(4)
+    })
+})
+
+describe('PAGES_TABLE_QUERY', () => {
+    it('asks for the 10 lowest scoring posts that have a score', () => {
+        expect(PAGES_TABLE_QUERY).toEqual({ orderby: 'score', order: 'asc', per_page: 10, score_min: 0 })
     })
 })
