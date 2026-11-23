@@ -101,19 +101,35 @@ final class ArchiveCanonical {
     /**
      * Get the URL of the current page of the queried post type archive.
      *
-     * The post type comes from the query rather than the queried object:
-     * on the WooCommerce shop the queried object is the shop page.
+     * The post type comes from {@see queried_post_type()}, so the WooCommerce
+     * shop gets the product archive URL.
      *
      * @since 1.0.0
      *
      * @return string Archive URL, or an empty string when the post type has no archive.
      */
     public static function post_type_archive(): string {
-        $post_type = get_query_var( 'post_type' );
-        $post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
-        $link      = is_string( $post_type ) && '' !== $post_type ? get_post_type_archive_link( $post_type ) : false;
+        $post_type = self::queried_post_type();
+        $link      = '' !== $post_type ? get_post_type_archive_link( $post_type ) : false;
 
         return is_string( $link ) ? self::paged( $link ) : '';
+    }
+
+    /**
+     * Get the post type of the queried post type archive.
+     *
+     * Read from the query rather than the queried object: on the WooCommerce
+     * shop the queried object is the shop page, not the product post type.
+     *
+     * @since 1.0.0
+     *
+     * @return string Post type slug, or an empty string when the query names none.
+     */
+    public static function queried_post_type(): string {
+        $post_type = get_query_var( 'post_type' );
+        $post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
+
+        return is_string( $post_type ) ? $post_type : '';
     }
 
     /**

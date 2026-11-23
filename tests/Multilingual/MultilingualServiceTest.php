@@ -19,6 +19,7 @@ use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Multilingual\MultilingualService;
 use StatuteSeo\Multilingual\ProviderInterface;
 use StatuteSeo\Multilingual\ProviderRegistry;
+use WP_Post;
 use WP_Post_Type;
 use WP_Query;
 use WP_Term;
@@ -122,6 +123,24 @@ class MultilingualServiceTest extends TestCase {
     private array $terms_with_page_two = array();
 
     /**
+     * Post type the query of the request names.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private string $query_post_type = '';
+
+    /**
+     * Post type the stub provider was last asked for the archive of.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public static string $archive_post_type = '';
+
+    /**
      * Stub the WordPress functions and make the stub provider active.
      *
      * @since 1.0.0
@@ -140,6 +159,8 @@ class MultilingualServiceTest extends TestCase {
         $this->slug                = 'stub';
         $this->settings            = array();
         $this->terms_with_page_two = array();
+        $this->query_post_type     = '';
+        self::$archive_post_type   = '';
         self::$min_posts           = 0;
         self::$check_locales       = array();
         WP_Query::$last_args       = array();
@@ -802,6 +823,63 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
+     * The WooCommerce shop prints the product archive in every language the provider maps.
+     *
+     * WooCommerce makes the shop page the queried object there, so the
+     * post type comes from the query.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_shop_page(): void {
+        $this->archive = $this->shop_map();
+        $this->view_post_type_archive( 'product', new WP_Post() );
+
+        $this->assertSame(
+            '<link rel="alternate" hreflang="en-US" href="https://example.com/shop/" />' . "\n"
+            . '<link rel="alternate" hreflang="fr-FR" href="https://example.com/fr/boutique/" />' . "\n"
+            . '<link rel="alternate" hreflang="x-default" href="https://example.com/shop/" />' . "\n",
+            $this->capture_head()
+        );
+        $this->assertSame( 'product', self::$archive_post_type );
+    }
+
+    /**
+     * Page 2 of the shop points each alternate at page 2.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_shop_points_at_same_page(): void {
+        $this->archive = $this->shop_map();
+        $this->view_post_type_archive( 'product', new WP_Post() );
+        $this->stub_page_two();
+
+        $html = $this->capture_head();
+
+        $this->assertStringContainsString( 'hreflang="en-US" href="https://example.com/shop/page/2/"', $html );
+        $this->assertStringContainsString( 'hreflang="fr-FR" href="https://example.com/fr/boutique/page/2/"', $html );
+        $this->assertSame( 'product', self::$archive_post_type );
+    }
+
+    /**
+     * Polylang's hreflang is emptied on the shop when the provider maps it, so only ours prints.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_head_hreflang_is_suppressed_on_mapped_shop(): void {
+        $this->slug    = 'polylang';
+        $this->archive = $this->shop_map();
+        $this->view_post_type_archive( 'product', new WP_Post() );
+
+        $this->assertSame( array(), ( new MultilingualService() )->filter_polylang_hreflang( array( 'en' => 'https://example.com/shop/' ) ) );
+    }
+
+    /**
      * Page 2 of a post type archive points each alternate at page 2.
      *
      * @since 1.0.0
@@ -983,24 +1061,56 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
-     * Make the request the archive of a post type.
+     * Shop URLs in English and French.
      *
      * @since 1.0.0
      *
-     * @param string $post_type Post type key.
+     * @return array<string, array{id: int, url: string}>
+     */
+    private function shop_map(): array {
+        return array(
+            'en-US' => array(
+                'id'  => 0,
+                'url' => 'https://example.com/shop/',
+            ),
+            'fr-FR' => array(
+                'id'  => 0,
+                'url' => 'https://example.com/fr/boutique/',
+            ),
+        );
+    }
+
+    /**
+     * Make the request the archive of a post type.
+     *
+     * The query names the post type, as WordPress sets it. The queried
+     * object is the post type, or the given object, such as the shop page
+     * WooCommerce sets on the shop.
+     *
+     * @since 1.0.0
+     *
+     * @param string      $post_type Post type key.
+     * @param object|null $queried   Queried object, or null for the post type.
      *
      * @return void
      */
-    private function view_post_type_archive( string $post_type ): void {
+    private function view_post_type_archive( string $post_type, ?object $queried = null ): void {
         $object       = new WP_Post_Type();
         $object->name = $post_type;
+
+        $this->query_post_type = $post_type;
 
         Functions\when( 'is_singular' )->justReturn( false );
         Functions\when( 'is_category' )->justReturn( false );
         Functions\when( 'is_tag' )->justReturn( false );
         Functions\when( 'is_tax' )->justReturn( false );
         Functions\when( 'is_post_type_archive' )->justReturn( true );
-        Functions\when( 'get_queried_object' )->justReturn( $object );
+        Functions\when( 'get_queried_object' )->justReturn( $queried ?? $object );
+        Functions\when( 'get_query_var' )->alias(
+            function ( $name ) {
+                return 'post_type' === $name ? $this->query_post_type : '';
+            }
+        );
     }
 
     /**
@@ -1036,11 +1146,11 @@ class MultilingualServiceTest extends TestCase {
 
         Functions\when( 'is_paged' )->justReturn( true );
         Functions\when( 'get_query_var' )->alias(
-            static function ( $name ) {
+            function ( $name ) {
                 $vars = array(
                     'paged'          => 2,
                     'posts_per_page' => 10,
-                    'post_type'      => '',
+                    'post_type'      => $this->query_post_type,
                 );
                 return $vars[ $name ] ?? '';
             }
@@ -1207,8 +1317,8 @@ class MultilingualServiceTest extends TestCase {
              * @return array<string, array{id: int, url: string}>
              */
             public function get_post_type_archive_translations( string $post_type, int $min_posts ): array {
-                unset( $post_type );
-                MultilingualServiceTest::$min_posts = $min_posts;
+                MultilingualServiceTest::$archive_post_type = $post_type;
+                MultilingualServiceTest::$min_posts         = $min_posts;
                 return $this->archive;
             }
 

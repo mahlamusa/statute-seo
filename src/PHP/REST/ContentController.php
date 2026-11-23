@@ -9,6 +9,7 @@ use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Services\ScoreSortQuery;
 use WP_Post;
 use WP_Query;
 use WP_REST_Request;
@@ -25,6 +26,24 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 class ContentController {
+
+    /**
+     * Posts a page of the posts list has when the request names no page size.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const PER_PAGE = 50;
+
+    /**
+     * Most posts a page of the posts list may have.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const MAX_PER_PAGE = 100;
 
     /**
      * Register posts and post action routes.
@@ -48,6 +67,10 @@ class ContentController {
                     'page'                => array(
                         'type'    => 'integer',
                         'default' => 1,
+                    ),
+                    'per_page'            => array(
+                        'type'    => 'integer',
+                        'default' => self::PER_PAGE,
                     ),
                     'search'              => array(
                         'type'              => 'string',
@@ -191,8 +214,8 @@ class ContentController {
      * List posts with SEO data (paginated, filterable, sortable).
      *
      * Leaves out the posts whose SEO data the user may not read, in the
-     * query where it can so pages stay full. The answer has no total or
-     * page count.
+     * query where it can so pages stay full. A page has `per_page` posts,
+     * 50 by default and at most 100. The answer has no total or page count.
      *
      * @since 1.0.0
      *
@@ -201,10 +224,11 @@ class ContentController {
      * @return WP_REST_Response
      */
     public function get_posts( WP_REST_Request $request ) {
-        $page = max( 1, (int) $request->get_param( 'page' ) );
+        $page     = max( 1, (int) $request->get_param( 'page' ) );
+        $per_page = min( self::MAX_PER_PAGE, max( 1, (int) $request->get_param( 'per_page' ) ) );
 
         $query_args                   = $this->build_query_args( $request );
-        $query_args['posts_per_page'] = 50;
+        $query_args['posts_per_page'] = $per_page;
         $query_args['paged']          = $page;
         $query_args['no_found_rows']  = true;
 
@@ -558,6 +582,9 @@ class ContentController {
     /**
      * Build WP_Query args from request filter/sort params.
      *
+     * The score sort ({@see ScoreSortQuery}) keeps the posts without a
+     * score, as the core posts list and the knowledge base Articles list do.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with filter params.
@@ -648,9 +675,7 @@ class ContentController {
         }
 
         if ( 'score' === $orderby ) {
-            $args['meta_key'] = '_statute_seo_score'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-            $args['orderby']  = 'meta_value_num';
-            $args['order']    = $order;
+            $args = ScoreSortQuery::apply( $args, $order );
         } else {
             $allowed_orderby = array( 'title', 'date', 'type' );
             if ( in_array( $orderby, $allowed_orderby, true ) ) {
