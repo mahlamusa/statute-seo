@@ -8,12 +8,12 @@ order: 2
 excerpt: The Up next card on the dashboard lists your biggest content gaps in priority order. Each Fix link opens a filtered list of exactly the posts that need that fix.
 plan: free
 screenshots: [dashboard--action-items--01-up-next.png, dashboard--action-items--02-filtered-post-list.png]
-updated: 2026-11-21
+updated: 2026-11-23
 ---
 
 The **Up next** card on **Statute SEO > Dashboard** turns your content's gaps into a to-do list. Each item says how many posts are affected, and its **Fix** button takes you straight to those posts.
 
-![The Up next card with three action items](../_media/dashboard--action-items--01-up-next.png)
+![The Up next card with four action items, each with a Fix link per post type](../_media/dashboard--action-items--01-up-next.png)
 
 ## The four action items
 
