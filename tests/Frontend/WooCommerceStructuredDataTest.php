@@ -174,6 +174,23 @@ class WooCommerceStructuredDataTest extends TestCase {
     }
 
     /**
+     * The OnlineStore item is left alone when no knowledge graph type is set.
+     *
+     * Statute SEO prints no Organization node then, so there is no `@id` to point at.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_online_store_is_untouched_without_a_knowledge_graph_type(): void {
+        $this->use_site_identity( '' );
+
+        $markup = ( new WooCommerceStructuredData() )->link_online_store( $this->online_store_markup() );
+
+        $this->assertSame( $this->online_store_markup(), $markup );
+    }
+
+    /**
      * Markup another callback replaced with something other than an array is returned as it came.
      *
      * @since 1.0.0
