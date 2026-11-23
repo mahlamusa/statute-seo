@@ -458,6 +458,17 @@ if ( ! class_exists( 'WP_User' ) ) {
     }
 }
 
+// Stub the variable product class so product stand-ins can pass its instanceof checks.
+if ( ! class_exists( 'WC_Product_Variable' ) ) {
+    /**
+     * Minimal WC_Product_Variable stand-in that test doubles extend.
+     *
+     * @since 1.0.0
+     */
+    class WC_Product_Variable {
+    }
+}
+
 // Stub the Action Scheduler facade so the retry handler can look up a failed action.
 if ( ! class_exists( 'ActionScheduler' ) ) {
     /**

@@ -160,18 +160,48 @@ class SchemaOutput {
      * @return array
      */
     private function get_website_schema() {
+        // No SearchAction: Google retired the sitelinks search box it powered.
+        return array(
+            '@type' => 'WebSite',
+            '@id'   => home_url( '/#website' ),
+            'name'  => self::get_site_name(),
+            'url'   => home_url( '/' ),
+        );
+    }
+
+    /**
+     * The site name the WebSite and publisher nodes carry.
+     *
+     * The Website name setting, or the site title when it is empty.
+     *
+     * @since 1.0.0
+     *
+     * @return string Plain-text site name.
+     */
+    public static function get_site_name(): string {
         $name = Settings::get( 'titles', 'website_name', '' );
         if ( ! is_string( $name ) || '' === $name ) {
             $name = get_bloginfo( 'name' );
         }
 
-        // No SearchAction: Google retired the sitelinks search box it powered.
-        return array(
-            '@type' => 'WebSite',
-            '@id'   => home_url( '/#website' ),
-            'name'  => self::plain_text( $name ),
-            'url'   => home_url( '/' ),
-        );
+        return self::plain_text( $name );
+    }
+
+    /**
+     * The `@id` of the site's Organization or Person node.
+     *
+     * @since 1.0.0
+     *
+     * @return string The node `@id`, or an empty string when no knowledge graph type is set.
+     */
+    public static function get_publisher_id(): string {
+        $type = Settings::get( 'titles', 'knowledgegraph_type', '' );
+
+        if ( ! is_string( $type ) || '' === $type ) {
+            return '';
+        }
+
+        return home_url( '/#' . strtolower( $type ) );
     }
 
     /**
@@ -191,15 +221,10 @@ class SchemaOutput {
             return array();
         }
 
-        $name = Settings::get( 'titles', 'website_name', '' );
-        if ( ! is_string( $name ) || '' === $name ) {
-            $name = get_bloginfo( 'name' );
-        }
-
         $schema = array(
             '@type' => ucfirst( $type ),
-            '@id'   => home_url( '/#' . strtolower( $type ) ),
-            'name'  => self::plain_text( $name ),
+            '@id'   => self::get_publisher_id(),
+            'name'  => self::get_site_name(),
             'url'   => home_url( '/' ),
         );
 
@@ -372,10 +397,10 @@ class SchemaOutput {
         }
 
         // Publisher.
-        $kg_type = Settings::get( 'titles', 'knowledgegraph_type', '' );
-        if ( is_string( $kg_type ) && '' !== $kg_type ) {
+        $publisher_id = self::get_publisher_id();
+        if ( '' !== $publisher_id ) {
             $schema['publisher'] = array(
-                '@id' => home_url( '/#' . strtolower( $kg_type ) ),
+                '@id' => $publisher_id,
             );
         }
 

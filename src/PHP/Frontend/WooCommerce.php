@@ -5,6 +5,7 @@ use StatuteSeo\Admin\ProductSchemaFields;
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
 use WC_Product;
+use WC_Product_Variable;
 use WP_Comment;
 use WP_Post;
 
@@ -564,13 +565,13 @@ class WooCommerce {
             return $item;
         }
 
-        $image_id  = $product->get_image_id();
+        $image_id  = (int) $product->get_image_id();
         $image_url = $image_id ? wp_get_attachment_url( $image_id ) : false;
         if ( $image_url ) {
             $item['image'] = $image_url;
         }
 
-        if ( $product->is_type( 'variable' ) ) {
+        if ( $product instanceof WC_Product_Variable ) {
             // WooCommerce caches these prices, one per purchasable variation.
             $prices = $product->get_variation_prices();
             $prices = isset( $prices['price'] ) && is_array( $prices['price'] ) ? $prices['price'] : array();
