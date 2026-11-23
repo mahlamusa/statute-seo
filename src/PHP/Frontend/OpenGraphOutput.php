@@ -88,6 +88,9 @@ class OpenGraphOutput {
      * Build the array of OG tags for the current page context.
      *
      * A property with several values, such as `article:tag`, holds a list.
+     * Page 2 and later of an author or post type archive name their own page
+     * in og:url, as the term archives do. The knowledge base archive always
+     * names page 1, like its canonical.
      *
      * @since 1.0.0
      *
@@ -232,12 +235,16 @@ class OpenGraphOutput {
                 $tags['og:type']        = 'profile';
                 $tags['og:title']       = $author->display_name;
                 $tags['og:description'] = get_user_meta( $author->ID, '_statute_seo_meta_description', true );
-                $tags['og:url']         = get_author_posts_url( $author->ID );
+                $tags['og:url']         = ArchiveCanonical::author( $author->ID );
 
                 if ( empty( $tags['og:description'] ) ) {
                     $tags['og:description'] = $author->description;
                 }
             }
+        } elseif ( is_post_type_archive() && ! is_search() ) {
+            // Every page of the knowledge base archive lists the same
+            // categories, so like its canonical its og:url is page 1.
+            $tags['og:url'] = LicensioKb::is_kb_archive() ? LicensioKbCollection::archive_url() : ArchiveCanonical::post_type_archive();
         }
 
         // Ensure og:url is a string.

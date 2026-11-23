@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\Frontend\SchemaOutput;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Frontend\WooCommerceStructuredData;
 
@@ -51,6 +52,15 @@ class WooCommerceStructuredDataTest extends TestCase {
      * @var string[]
      */
     private const PRODUCT_PAGE_TYPES = array( 'product', '', '', 'review', 'breadcrumblist', 'order' );
+
+    /**
+     * The types WooCommerce asks for on the shop page.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const SHOP_PAGE_TYPES = array( 'product', '', '', '', 'breadcrumblist', 'order' );
 
     /**
      * The types WooCommerce asks for while it builds an order email.
@@ -367,6 +377,32 @@ class WooCommerceStructuredDataTest extends TestCase {
         $types = ( new WooCommerceStructuredData() )->filter_types( array( 'website', 'breadcrumblist', 'order' ) );
 
         $this->assertSame( array( 'breadcrumblist', 'order' ), $types );
+    }
+
+    /**
+     * The shop page gets exactly one BreadcrumbList with Statute SEO's breadcrumbs on or off.
+     *
+     * The shop trail is Home > Shop, so with Statute SEO's breadcrumbs on it
+     * prints its own BreadcrumbList and WooCommerce's goes. With them off
+     * Statute SEO prints none and WooCommerce's stays.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $product_schema Whether Enable Product schema is on.
+     * @param bool $breadcrumbs    Whether Statute SEO breadcrumbs are on.
+     *
+     * @return void
+     */
+    #[DataProvider( 'settings_combinations' )]
+    public function test_shop_page_has_exactly_one_breadcrumb_list( bool $product_schema, bool $breadcrumbs ): void {
+        $this->use_settings( $product_schema, $breadcrumbs );
+
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::SHOP_PAGE_TYPES );
+
+        $statute_seo_lists = count( SchemaOutput::get_breadcrumb_trail() ) > 1 ? 1 : 0;
+        $woocommerce_lists = in_array( 'breadcrumblist', $types, true ) ? 1 : 0;
+
+        $this->assertSame( 1, $statute_seo_lists + $woocommerce_lists );
     }
 
     /**

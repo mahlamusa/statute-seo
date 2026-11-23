@@ -127,7 +127,7 @@ class WooCommerceOffersTest extends TestCase {
                 '@type'         => 'Offer',
                 'price'         => 99.0,
                 'priceCurrency' => 'ZAR',
-                'availability'  => 'https://schema.org/PreOrder',
+                'availability'  => 'https://schema.org/BackOrder',
                 'url'           => 'https://example.com/mug/',
             ),
             $offer

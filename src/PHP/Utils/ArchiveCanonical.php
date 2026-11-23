@@ -13,8 +13,9 @@ use WP_Term;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Builds the canonical URLs of term and paginated archives, shared by the
- * canonical tag and the structured data so both name the same URL.
+ * Builds the canonical URLs of term, author, post type and paginated
+ * archives, shared by the canonical tag, the Open Graph URL and the
+ * structured data so all of them name the same URL.
  *
  * @since 1.0.0
  */
@@ -74,6 +75,45 @@ final class ArchiveCanonical {
         $custom = get_term_meta( $term->term_id, '_statute_seo_canonical_url', true );
 
         return is_string( $custom ) ? $custom : '';
+    }
+
+    /**
+     * Get the canonical URL of the current page of an author archive.
+     *
+     * A custom canonical URL stored on the author wins on every page.
+     * Otherwise page 2 and later point at themselves rather than page 1.
+     *
+     * @since 1.0.0
+     *
+     * @param int $author_id Author user ID.
+     *
+     * @return string Canonical URL.
+     */
+    public static function author( int $author_id ): string {
+        $custom = get_user_meta( $author_id, '_statute_seo_canonical_url', true );
+        if ( is_string( $custom ) && '' !== $custom ) {
+            return $custom;
+        }
+
+        return self::paged( get_author_posts_url( $author_id ) );
+    }
+
+    /**
+     * Get the URL of the current page of the queried post type archive.
+     *
+     * The post type comes from the query rather than the queried object:
+     * on the WooCommerce shop the queried object is the shop page.
+     *
+     * @since 1.0.0
+     *
+     * @return string Archive URL, or an empty string when the post type has no archive.
+     */
+    public static function post_type_archive(): string {
+        $post_type = get_query_var( 'post_type' );
+        $post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
+        $link      = is_string( $post_type ) && '' !== $post_type ? get_post_type_archive_link( $post_type ) : false;
+
+        return is_string( $link ) ? self::paged( $link ) : '';
     }
 
     /**

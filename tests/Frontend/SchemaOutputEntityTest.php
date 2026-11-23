@@ -585,6 +585,7 @@ class SchemaOutputEntityTest extends TestCase {
         Functions\when( 'get_permalink' )->justReturn( 'https://example.test/product/salt/' );
         Functions\when( 'get_queried_object' )->justReturn( null );
         Functions\when( 'get_term_link' )->justReturn( 'https://example.test/shop/' );
+        Functions\when( 'update_post_thumbnail_cache' )->justReturn( null );
         Functions\when( 'get_comments' )->justReturn( array( $comment ) );
         Functions\when( 'get_comment_meta' )->justReturn( '5' );
         Functions\when( 'get_comment_date' )->justReturn( '2026-01-01T00:00:00+00:00' );

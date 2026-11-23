@@ -308,14 +308,9 @@ class WooCommerce {
 
         $schema['offers'] = $this->build_offers_schema( $product, $permalink );
 
-        $review_count   = $product->get_review_count();
-        $average_rating = $product->get_average_rating();
-        if ( $review_count > 0 && $average_rating > 0 ) {
-            $schema['aggregateRating'] = array(
-                '@type'       => 'AggregateRating',
-                'ratingValue' => (float) $average_rating,
-                'reviewCount' => (int) $review_count,
-            );
+        $rating = $this->build_aggregate_rating( $product );
+        if ( ! empty( $rating ) ) {
+            $schema['aggregateRating'] = $rating;
 
             // Review text sits behind the password like the rest of the page.
             $reviews = ProtectedPost::is_protected( $post ) ? array() : $this->get_product_reviews( $post->ID, 10 );
@@ -362,6 +357,8 @@ class WooCommerce {
     /**
      * Build one Offer node for a product or variation.
      *
+     * A product on backorder is BackOrder, as in WooCommerce's own markup.
+     *
      * @since 1.0.0
      *
      * @param WC_Product $product WooCommerce product or variation.
@@ -373,14 +370,14 @@ class WooCommerce {
         $availability_map = array(
             'instock'     => 'https://schema.org/InStock',
             'outofstock'  => 'https://schema.org/OutOfStock',
-            'onbackorder' => 'https://schema.org/PreOrder',
+            'onbackorder' => 'https://schema.org/BackOrder',
         );
         $stock_status     = $product->get_stock_status();
 
         $offer = array(
             '@type'         => 'Offer',
             'price'         => (float) $product->get_price(),
-            'priceCurrency' => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD',
+            'priceCurrency' => self::get_currency(),
             'availability'  => isset( $availability_map[ $stock_status ] ) ? $availability_map[ $stock_status ] : 'https://schema.org/InStock',
             'url'           => $url,
         );
@@ -391,6 +388,47 @@ class WooCommerce {
         }
 
         return $offer;
+    }
+
+    /**
+     * Build the AggregateRating of a product from its reviews.
+     *
+     * Like WooCommerce's own markup, there is none while the store's review
+     * ratings are turned off.
+     *
+     * @since 1.0.0
+     *
+     * @param WC_Product $product WooCommerce product.
+     *
+     * @return array AggregateRating node, or an empty array when the product has no rated reviews or the store turned review ratings off.
+     */
+    private function build_aggregate_rating( $product ): array {
+        if ( function_exists( 'wc_review_ratings_enabled' ) && ! wc_review_ratings_enabled() ) {
+            return array();
+        }
+
+        $review_count   = (int) $product->get_review_count();
+        $average_rating = (float) $product->get_average_rating();
+        if ( $review_count < 1 || $average_rating <= 0 ) {
+            return array();
+        }
+
+        return array(
+            '@type'       => 'AggregateRating',
+            'ratingValue' => $average_rating,
+            'reviewCount' => $review_count,
+        );
+    }
+
+    /**
+     * Get the store currency for offers.
+     *
+     * @since 1.0.0
+     *
+     * @return string ISO 4217 currency code, USD when WooCommerce cannot say.
+     */
+    private static function get_currency(): string {
+        return function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
     }
 
     /**
@@ -441,9 +479,12 @@ class WooCommerce {
     /**
      * Build ItemList schema for shop/category pages.
      *
+     * Lists up to ten products of the current page, each as a Product item
+     * built by {@see WooCommerce::build_list_product()}.
+     *
      * @since 1.0.0
      *
-     * @return array
+     * @return array ItemList entity, or an empty array when the page lists no products.
      */
     private function build_product_list_schema(): array {
         global $wp_query;
@@ -452,6 +493,9 @@ class WooCommerce {
         if ( empty( $products ) ) {
             return array();
         }
+
+        // One query for the images of every listed product.
+        update_post_thumbnail_cache( $wp_query );
 
         $list_items = array();
         $position   = 1;
@@ -464,11 +508,7 @@ class WooCommerce {
             $list_items[] = array(
                 '@type'    => 'ListItem',
                 'position' => $position,
-                'item'     => array(
-                    '@type' => 'Product',
-                    'name'  => SchemaOutput::plain_text( $product_post->post_title ),
-                    'url'   => get_permalink( $product_post->ID ),
-                ),
+                'item'     => $this->build_list_product( $product_post ),
             );
 
             ++$position;
@@ -491,5 +531,67 @@ class WooCommerce {
             '@id'             => ( is_string( $page_url ) ? $page_url : '' ) . '#productlist',
             'itemListElement' => $list_items,
         );
+    }
+
+    /**
+     * Build the Product item of one product in the shop or archive ItemList.
+     *
+     * Google requires offers, review or aggregateRating on a Product, and
+     * its carousels need an image. So each item carries the product image,
+     * one Offer (an AggregateOffer with the lowest and highest variation
+     * price and the number of variations for a variable product) and the
+     * rating when the product has reviews. Review text and per-variation offers stay on the product
+     * page, keeping the list free of per-product comment and variation
+     * queries.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $product_post Product post.
+     *
+     * @return array Product item.
+     */
+    private function build_list_product( WP_Post $product_post ): array {
+        $permalink = get_permalink( $product_post->ID );
+
+        $item = array(
+            '@type' => 'Product',
+            'name'  => SchemaOutput::plain_text( $product_post->post_title ),
+            'url'   => $permalink,
+        );
+
+        $product = self::get_product( $product_post->ID );
+        if ( ! $product ) {
+            return $item;
+        }
+
+        $image_id  = $product->get_image_id();
+        $image_url = $image_id ? wp_get_attachment_url( $image_id ) : false;
+        if ( $image_url ) {
+            $item['image'] = $image_url;
+        }
+
+        if ( $product->is_type( 'variable' ) ) {
+            // WooCommerce caches these prices, one per purchasable variation.
+            $prices = $product->get_variation_prices();
+            $prices = isset( $prices['price'] ) && is_array( $prices['price'] ) ? $prices['price'] : array();
+            if ( ! empty( $prices ) ) {
+                $item['offers'] = array(
+                    '@type'         => 'AggregateOffer',
+                    'lowPrice'      => (float) min( $prices ),
+                    'highPrice'     => (float) max( $prices ),
+                    'offerCount'    => count( $prices ),
+                    'priceCurrency' => self::get_currency(),
+                );
+            }
+        } elseif ( '' !== (string) $product->get_price() ) {
+            $item['offers'] = $this->build_offer( $product, (string) $permalink );
+        }
+
+        $rating = $this->build_aggregate_rating( $product );
+        if ( ! empty( $rating ) ) {
+            $item['aggregateRating'] = $rating;
+        }
+
+        return $item;
     }
 }
