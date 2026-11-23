@@ -2,6 +2,7 @@
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\Services\DrawerAccess;
+use StatuteSeo\Services\ScoreSortQuery;
 use StatuteSeo\TrackedPostTypes;
 use WP_Query;
 
@@ -76,9 +77,16 @@ class PostListTableColumns {
     }
 
     /**
-     * Handle sorting by SEO score meta value.
+     * Sort the posts list by the stored SEO score, keeping unscored posts.
+     *
+     * Uses the sort the KB Articles app uses ({@see ScoreSortQuery}) instead
+     * of a top-level `meta_key`, which would drop the posts without a score.
+     *
+     * @since 1.0.0
      *
      * @param WP_Query $query Main query.
+     *
+     * @return void
      */
     public function handle_sort_by_score( WP_Query $query ): void {
         if ( ! is_admin() || ! $query->is_main_query() ) {
@@ -87,8 +95,12 @@ class PostListTableColumns {
         if ( self::COL_SCORE !== $query->get( 'orderby' ) ) {
             return;
         }
-        $query->set( 'meta_key', '_statute_seo_score' );
-        $query->set( 'orderby', 'meta_value_num' );
+        $args = ScoreSortQuery::apply(
+            array( 'meta_query' => $query->get( 'meta_query' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Sorting by the stored score; a meta filter already set is kept.
+            (string) $query->get( 'order' )
+        );
+        $query->set( 'meta_query', $args['meta_query'] );
+        $query->set( 'orderby', $args['orderby'] );
     }
 
     /**
@@ -211,9 +223,8 @@ class PostListTableColumns {
      * The chip is wrapped in a hydration container so the list-table-scores
      * JS entry can batch un-scored rows into a single REST call against
      * `/statute-seo/v1/checks/page`. Posts with a cached score render
-     * immediately (no flash); posts without one, or with one from an older
-     * audit engine version, start as the neutral "No data" chip and update
-     * asynchronously.
+     * immediately (no flash); posts without one start as the neutral "No data"
+     * chip and update asynchronously.
      *
      * @since 1.0.0
      *

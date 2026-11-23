@@ -60,8 +60,7 @@ class LazyEvaluationEngine {
      * Summarize the SEO check status for a single post.
      *
      * Callers must check that the current user may edit the post first,
-     * because this reads the audit and runs and saves one when none is cached
-     * or the cached one comes from an older audit engine version.
+     * because this reads the audit and runs and saves one when none is cached.
      *
      * @since 1.0.0
      *
@@ -80,8 +79,8 @@ class LazyEvaluationEngine {
      */
     private function summarize_for_post( int $post_id ): array {
         $audit = $this->read_cached_audit( $post_id );
-        if ( null === $audit || ! AuditMetaStore::is_current( $audit ) ) {
-            $audit = $this->run_and_persist( $post_id ) ?? $audit;
+        if ( null === $audit ) {
+            $audit = $this->run_and_persist( $post_id );
         }
 
         return $this->build_summary( $post_id, $audit );

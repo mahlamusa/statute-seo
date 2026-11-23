@@ -116,7 +116,7 @@ meta=$(wpp eval '
 $raw = get_post_meta(262, "_statute_seo_audit_data", true);
 $d = is_string($raw) ? json_decode($raw, true) : $raw;
 if (!is_array($d)) { echo "FAIL no audit_data"; exit; }
-echo "OK score=".$d["score"]." engine=".$d["engine_version"]." sections=".count($d["criteria"]);
+echo "OK score=".$d["score"]." sections=".count($d["criteria"]);
 ' 2>&1 | tail -1)
 
 [[ "$meta" == "OK score="* ]] || fail "Post meta read failed: $meta"

@@ -204,6 +204,36 @@ describe('audit', () => {
         expect(onQueued).not.toHaveBeenCalled()
     })
 
+    it('keeps the queued count when a later batch fails, and counts that batch as failed', async () => {
+        install()
+        const ids = Array.from({ length: AUDIT_BATCH * 2 + 5 }, (_, i) => i + 1)
+        const serverError = Object.assign(new Error('Internal Server Error'), { status: 500 })
+        api.bulkAuditPosts
+            .mockImplementationOnce(async (batch) => ({ queued: batch.length, skipped: 0 }))
+            .mockRejectedValueOnce(serverError)
+            .mockImplementationOnce(async (batch) => ({ queued: batch.length, skipped: 0 }))
+        const onQueued = vi.fn()
+
+        await requestBulk('audit', ids, onQueued)
+
+        expect(api.bulkAuditPosts).toHaveBeenCalledTimes(3)
+        expect(message.success).not.toHaveBeenCalled()
+        expect(message.warning).toHaveBeenCalledWith(`${AUDIT_BATCH + 5} posts queued for SEO audit. ${AUDIT_BATCH} posts could not be queued for SEO audit.`)
+        expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects with the first error when every batch fails', async () => {
+        install()
+        const ids = Array.from({ length: AUDIT_BATCH + 1 }, (_, i) => i + 1)
+        api.bulkAuditPosts.mockRejectedValueOnce(new Error('First')).mockRejectedValueOnce(new Error('Second'))
+        const onQueued = vi.fn()
+
+        await expect(requestBulk('audit', ids, onQueued)).rejects.toThrow('First')
+        expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
+        expect(message.warning).not.toHaveBeenCalled()
+        expect(onQueued).not.toHaveBeenCalled()
+    })
+
     it('reports the posts the user may not edit as skipped', async () => {
         install()
         api.bulkAuditPosts.mockResolvedValue({ queued: 2, skipped: 1 })
@@ -283,6 +313,10 @@ describe('auditNotice', () => {
     it('says how many were queued and how many were skipped', () => {
         expect(auditNotice(1, 0)).toBe('1 post queued for SEO audit.')
         expect(auditNotice(3, 2)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them.')
+    })
+
+    it('says how many could not be queued', () => {
+        expect(auditNotice(3, 2, 1)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them. 1 post could not be queued for SEO audit.')
     })
 })
 

@@ -169,7 +169,8 @@ class ArticleSeoFilterTest extends LicensioKbTestCase {
         $clause  = SeoFilterQuery::clause( 'missing_meta' );
 
         $filter_first = $sort->sort( $filter->narrow( array(), $filters ), $filters, $request );
-        $score        = $sort->sort( array(), $filters, $request )['meta_query'];
+        // Alone, the sort nests its score group as the only meta query entry.
+        $score = $sort->sort( array(), $filters, $request )['meta_query'][0];
 
         $this->assertSame(
             array(
@@ -185,7 +186,7 @@ class ArticleSeoFilterTest extends LicensioKbTestCase {
         $this->assertSame(
             array(
                 'relation' => 'AND',
-                $score,
+                array( $score ),
                 $clause,
             ),
             $sort_first['meta_query']

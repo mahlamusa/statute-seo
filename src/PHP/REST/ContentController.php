@@ -395,7 +395,6 @@ class ContentController {
                 'criteria'       => $criteria,
                 'scoreBreakdown' => $breakdown,
                 'auditedAt'      => $audited_at,
-                'engineVersion'  => isset( $audit_data['engine_version'] ) ? $audit_data['engine_version'] : '',
                 'seoTitle'       => get_post_meta( $post_id, '_statute_seo_title', true ),
                 'metaDesc'       => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
                 'keywords'       => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),

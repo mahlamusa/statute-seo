@@ -46,6 +46,25 @@ final class SeoIssueCounts {
     }
 
     /**
+     * Number of published posts of the given types that match one filter key.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, string> $post_types Post type slugs.
+     * @param string             $key        Filter key.
+     *
+     * @return int Matching posts over all the given types.
+     */
+    public static function total( array $post_types, string $key ): int {
+        $total = 0;
+        foreach ( $post_types as $post_type ) {
+            $total += self::count( $post_type, $key );
+        }
+
+        return $total;
+    }
+
+    /**
      * Number of published posts of the given types.
      *
      * @since 1.0.0

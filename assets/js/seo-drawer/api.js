@@ -122,7 +122,7 @@ export async function fetchPostScore(postId) {
  *
  * @param {number} postId    Post ID.
  * @param {Object} overrides Map of post-meta keys to draft values.
- * @returns {Promise<Object>} Audit-data shape: { score, criteria, score_breakdown, audited_at, engine_version }.
+ * @returns {Promise<Object>} Audit-data shape: { score, criteria, score_breakdown, audited_at }.
  */
 export async function previewAudit(postId, overrides) {
     const res = await fetch(`${restUrl()}posts/${postId}/audit-preview`, {

@@ -47,7 +47,9 @@ final class AuditJobHandler {
      * Handle a completed AI audit webhook payload.
      *
      * Maps the cloud checklist to criteria, merges with existing on-site audit
-     * data, and writes back to post meta.
+     * data, and writes back to post meta. A payload without a numeric score
+     * leaves the stored score as it is, so a post with no score stays
+     * unscored instead of showing 0.
      *
      * @since 1.0.0
      *
@@ -74,15 +76,18 @@ final class AuditJobHandler {
         $merged_criteria = self::merge_criteria( $existing, $ai_criteria );
 
         $score = self::extract_score( $payload );
-
-        $audit_data['score']      = $score;
+        if ( null !== $score ) {
+            $audit_data['score'] = $score;
+        }
         $audit_data['criteria']   = $merged_criteria;
         $audit_data['audited_at'] = isset( $audit_data['audited_at'] ) ? $audit_data['audited_at'] : time();
 
         // Stored as slashed JSON like the other audit writers, since the meta is a
         // string and update_post_meta() unslashes what it is given.
         update_post_meta( $post_id, '_statute_seo_audit_data', wp_slash( wp_json_encode( $audit_data ) ) );
-        update_post_meta( $post_id, '_statute_seo_score', $score );
+        if ( null !== $score ) {
+            update_post_meta( $post_id, '_statute_seo_score', $score );
+        }
     }
 
     /**
@@ -172,20 +177,21 @@ final class AuditJobHandler {
     /**
      * Extract a score percent from the webhook payload.
      *
-     * Falls back to 0 when no score is present.
+     * Returns null when no numeric score is present, so the caller writes no score.
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $payload Raw webhook payload.
      *
-     * @return int Score between 0 and 100.
+     * @return int|null Score between 0 and 100, or null when the payload has none.
      */
-    private static function extract_score( array $payload ): int {
+    private static function extract_score( array $payload ): ?int {
         foreach ( array( 'technical_audit', 'content_audit' ) as $root ) {
-            if ( ! empty( $payload[ $root ]['seo_score']['score_percent'] ) ) {
-                return max( 0, min( 100, (int) $payload[ $root ]['seo_score']['score_percent'] ) );
+            $percent = $payload[ $root ]['seo_score']['score_percent'] ?? null;
+            if ( is_numeric( $percent ) ) {
+                return max( 0, min( 100, (int) $percent ) );
             }
         }
-        return 0;
+        return null;
     }
 }

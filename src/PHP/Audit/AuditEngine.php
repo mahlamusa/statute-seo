@@ -16,7 +16,6 @@ defined( 'ABSPATH' ) || exit;
  *      'score'           => 0-100 weighted score,
  *      'criteria'        => [ section => [ {id, label, status, message, weight}, ... ], ... ],
  *      'audited_at'      => unix timestamp,
- *      'engine_version' => '1.0.1',
  *      'score_breakdown' => [
  *          'by_section'   => [ section => 0-100, ... ],
  *          'total_weight' => float,
@@ -31,19 +30,6 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 final class AuditEngine {
-
-    /**
-     * Engine version, written into every audit-data row.
-     *
-     * Raise it when a change makes stored audits score differently, so the
-     * post list re-audits each post with an older version the next time it
-     * shows the post.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const ENGINE_VERSION = '1.0.1';
 
     /**
      * Default criterion class names (FQCN, used here only as registry keys; resolved with `use` imports).
@@ -125,7 +111,7 @@ final class AuditEngine {
      *
      * @param int $post_id Post ID to audit.
      *
-     * @return array{error?: string, score?: int, criteria?: array, audited_at?: int, engine_version?: string, score_breakdown?: array} Audit result or error.
+     * @return array{error?: string, score?: int, criteria?: array, audited_at?: int, score_breakdown?: array} Audit result or error.
      */
     public function run_quick_audit( int $post_id ): array {
         $post = get_post( $post_id );
@@ -151,7 +137,6 @@ final class AuditEngine {
             'score'           => $score,
             'criteria'        => $by_section,
             'audited_at'      => time(),
-            'engine_version'  => self::ENGINE_VERSION,
             'score_breakdown' => $breakdown,
         );
     }

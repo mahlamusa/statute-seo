@@ -90,9 +90,9 @@ class ScoreChipRenderer {
      * Compute the displayable score for an object.
      *
      * Posts have a 0-100 weighted audit score persisted by AuditEngine via
-     * `_statute_seo_score` meta. A score from an older audit engine version
-     * counts as none, so the lists audit the post again through the lazy
-     * checks. Users and terms have no audit engine, so
+     * `_statute_seo_score` meta. A post with no stored audit has no score
+     * yet, so the lists audit it through the lazy checks. Users and terms
+     * have no audit engine, so
      * we surface a simple meta-completeness percentage instead: 100% when
      * both SEO title and meta description are set, 50% when only one is
      * set, 0% when neither.
@@ -108,7 +108,7 @@ class ScoreChipRenderer {
         if ( 'post' === $type ) {
             $raw   = get_post_meta( $object_id, '_statute_seo_score', true );
             $audit = AuditMetaStore::read( $object_id );
-            if ( ! is_numeric( $raw ) || null === $audit || ! AuditMetaStore::is_current( $audit ) ) {
+            if ( ! is_numeric( $raw ) || null === $audit ) {
                 return null;
             }
             return max( 0, min( 100, (int) $raw ) );

@@ -27,8 +27,11 @@ class ScoreHistoryService {
     /**
      * Record (or update) today's snapshot.
      *
-     * Computes site-wide SEO stats using direct DB queries against tracked
-     * post types, then persists the snapshot into the rolling history option.
+     * Computes site-wide SEO stats for the tracked post types: the average
+     * score from a direct DB query, and the missing meta and low score counts
+     * from {@see SeoIssueCounts}, so the Trends chart counts the same posts as
+     * the Dashboard cards. The snapshot is then persisted into the rolling
+     * history option.
      * The stats are cached until a post or post meta changes.
      *
      * @since 1.0.0
@@ -55,25 +58,17 @@ class ScoreHistoryService {
                   AND m.meta_key = '_statute_seo_score'";
             $rows         = $wpdb->get_results( $wpdb->prepare( $query_scores, ...$tracked ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery -- Dynamic IN; cached in the object cache.
 
-            $scores    = array();
-            $low_score = 0;
+            $scores = array();
             foreach ( $rows as $row ) {
-                $s        = (int) $row->score;
-                $scores[] = $s;
-                if ( $s < 40 ) {
-                    ++$low_score;
-                }
+                $scores[] = (int) $row->score;
             }
+
             $posts_audited = count( $scores );
             $avg_score     = $posts_audited ? (int) round( array_sum( $scores ) / $posts_audited ) : 0;
 
-            // Missing meta query — Dynamic IN clause: $in_clause holds only %s placeholders, safe to interpolate.
-            $query_missing = "SELECT COUNT(*) FROM {$wpdb->posts} p
-                LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_statute_seo_meta_description'
-                WHERE p.post_type IN ({$in_clause})
-                  AND p.post_status = 'publish'
-                  AND ( m.meta_value IS NULL OR m.meta_value = '' )";
-            $missing_meta  = (int) $wpdb->get_var( $wpdb->prepare( $query_missing, ...$tracked ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery -- Dynamic IN; cached in the object cache.
+            // The issue counts run the queries the Dashboard cards and their fix links run.
+            $missing_meta = SeoIssueCounts::total( $tracked, 'missing_meta' );
+            $low_score    = SeoIssueCounts::total( $tracked, 'low_score' );
 
             $stats = array(
                 'avg_score'     => $avg_score,
