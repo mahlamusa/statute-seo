@@ -27,6 +27,15 @@ use WP_User;
 class OpenGraphOutputTest extends TestCase {
 
     /**
+     * Whether the stubbed request is the WooCommerce shop.
+     *
+     * @since 1.0.0
+     *
+     * @var bool
+     */
+    private bool $is_shop = false;
+
+    /**
      * Set up Brain\Monkey and a latest-posts front page request.
      *
      * @return void
@@ -83,6 +92,7 @@ class OpenGraphOutputTest extends TestCase {
 
         $woocommerce = Mockery::mock( 'alias:\StatuteSeo\Frontend\WooCommerce' );
         $woocommerce->shouldReceive( 'is_product_page' )->andReturn( false );
+        $woocommerce->shouldReceive( 'is_shop_page' )->andReturn( $this->is_shop );
     }
 
     /**
@@ -413,6 +423,26 @@ class OpenGraphOutputTest extends TestCase {
         );
 
         $this->assertSame( 'https://example.com/shop/', $this->build_tags()['og:url'] );
+    }
+
+    /**
+     * A custom canonical set on the shop page is the og:url on every page, like the canonical.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_shop_custom_canonical_is_og_url(): void {
+        $this->is_shop = true;
+        $this->stub_archive_request( 'is_post_type_archive', 2, array( 'product' ) );
+        Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/shop/' );
+        Functions\when( 'wc_get_page_id' )->justReturn( 7 );
+        Functions\expect( 'get_post_meta' )->with( 7, '_statute_seo_canonical_url', true )->andReturn( 'https://example.com/store/' );
+
+        $this->assertSame( 'https://example.com/store/', $this->build_tags()['og:url'] );
     }
 
     /**

@@ -13,7 +13,9 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use ReflectionProperty;
 use StatuteSeo\Frontend\MetaOutput;
+use StatuteSeo\Frontend\WooCommerce;
 use WP_Post;
 use WP_User;
 
@@ -974,12 +976,21 @@ class MetaOutputTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param int  $paged     Current page number, 0 on page 1.
-     * @param bool $is_search Whether the request is a search on the post type.
+     * @param int    $paged     Current page number, 0 on page 1.
+     * @param bool   $is_search Whether the request is a search on the post type.
+     * @param string $custom    Custom canonical URL stored on the shop page, or empty.
      *
      * @return string Printed canonical markup.
      */
-    private function render_post_type_archive_canonical( int $paged, bool $is_search = false ): string {
+    private function render_post_type_archive_canonical( int $paged, bool $is_search = false, string $custom = '' ): string {
+        ( new ReflectionProperty( WooCommerce::class, 'enabled' ) )->setValue( null, true );
+        Functions\when( 'is_shop' )->justReturn( true );
+        Functions\when( 'wc_get_page_id' )->justReturn( 7 );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) use ( $custom ) {
+                return 7 === $post_id && '_statute_seo_canonical_url' === $key ? $custom : '';
+            }
+        );
         Functions\when( 'is_front_page' )->justReturn( false );
         foreach ( array( 'is_singular', 'is_category', 'is_tag', 'is_tax', 'is_author' ) as $tag ) {
             Functions\when( $tag )->justReturn( false );
@@ -993,7 +1004,11 @@ class MetaOutputTest extends TestCase {
             }
         );
         Functions\when( 'get_queried_object' )->justReturn( new WP_Post() );
-        Functions\expect( 'get_post_type_archive_link' )->with( 'product' )->andReturn( 'https://example.com/shop/' );
+        Functions\when( 'get_post_type_archive_link' )->alias(
+            static function ( $post_type ) {
+                return 'product' === $post_type ? 'https://example.com/shop/' : false;
+            }
+        );
         Functions\when( 'trailingslashit' )->alias(
             function ( $value ) {
                 return rtrim( $value, '/' ) . '/';
@@ -1051,6 +1066,27 @@ class MetaOutputTest extends TestCase {
         $this->assertSame(
             '<link rel="canonical" href="https://example.com/shop/page/2/" />' . "\n",
             $this->render_post_type_archive_canonical( 2 )
+        );
+    }
+
+    /**
+     * A custom canonical set on the shop page wins on every page of the shop.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_shop_custom_canonical_wins_on_every_page(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/store/" />' . "\n",
+            $this->render_post_type_archive_canonical( 0, false, 'https://example.com/store/' )
+        );
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/store/" />' . "\n",
+            $this->render_post_type_archive_canonical( 2, false, 'https://example.com/store/' )
         );
     }
 
