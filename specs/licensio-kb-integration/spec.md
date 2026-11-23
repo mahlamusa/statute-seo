@@ -1,6 +1,8 @@
 # Statute SEO for Licensio Knowledge Base - Technical Specification
 
-Status: ready for implementation. Interview held 2026-11-20.
+Status: implemented. Phases 1 to 5 (the Statute SEO side) are done. KB 1.1.0,
+which ships the extension API (phases 2 and 3), is released separately as a
+KB repo task. Interview held 2026-11-20; spec updated 2026-11-23.
 Issues: statute-seo #455 (phase 1), #456 (phases 4 and 5); licensio-knowledge-base #151 (phases 2 and 3, milestone 1.1.0).
 Repos: `conflated-solutions/statute-seo` (this spec) and `mahlamusa/licensio-knowledge-base`
 (the extension API part is copied to `specs/002-extension-api/spec.md` there).
@@ -65,9 +67,10 @@ Why, from the code:
 - No Statute SEO module toggle. The integration is automatic.
 - KB front-end SEO (meta, OpenGraph, Twitter, schema, breadcrumbs, archives,
   search) is in scope since 20 November 2026, but through its own `licensio_kb`
-  front-end module and issues (#466 scaffold, #1, #467, #468), not through the
-  KB extension API. See those issues for the requirements. Sitemaps and llms.txt
-  stay out of scope.
+  front-end module and issues (#466 scaffold, #1, #467, #468, #470 FAQPage), not
+  through the KB extension API. See those issues for the requirements. KB search
+  pages get the noindex every search page gets, as in WordPress core; there is
+  no KB setting for it (#468). Sitemaps and llms.txt stay out of scope.
 
 ## Decisions (from the interview)
 
@@ -77,7 +80,7 @@ Why, from the code:
 | Tracking | `licensio_article` joins the tracked defaults when KB is active and the owner has not saved a list. A saved list always wins. |
 | Scope | Articles: columns, bulk actions, filters, drawer triggers. Categories and Tags: SEO column and drawer trigger. |
 | KB timing | API in KB 1.1.0, after KB 1.0.0 is approved. |
-| KB 1.0.0 sites | Require KB 1.1.0 (decided 21 November 2026). Fix links use the plain core URL `edit.php?post_type=licensio_article&seo_filter=<key>`; KB 1.1.0 maps it into its app (KB #154), and on KB 1.0.0 it lands unfiltered. The original `action=-1` fallback does not work, because KB 1.0.0 treats `-1` as no action and still redirects. |
+| KB 1.0.0 sites | Require KB 1.1.0 (decided 21 November 2026). Fix links use the plain core URL `edit.php?post_type=<type>&post_status=publish&seo_filter=<key>`, on the published status because the Dashboard counts published content only (`SeoIssueCounts`). KB 1.1.0 maps it into its app (KB #154), and on KB 1.0.0 it lands unfiltered. There is no classic list fallback for KB 1.0.0: the original `action=-1` link does not work, because KB 1.0.0 treats `-1` as no action and still redirects. |
 | Switch | Automatic when KB is active; no module toggle. |
 | Filter UI | A dropdown in the KB filter bar, preselected by fix links, clearable. |
 | Bulk UX | The extension owns progress and results (Statute SEO's existing dialogs and notices); KB passes the selected IDs and refreshes rows when asked. |
@@ -121,8 +124,13 @@ filtered to the affected articles.
   title and description, focus keyword and schema type, internal and external
   link counts.
 - SEO Score is sortable.
-- Users without the Statute SEO optimizer capability see the columns read-only
-  (no drawer trigger), the same as on the Posts list.
+- The score chip opens the drawer only for users who may edit the article
+  (`edit_post`) and have the Content Optimizer capability or `manage_options`,
+  the `DrawerAccess` rule the Posts list uses (#509). Everyone else sees the
+  columns read-only, with no drawer trigger.
+- The "Edit SEO" row action is declared with the `statute_seo_ai_actions` meta
+  capability (Content Optimizer or `manage_options`), and the script hides it on
+  rows the user may not edit.
 
 ### US4: SEO bulk actions in the KB Articles app
 - The KB bulk bar lists Optimize SEO, Generate SEO titles and descriptions and Run
@@ -131,8 +139,11 @@ filtered to the affected articles.
 - Optimize SEO opens the same optimize scope dialog as on the Posts list.
 - Generate SEO titles and descriptions opens the same dialog (or the Connect
   dialog when the site is not connected) and the review flow.
-- Run SEO Audit queues one audit job per selected article and shows the same
-  notice text as the Posts list.
+- Run SEO Audit queues one audit job per selected article through
+  `POST statute-seo/v1/posts/bulk-audit` and shows the same notice text as the
+  Posts list. Articles the user may not edit are skipped and counted in the
+  notice, not refused (#490); the request is refused only when the user may
+  edit none of them.
 - After any of them finishes or is queued, the affected rows refresh.
 
 ### US5: SEO filter in the KB Articles app
@@ -155,8 +166,10 @@ filtered to the affected articles.
 ### US8: Other plugins can extend the KB apps
 - The KB extension API is documented in KB's developer docs, with a minimal
   example plugin in the docs.
-- A plugin can add columns, filters, bulk actions and row actions to each of the
-  three apps without touching KB code.
+- A plugin can add columns and row actions to each of the three apps, and
+  filters and bulk actions to the Articles app, without touching KB code. The
+  Categories and Tags apps show no filters or bulk actions, and the registry
+  refuses them there.
 
 ## Technical Architecture
 
@@ -177,9 +190,12 @@ filtered to the affected articles.
     column key, default end), `capability` (optional).
   - `add_filter( $screen, $key, array $args )`: `label`, `options`
     (value => label), `query_arg` (the URL arg core screens use, for example
-    `seo_filter`, so the redirect can map it).
+    `seo_filter`, so the redirect can map it). Articles only.
   - `add_bulk_action( $screen, $key, array $args )`: `label`, `capability`.
+    Articles only.
   - `add_row_action( $screen, $key, array $args )`: `label`, `capability`.
+  - Filters and bulk actions on `categories` or `tags` are refused with
+    `_doing_it_wrong()`.
 - The registry is localised into each app's config (`window.licensioKbArticles`,
   and the categories and tags equivalents) under `extensions`, filtered by the
   current user's capabilities.
@@ -229,28 +245,43 @@ filtered to the affected articles.
 ### Part B: Statute SEO integration
 
 #### Tracking
-- `TrackedPostTypes`: when KB is active (`post_type_exists( 'licensio_article' )`
-  after init) and the stored list is the untouched default, `get()` adds
-  `licensio_article`. `get_raw()` (pre-init) also adds it when KB's main class or
-  constant is defined, so list table hooks register for it. The settings field
+- `TrackedPostTypes::defaults()` adds `licensio_article` while the
+  `LICENSIO_KB_VERSION` constant is defined (KB defines it when its main file
+  loads), so `get()` and the pre-init `get_raw()` give the same answer and list
+  table hooks register for it. A saved list always wins. The settings field
   default reflects the same list.
+- The integration itself is active only when `LICENSIO_KB_EXTENSIONS_API >= 1`
+  and `licensio_article` is tracked (`LicensioKbIntegration::is_active()`).
+- The Categories and Tags apps get Statute SEO only when their taxonomy
+  (`licensio_category`, `licensio_tag`) is public, as for core term screens
+  (`TermScreens::with_seo()`).
 - Impact check required: the queue, scores, audit, sitemap, link counter, broken
   link scan, llms.txt and instant indexing all read this list.
 
 #### Link targets
-- New `src/PHP/Integrations/LicensioKb/ListUrls.php`: builds the list URL for a
+- `src/PHP/Integrations/LicensioKb/ListUrls.php` builds the list URL for a
   tracked post type and an `seo_filter` key:
-  - Every type, KB articles included: `edit.php?post_type=<type>&seo_filter=<key>`.
-    On KB 1.1.0+ KB's redirect maps the registered `seo_filter` query arg into
-    its Articles app (KB #154); on KB 1.0.0 the link lands unfiltered. There is
-    no version branching.
-- The admin config exposes these per tracked type (`listUrls`), and
-  `Dashboard.vue` `fixUrl()` uses them instead of building the URL itself.
+  - Every type, KB articles included:
+    `edit.php?post_type=<type>&post_status=publish&seo_filter=<key>`. The
+    Dashboard counts published content only (`SeoIssueCounts`, with
+    `SeoFilterQuery::STATUS`), so the list shows the number the Dashboard
+    showed. On KB 1.1.0+ KB's redirect maps the registered `seo_filter` query
+    arg into its Articles app (KB #154); on KB 1.0.0 the link lands unfiltered.
+    There is no version branching.
+- The admin config exposes these per tracked type (`listUrls`). Each Dashboard
+  action card shows one Fix link per tracked type with matches, with that
+  type's count, built by `assets/js/pages/dashboard/fixLinks.js` from
+  `listUrls` and the per-type counts (#492).
 
 #### Shared SEO filter query
-- Move the meta query for each `seo_filter` key out of `PostListFilters` into a
-  service (`src/PHP/Services/SeoFilterQuery.php`) used by both `PostListFilters`
-  and the KB query args filter, so both lists filter identically.
+- The meta query for each `seo_filter` key lives in
+  `src/PHP/Services/SeoFilterQuery.php`, used by `PostListFilters`, the KB SEO
+  filter and the Dashboard counts (`SeoIssueCounts`), so the lists and the
+  counts agree.
+- The sort by SEO score lives in `src/PHP/Services/ScoreSortQuery.php`, used by
+  the Posts list (`PostListTableColumns::handle_sort_by_score()`) and the KB
+  Articles app. It sorts by the one stored score and keeps posts without a
+  score.
 
 #### KB 1.1.0 integration (only when `LICENSIO_KB_EXTENSIONS_API >= 1`)
 - `src/PHP/Integrations/LicensioKb/LicensioKbIntegration.php`: registers on
@@ -262,27 +293,39 @@ filtered to the affected articles.
     `statute-seo/optimize`, `statute-seo/meta`, `statute-seo/audit` with the
     `BulkActions` capability rules; row action `statute-seo/edit` ("Edit SEO").
   - Categories and Tags: column `statute-seo/seo` and row action
-    `statute-seo/edit`, when the taxonomy has Statute SEO term meta.
+    `statute-seo/edit`, when the taxonomy is public (`TermScreens`).
+  - The declarations live in `ArticleColumns.php`, `ArticleSeoFilter.php`,
+    `ArticleBulkActions.php`, `ArticleRowAction.php`, `TermColumns.php` and
+    `TermRowAction.php`.
 - `ArticleExtensionData.php`: fills `licensio_kb_article_extension_data_batch`
-  from the same sources as `PostListTableColumns`, `ScoreChipRenderer` and
-  `LinkCountColumn` (one meta query per page; no per-row queries).
-- `ArticleQueryArgs.php`: maps `ext_filters['statute-seo/seo']` through
-  `SeoFilterQuery`, and `orderby=statute-seo/score` to the score meta sort used by
-  `PostListTableColumns::handle_sort_by_score()`.
-- Bulk audit: `BulkActions` queues `RunAuditJob` from a list table handler. Add a
-  thin REST route (or reuse an existing one in `SiteAuditController`) that takes
-  post IDs, checks the same capability and queues the same jobs, so the KB bulk
-  action can call it.
-- Assets: on `licensio_kb_enqueue_app_extensions`, enqueue the SEO drawer bundle
-  (the same one core list screens get) and a new entry
-  `assets/js/integrations/licensio-kb.js` that:
-  - mounts `ScoreChip` and the title, desc, details and links cells into the
-    column containers;
-  - runs bulk actions through the existing `openBulkOptimize( ids )` /
-    `openBulkMeta( ids )` / the bulk audit route, then `ctx.refresh( ids )`;
-  - dispatches `statute-seo:open` `{ id, type: 'post' | 'term' }` for the
-    score chip and row actions;
-  - listens for `statute-seo:saved` and calls `ctx.refresh( [ id ] )`.
+  from the same sources as the Posts list columns (`PostSeoColumnValues` and
+  `ScoreChipRenderer`), with one meta query per page and no per-row queries.
+  `TermExtensionData.php` does the same for the term apps.
+- `ArticleSeoFilter.php`: maps `ext_filters['statute-seo/seo']` through
+  `SeoFilterQuery` on `licensio_kb_articles_query_args`.
+- `ArticleScoreSort.php`: maps `orderby=statute-seo/score` to `ScoreSortQuery`
+  on the same filter.
+- Bulk audit: `src/PHP/REST/BulkAuditController.php` adds
+  `POST statute-seo/v1/posts/bulk-audit` (at most 100 IDs per request). It
+  queues the same jobs as the Posts list action (`BulkAuditService`) for the
+  tracked posts the user may edit, counts the rest as skipped, and refuses the
+  request only when the user may edit none of them.
+- Assets: `LicensioKbAssets.php`, on `licensio_kb_enqueue_app_extensions`,
+  enqueues the SEO drawer bundle (the same one core list screens get) and the
+  entry `assets/js/integrations/licensio-kb.js`, built as an IIFE. Its modules:
+  - `articleColumns.js` builds the score chip and the title, desc, details and
+    links cells with DOM calls and text nodes, in the markup of the Posts list
+    chip (`ScoreChipRenderer`); `termColumns.js` does the same for the term
+    SEO column;
+  - `articleBulkActions.js` dispatches the cancelable `statute-seo:bulk` event
+    with `{ action, ids, onQueued }`. The drawer app
+    (`seo-drawer/triggers/hostBulk.js`) opens the Posts list optimize or bulk
+    titles and descriptions dialog, or queues the audits in batches through
+    the bulk audit route, and the rows then refresh with `ctx.refresh( ids )`.
+    `articleBulkBanner.js` shows the bulk progress banner;
+  - `drawerBridge.js` dispatches `statute-seo:open` `{ id, type: 'post' | 'term' }`
+    for the score chip and row actions, and listens for `statute-seo:saved` to
+    call `ctx.refresh( [ id ] )`.
 - Drawer styles: the KB apps mount outside `.statute-seo-app-container`; check
   every component used in cells renders correctly under
   `#statute-seo-drawer-root` and the KB app root (the score chip fix in #453 is
@@ -341,13 +384,14 @@ Each phase is shippable and tested before the next.
 
 - **Statute SEO PHPUnit:**
   - `TrackedPostTypes` defaults with and without KB, and with a saved list.
-  - `ListUrls` for every branch.
+  - `ListUrls`: the published-status URL for each tracked type and filter key.
   - `SeoFilterQuery` keys.
-  - The data provider (query count, capability), the query args mapping and the
-    bulk audit route (capability, queued jobs).
+  - The data provider (query count, capability), the SEO filter and score sort
+    mapping, and the bulk audit route (capability, queued and skipped counts).
 - **Statute SEO Vitest:** `licensio-kb.js` registers the expected handlers;
-  bulk actions call the existing dialogs; `statute-seo:saved` triggers
-  `refresh`.
+  bulk actions dispatch `statute-seo:bulk` and the drawer app opens the
+  existing dialogs; `statute-seo:saved` triggers `refresh`; the Dashboard Fix
+  links (`fixLinks.js`).
 - **KB PHPUnit:**
   - Registry validation.
   - Capability filtering in localisation.
@@ -358,12 +402,12 @@ Each phase is shippable and tested before the next.
 - **KB Playwright:** the example extension's column, filter, bulk action and row
   action in all three apps.
 - **Manual, both plugins on an echowp site:**
-  - KB 1.0.0 + Statute SEO: US1 and US2 through the classic fallback.
   - KB 1.1.0 + Statute SEO: US1 to US7, plus KB's classic screens setting on.
   - Statute SEO deactivated: the KB apps have no leftover columns, and saved
     preferences still load.
 
 ## Open Questions
 
-- Whether `SiteAuditController` already has a route that queues per-post audits
-  for given IDs; if so, reuse it instead of adding one (to confirm in phase 4).
+None. The bulk audit question is closed: `SiteAuditController` had no route
+that queues audits for given post IDs, so phase 4 added
+`POST statute-seo/v1/posts/bulk-audit` (`BulkAuditController`).
