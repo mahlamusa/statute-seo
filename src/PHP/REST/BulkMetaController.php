@@ -16,6 +16,7 @@ use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\BulkMeta\SuggestionRecheck;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\TrackedPostTypes;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -352,7 +353,7 @@ class BulkMetaController {
      * @return bool True when allowed.
      */
     public function check_permission(): bool {
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        return DrawerAccess::can_optimize();
     }
 
     /**

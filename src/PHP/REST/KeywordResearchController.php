@@ -11,6 +11,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\Jobs\UserJobStatus;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\KeywordResearch\KeywordResearchService;
 use StatuteSeo\Services\KeywordResearch\KeywordResearchStore;
 use WP_REST_Request;
@@ -82,7 +83,7 @@ class KeywordResearchController {
      * @return bool True when the user has the Content Optimizer capability or can manage options.
      */
     public function check_permission(): bool {
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        return DrawerAccess::can_optimize();
     }
 
     /**

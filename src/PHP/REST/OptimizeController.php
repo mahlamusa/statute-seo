@@ -20,6 +20,7 @@ use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\BulkCancelService;
 use StatuteSeo\Services\BulkOptimizeService;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\PostAccess;
 use WP_Error;
 use WP_REST_Request;
@@ -349,7 +350,7 @@ class OptimizeController {
      * @return true|WP_Error True when allowed, else a 403 error saying who can.
      */
     public function check_permission( WP_REST_Request $request ): bool|WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        if ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ) {
+        if ( DrawerAccess::can_optimize() ) {
             return true;
         }
 

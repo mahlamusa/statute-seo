@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Writing\ArticleDrafts;
 use WP_Error;
 use WP_REST_Request;
@@ -101,7 +102,7 @@ class ArticleDraftController {
     public function check_permission( WP_REST_Request $request ): bool {
         $post_id = (int) $request->get_param( 'id' );
 
-        return ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) )
+        return DrawerAccess::can_optimize()
             && $post_id > 0
             && current_user_can( 'edit_post', $post_id );
     }

@@ -8,7 +8,7 @@ order: 1
 excerpt: What each part of the Statute SEO dashboard tells you, from the site-wide score and content counts to action items, trends, AI shortcuts and your lowest-scoring pages.
 plan: free
 screenshots: [dashboard--dashboard-overview--01-full.png, dashboard--dashboard-overview--02-hero.png, dashboard--dashboard-overview--03-pages-table.png, dashboard--dashboard-overview--04-not-connected-ai-card.png]
-updated: 2026-11-17
+updated: 2026-11-23
 ---
 
 **Statute SEO > Dashboard** is your SEO overview. It answers three questions: how healthy is the site overall, what should I fix next, and is it getting better? Open it once a week.
@@ -57,7 +57,7 @@ These two cards are about Statute Cloud.
   - **Optimize low-score posts**: sends published posts scoring under 40 to AI Optimize, up to the 50 newest per run, at 2 to 10 credits a post. The button is greyed out when no post scores under 40. See [Optimize many posts at once](../ai-tools/03-bulk-optimize.md).
   - **All AI tools** opens **Statute SEO > AI**.
 
-  **Write missing descriptions** and **All AI tools** lead to the AI tools on the AI page, so they show only to users with the Settings permission.
+  **Write missing descriptions** and **All AI tools** lead to the AI tools on the AI page. They show to users with the Settings permission and to users with the **Content Optimizer** permission, who find the tools on the **Tools** tab.
 
 Each button shows its cost in credits and your balance before you click.
 

@@ -17,6 +17,7 @@ use StatuteSeo\Cloud\OgImage\OgImagePreviewService;
 use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Cloud\OgImage\OgImageTemplate;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Writing\ImageContextBuilder;
 use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Writing\ImageSideloader;
@@ -203,7 +204,7 @@ class OgImageController {
      */
     public function can_make_background( WP_REST_Request $request ): bool|WP_Error {
         $allowed = $this->can_generate( $request );
-        if ( true === $allowed && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ) ) {
+        if ( true === $allowed && DrawerAccess::can_optimize() ) {
             return true;
         }
 

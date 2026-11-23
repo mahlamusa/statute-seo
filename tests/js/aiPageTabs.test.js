@@ -24,6 +24,21 @@ describe('aiPageTabs', () => {
         expect(keys({ canManageAi: true, canWrite: false, canManageVoices: false, writerOn: false, connected: true })).toEqual(['overview'])
     })
 
+    it('gives users who may run the AI actions a Tools tab instead of the Overview', () => {
+        const optimizer = { canManageAi: false, canOptimize: true, canWrite: false, canManageVoices: false, writerOn: false }
+        expect(keys({ ...optimizer, connected: true })).toEqual(['tools'])
+        expect(keys({ ...optimizer, connected: false })).toEqual(['tools'])
+        expect(keys({ ...optimizer, canWrite: true, writerOn: true, connected: true })).toEqual(['tools', 'write', 'history'])
+    })
+
+    it('keeps the tools in the Overview for users with the settings permission', () => {
+        expect(keys({ ...ALL, canOptimize: true, connected: true })).toEqual(['overview', 'write', 'voices', 'history', 'templates'])
+    })
+
+    it('shows no Tools tab to an editor without the optimizer permission', () => {
+        expect(keys({ canManageAi: false, canOptimize: false, canWrite: false, canManageVoices: false, writerOn: false, connected: true })).toEqual([])
+    })
+
     it('gives editors and authors who write with Content AI their history without the Overview', () => {
         const writer = { canManageAi: false, canWrite: true, canManageVoices: false, writerOn: true }
         expect(keys({ ...writer, connected: true })).toEqual(['write', 'history'])

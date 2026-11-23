@@ -4,7 +4,7 @@
  * Self-registering: adds the panel component to the `bulk-meta` tool PHP
  * registers (BulkMetaTool), so the AI page opens it in place. Loaded by the
  * bundle that renders the AI tools. Only extends the tool when PHP listed it,
- * since PHP leaves it out for users without the optimizer capability.
+ * since PHP leaves it out for users who may not run the AI actions.
  *
  * @since 1.0.0
  */

@@ -118,7 +118,7 @@ class RobotsOutput {
     /**
      * Build the robots directives for the current request
      *
-     * Not-found pages are always noindex. A noindex or nofollow removes the
+     * Search and not-found pages are always noindex. A noindex or nofollow removes the
      * matching index or follow, so the output never carries both.
      *
      * @since 1.0.0
@@ -219,7 +219,8 @@ class RobotsOutput {
 
         // Conditional noindex rules.
         if ( ! $is_bp_virtual_page ) {
-            if ( is_search() && Settings::get( 'titles', 'noindex_search', true ) ) {
+            // Search pages are always noindex, as WordPress core makes them.
+            if ( is_search() ) {
                 $directives[] = 'noindex';
             }
 

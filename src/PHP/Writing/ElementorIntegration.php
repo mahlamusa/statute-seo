@@ -9,6 +9,7 @@
 namespace StatuteSeo\Writing;
 
 use Elementor\Controls_Manager;
+use StatuteSeo\Services\DrawerAccess;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -161,7 +162,7 @@ class ElementorIntegration {
             return false;
         }
 
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        return DrawerAccess::can_optimize();
     }
 
     /**

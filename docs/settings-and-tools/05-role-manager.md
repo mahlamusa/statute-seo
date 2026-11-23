@@ -8,7 +8,7 @@ order: 5
 excerpt: Use the Role Manager module to choose which WordPress roles can use the content optimiser and AI tools, Status & Tools and other parts of Statute SEO.
 plan: free
 screenshots: [settings-and-tools--role-manager--01-permissions.png]
-updated: 2026-11-17
+updated: 2026-11-23
 ---
 
 On a site with several people, you may want writers to optimise their own posts with AI while only administrators change settings. Statute SEO gives each part of the plugin its own permission, and the **Role Manager** module lets you choose which WordPress roles have each one.
@@ -40,7 +40,7 @@ Administrators always keep the **Role Manager** permission, so you can't lock yo
 | **Site Auditor** | Open **Statute SEO > Site Auditor** to run and view site audits. | Administrator, Editor |
 | **Status & Tools** | Open **Status & Tools**: logs, scheduled actions, the robots.txt editor and the 404 Monitor. | Administrator, Editor |
 | **Role Manager** | Change these permissions. | Administrator |
-| **Manage AI templates** | Create and change voice profiles and custom templates, and import or export templates. The **Voices** and **Templates** tabs are on the AI page, which also needs the Settings permission or, while the Content AI writer module is on, Content Optimizer. **Learn from my posts** also needs Content Optimizer. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md) and [Create custom templates](../content-ai/04-content-ai-custom-templates.md). | Administrator |
+| **Manage AI templates** | Create and change voice profiles and custom templates, and import or export templates. The **Voices** and **Templates** tabs are on the AI page, which also needs the Settings permission or Content Optimizer. **Learn from my posts** also needs Content Optimizer. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md) and [Create custom templates](../content-ai/04-content-ai-custom-templates.md). | Administrator |
 | **Settings** | Change Statute SEO settings, modules and migrations, manage broken links, Instant Indexing, Search Console and settings import/export, and open the **AI** page. | Administrator |
 
 Editing a post's SEO title, description and other fields in the SEO drawer follows WordPress's own rules: anyone who can edit the post can edit its SEO fields.
@@ -58,7 +58,7 @@ What non-administrators can reach in practice:
 - **Dashboard**, with the Dashboard permission (editors and authors by default). The **Pages, by score** table also needs the Content Optimizer permission; without it, the rest of the Dashboard shows and the table is hidden.
 - **Site Auditor**, with the Site Auditor permission (editors by default),
 - **Status & Tools**, with the Status & Tools permission (editors by default),
-- **Statute SEO > AI**, with the Settings permission. While the Content AI writer module is on, Content Optimizer also opens it, without the **Overview** tab: **Write** and **History** (their own runs), plus **Voices** and **Templates** with Manage AI templates.
+- **Statute SEO > AI**, with the Settings permission. Content Optimizer also opens it, whether the Content AI writer module is on or off, without the **Overview** tab. Users see **Tools** (the AI tools they may use) first. While the writer module is on, they also see **Write** and **History** (their own runs). With Manage AI templates they also see **Voices**, even with the writer module off, and **Templates** while it is on.
 
 ## Reset to the defaults
 

@@ -8,7 +8,7 @@ order: 10
 excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your AI settings and the Content AI tabs for writing, voices, history and templates.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--ai-tools-page--01-overview.png, statute-cloud-and-credits--ai-tools-page--02-tools-grid.png]
-updated: 2026-11-17
+updated: 2026-11-23
 ---
 
 **Statute SEO > AI** ("Write, fix and optimize with AI.") is home for everything that runs on Statute Cloud.
@@ -84,7 +84,7 @@ The **Images** card, under **AI settings**, holds the house style of AI images: 
 
 ## Who can see the page
 
-Users with the Statute SEO settings permission (administrators by default) can open the whole AI page. While the **Content AI writer** module is on, users with the **Content Optimizer** permission (editors and authors by default) can open it too, for their own **History** and the **Write** tab (and **Voices** and **Templates** with **Manage AI templates**); they do not see the **Overview** tab, and still see their History when Statute Cloud is unreachable. Only administrators can connect, disconnect and buy credits. Users with the Statute SEO settings permission (administrators by default) can change the social image settings and the AI images house style.
+Users with the Statute SEO settings permission (administrators by default) can open the whole AI page. Users with the **Content Optimizer** permission (editors and authors by default) can open it too, whether the **Content AI writer** module is on or off. They do not see the **Overview** tab. Instead they get a **Tools** tab with the AI tools they may use, such as **Bulk titles and descriptions**. While the writer module is on, they also get the **Write** tab and their own **History**, which they still see when Statute Cloud is unreachable. With **Manage AI templates** they also get **Voices**, even with the writer module off, and **Templates** while it is on. Only administrators can connect, disconnect and buy credits. Users with the Statute SEO settings permission (administrators by default) can change the social image settings and the AI images house style.
 
 ## Related
 
