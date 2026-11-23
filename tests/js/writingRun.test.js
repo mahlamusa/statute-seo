@@ -138,6 +138,7 @@ describe('createWritingRun', () => {
         expect(api.requestTicket).toHaveBeenCalledOnce()
         expect(run.state.status).toBe('interrupted')
         expect(run.state.text).toBe('Café €5 日本語 ')
+        expect(run.state.canRunInBackground).toBe(false)
         expect(api.completeRun.mock.calls[0][0]).toMatchObject({ status: 'stopped', output: 'Café €5 日本語 ' })
     })
 
@@ -177,6 +178,20 @@ describe('createWritingRun', () => {
         expect(run.state.status).toBe('failed')
         expect(run.state.error).toEqual({ code: 'provider_unavailable', message: 'Busy', refunded: true })
         expect(run.state.canRunInBackground).toBe(true)
+    })
+
+    it('offers only Try again, not the background run, when a stream error event follows some text', async () => {
+        const events = [
+            { event: 'delta', data: { text: 'Half ' } },
+            { event: 'error', data: { code: 'provider_unavailable', message: 'Busy', refunded: false } },
+        ]
+        const { run } = setup([fakeFetch(chunkBytes(sseBytes(events), 6))])
+
+        await run.start(RUN)
+
+        expect(run.state.status).toBe('interrupted')
+        expect(run.state.text).toBe('Half ')
+        expect(run.state.canRunInBackground).toBe(false)
     })
 
     it('stops on request, keeps the text, and saves the run as stopped', async () => {

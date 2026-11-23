@@ -15,8 +15,9 @@
  * Failures before any text offer `canRunInBackground`; the one exception is a
  * connect, credits or plan problem, which opens the matching dialog instead.
  * A connection that fails before any text is retried once with a new ticket.
- * After text arrived nothing is retried: the partial text stays and
- * `tryAgain()` starts the run again.
+ * After text arrived nothing is retried and no background run is offered (it
+ * would start the whole request again and charge again): the partial text
+ * stays and `tryAgain()` starts the run again.
  *
  * @since 1.0.0
  */
@@ -85,15 +86,17 @@ export function createWritingRun({ state = initialRunState(), api, readStream, h
     /**
      * Record an error and decide whether the user may run in the background.
      *
+     * The background run is offered only when nothing was written yet.
+     *
      * @param {Object} error Error with `code`, `message` and optionally `payload`.
-     * @param {boolean} background Whether a background run is worth offering.
+     * @param {boolean} background Whether a background run is worth offering for this error.
      * @returns {void}
      */
     function fail(error, background) {
         const dialog = handleError(error)
         const payload = (error && error.payload) || {}
         state.error = { code: error.code || payload.code || 'error', message: error.message || payload.message || '', refunded: Boolean(error.refunded) }
-        state.canRunInBackground = background && !dialog
+        state.canRunInBackground = background && !dialog && state.text === ''
         state.status = state.text === '' ? 'failed' : 'interrupted'
     }
 
