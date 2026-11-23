@@ -68,7 +68,7 @@ describe('PreviewPopover apply buttons', () => {
         const { el } = mountPopover(props)
 
         expect(buttonLabels(el)).toEqual(['Try again', 'Discard'])
-        expect(buttons(el)[1].disabled).toBe(false)
+        expect(buttons(el)[0].disabled).toBe(props.streaming)
     })
 
     it('shows Replace and Insert below, enabled, with full text', () => {

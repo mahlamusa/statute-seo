@@ -15,10 +15,10 @@
         <div class="preview-popover__live" role="status" aria-live="polite" aria-atomic="false">{{ announcement }}</div>
 
         <footer class="preview-popover__actions">
-            <button v-if="replaceable && hasText" ref="firstButton" type="button" class="btn btn--accent btn--sm" :disabled="!canApply" @click="$emit('replace')">
+            <button v-if="replaceable && hasText" type="button" class="btn btn--accent btn--sm" :disabled="!canApply" @click="$emit('replace')">
                 {{ __( 'Replace', 'statute-seo' ) }}
             </button>
-            <button v-if="hasText" ref="insertButton" type="button" class="btn btn--sm" :class="{ 'btn--accent': !replaceable }" :disabled="!canApply" @click="$emit('insert-below')">
+            <button v-if="hasText" type="button" class="btn btn--sm" :class="{ 'btn--accent': !replaceable }" :disabled="!canApply" @click="$emit('insert-below')">
                 {{ __( 'Insert below', 'statute-seo' ) }}
             </button>
             <button type="button" class="btn btn--sm" :disabled="streaming" @click="$emit('try-again')">
@@ -47,7 +47,7 @@
  *
  * @since 1.0.0
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import { createSentenceAnnouncer } from '../previewState'
 import { aboutCreditsLabel } from '../estimate'
@@ -71,8 +71,6 @@ defineEmits(['replace', 'insert-below', 'try-again', 'discard'])
 
 let announcer = createSentenceAnnouncer()
 const announcement = ref('')
-const firstButton = ref(null)
-const insertButton = ref(null)
 
 const tierLabel = computed(() => (props.tier === 'premium' ? __( 'Premium', 'statute-seo' ) : __( 'Standard', 'statute-seo' )))
 const hasText = computed(() => props.text.trim() !== '')
@@ -101,11 +99,6 @@ watch(
         if (was && !streaming) announcement.value = announcer.rest(props.text) || announcement.value
     },
 )
-
-onMounted(() => {
-    const button = firstButton.value || insertButton.value
-    if (button) button.focus({ preventScroll: true })
-})
 </script>
 
 <style scoped>
