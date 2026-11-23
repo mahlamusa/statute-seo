@@ -10,7 +10,6 @@ namespace StatuteSeo\Tests\Utils;
 
 use Brain\Monkey;
 use PHPUnit\Framework\TestCase;
-use StatuteSeo\Activate;
 use StatuteSeo\Services\RankMathMigrationService;
 use StatuteSeo\Tests\Support\CountingWpdb;
 use StatuteSeo\Tests\Support\ObjectCacheStub;
@@ -22,7 +21,6 @@ use StatuteSeo\Utils\QueryCache;
  *
  * @since 1.0.0
  *
- * @covers \StatuteSeo\Activate
  * @covers \StatuteSeo\Services\RankMathMigrationService
  */
 class QueryCacheWritersTest extends TestCase {
@@ -70,22 +68,6 @@ class QueryCacheWritersTest extends TestCase {
         $GLOBALS['wpdb'] = $this->saved_wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the global.
         Monkey\tearDown();
         parent::tearDown();
-    }
-
-    /**
-     * The legacy audit cleanup on activation invalidates the cached post reads.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_activation_cleanup_invalidates_cached_post_reads(): void {
-        $key = QueryCache::key( 'read', array( QueryCache::POSTS ), array() );
-
-        Activate::cleanup_legacy_audit_data();
-
-        $this->assertCount( 1, $this->db->writes );
-        $this->assertNotSame( $key, QueryCache::key( 'read', array( QueryCache::POSTS ), array() ) );
     }
 
     /**

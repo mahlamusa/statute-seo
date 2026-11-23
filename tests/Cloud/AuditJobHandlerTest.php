@@ -118,4 +118,57 @@ class AuditJobHandlerTest extends TestCase {
         $this->assertSame( 'Title "Café" has a number', $stored['criteria']['title_readability'][0]['message'] );
         $this->assertSame( 81, $this->meta['_statute_seo_score'] );
     }
+
+    /**
+     * A payload without a numeric score writes no score, so an unscored post stays unscored rather than showing 0.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_payload_without_a_score_leaves_the_post_unscored(): void {
+        AuditJobHandler::handle(
+            7,
+            array(
+                'technical_audit' => array(
+                    'seo_checklist' => array(
+                        'title_contains_number' => array( 'pass' => true ),
+                    ),
+                    'seo_score'     => array( 'score_percent' => 'n/a' ),
+                ),
+            )
+        );
+
+        $stored = json_decode( $this->meta['_statute_seo_audit_data'], true );
+        $this->assertIsArray( $stored );
+        $this->assertArrayNotHasKey( 'score', $stored );
+        $this->assertArrayNotHasKey( '_statute_seo_score', $this->meta );
+        $this->assertSame( 'pass', $stored['criteria']['title_readability'][0]['status'] );
+    }
+
+    /**
+     * A payload without a score keeps the score already stored for the post.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_payload_without_a_score_keeps_the_stored_score(): void {
+        $this->meta['_statute_seo_audit_data'] = json_encode( array( 'score' => 64 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- wp_json_encode is not loaded in unit tests.
+        $this->meta['_statute_seo_score']      = 64;
+
+        AuditJobHandler::handle(
+            7,
+            array(
+                'content_audit' => array(
+                    'seo_checklist' => array(
+                        'title_contains_number' => array( 'pass' => false ),
+                    ),
+                ),
+            )
+        );
+
+        $this->assertSame( 64, json_decode( $this->meta['_statute_seo_audit_data'], true )['score'] );
+        $this->assertSame( 64, $this->meta['_statute_seo_score'] );
+    }
 }

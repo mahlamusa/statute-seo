@@ -282,53 +282,52 @@ class AuditScorePathsTest extends TestCase {
     }
 
     /**
-     * A score stored by an older audit engine version is not shown, and the
-     * post list audits the post again and stores the current score.
+     * A stored score is shown as is and the post list does not audit the post again.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_list_refreshes_a_score_from_an_older_engine(): void {
-        $stale                                 = array(
-            'score'          => 99,
-            'criteria'       => array( 'basic' => array() ),
-            'engine_version' => '1.0.0',
+    public function test_list_keeps_the_stored_score(): void {
+        $stored                                = array(
+            'score'    => 77,
+            'criteria' => array( 'basic' => array() ),
         );
-        $this->meta['_statute_seo_audit_data'] = wp_json_encode( $stale );
-        $this->meta['_statute_seo_score']      = 99;
-
-        $this->assertNull( ( new ScoreChipRenderer() )->resolve_score( self::POST_ID, 'post' ) );
-
-        $summary = ( new LazyEvaluationEngine() )->summarize_many( array( self::POST_ID ) );
-        $stored  = json_decode( $this->meta['_statute_seo_audit_data'], true );
-
-        $this->assertSame( AuditEngine::ENGINE_VERSION, $stored['engine_version'] );
-        $this->assertSame( $stored['score'], $summary[ self::POST_ID ]['score'] );
-        $this->assertNotSame( 99, $summary[ self::POST_ID ]['score'] );
-        $this->assertSame( $stored['score'], ( new ScoreChipRenderer() )->resolve_score( self::POST_ID, 'post' ) );
-    }
-
-    /**
-     * A current stored audit is shown as is and not run again.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_list_keeps_a_current_score(): void {
-        $current                               = array(
-            'score'          => 77,
-            'criteria'       => array( 'basic' => array() ),
-            'engine_version' => AuditEngine::ENGINE_VERSION,
-        );
-        $this->meta['_statute_seo_audit_data'] = wp_json_encode( $current );
+        $this->meta['_statute_seo_audit_data'] = wp_json_encode( $stored );
         $this->meta['_statute_seo_score']      = 77;
 
         $summary = ( new LazyEvaluationEngine() )->summarize_many( array( self::POST_ID ) );
 
         $this->assertSame( 77, $summary[ self::POST_ID ]['score'] );
         $this->assertSame( 77, ( new ScoreChipRenderer() )->resolve_score( self::POST_ID, 'post' ) );
+        $this->assertSame( wp_json_encode( $stored ), $this->meta['_statute_seo_audit_data'] );
+    }
+
+    /**
+     * Rerunning the audit overwrites the stored score, and the list then shows the new one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_rerunning_the_audit_overwrites_the_stored_score(): void {
+        $this->meta['_statute_seo_audit_data'] = wp_json_encode(
+            array(
+                'score'    => 99,
+                'criteria' => array( 'basic' => array() ),
+            )
+        );
+        $this->meta['_statute_seo_score']      = 99;
+
+        ( new RunAuditJob( self::POST_ID ) )->handle( self::POST_ID );
+
+        $reference = ( new AuditEngine() )->run_quick_audit( self::POST_ID )['score'];
+        $stored    = json_decode( $this->meta['_statute_seo_audit_data'], true );
+
+        $this->assertNotSame( 99, $reference );
+        $this->assertSame( $reference, $this->meta['_statute_seo_score'] );
+        $this->assertSame( $reference, $stored['score'] );
+        $this->assertSame( $reference, ( new ScoreChipRenderer() )->resolve_score( self::POST_ID, 'post' ) );
     }
 
     /**
