@@ -14,14 +14,11 @@ class Database {
      * Current database schema version.
      *
      * Bump it whenever a create_*_table() helper changes so existing installs
-     * run install() again through maybe_upgrade(). 1.2 adds the redirect
-     * extension columns (is_regex, conditions, group_id). 1.3 adds the AI
-     * runs table. 1.4 makes its cloud run ID unique per user. 1.5 adds the AI
-     * chat conversations and messages tables.
+     * run install() again through maybe_upgrade().
      *
      * @since 1.0.0
      */
-    const SCHEMA_VERSION = '1.5';
+    const SCHEMA_VERSION = '1.0';
 
     /**
      * Option holding the schema version the site's tables were built with.
@@ -42,7 +39,7 @@ class Database {
      *
      * Runs every create_*_table() helper. dbDelta() handles add-column /
      * add-index changes idempotently, so this is safe to repeat. Records the
-     * schema version once the newest column and index exist; otherwise a failed ALTER
+     * schema version once every table exists; otherwise the failed install
      * is retried after UPGRADE_RETRY_TRANSIENT expires. Clears the cached
      * redirect list, which may hold rows read before the upgrade.
      *
@@ -60,7 +57,7 @@ class Database {
         self::create_ai_conversations_table();
         self::create_ai_messages_table();
 
-        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) && self::index_exists( self::get_ai_runs_table(), 'user_run' ) && self::column_exists( self::get_ai_messages_table(), 'run_id' ) ) {
+        if ( self::tables_exist() ) {
             update_option( self::SCHEMA_VERSION_OPTION, self::SCHEMA_VERSION, true );
         } else {
             set_transient( self::UPGRADE_RETRY_TRANSIENT, 1, 15 * MINUTE_IN_SECONDS );
@@ -91,46 +88,32 @@ class Database {
     }
 
     /**
-     * Whether a table has a column.
+     * Whether every table the plugin creates exists.
+     *
+     * The install records the schema version only when this is true, so a
+     * table dbDelta() could not create is tried again later.
      *
      * @since 1.0.0
      *
-     * @param string $table  Table name.
-     * @param string $column Column name.
-     *
-     * @return bool True when the column exists.
+     * @return bool True when all tables exist.
      */
-    private static function column_exists( string $table, string $column ): bool {
-        global $wpdb;
+    public static function tables_exist(): bool {
+        foreach ( self::tables() as $table ) {
+            if ( ! self::table_exists( $table ) ) {
+                return false;
+            }
+        }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema check.
-        return null !== $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column ) );
-    }
-
-    /**
-     * Whether a table has an index.
-     *
-     * @since 1.0.0
-     *
-     * @param string $table Table name.
-     * @param string $index Index name.
-     *
-     * @return bool True when the index exists.
-     */
-    private static function index_exists( string $table, string $index ): bool {
-        global $wpdb;
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema check.
-        return null !== $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, $index ) );
+        return true;
     }
 
     /**
      * Create or upgrade the 404 logs table.
      *
      * Runs through dbDelta() so additive schema changes (new columns or
-     * indexes) are applied idempotently on activation. Required for the
-     * (status, created_at) composite index added in schema version 1.1 to
-     * support EmailReportJob::count_404s_since() at scale.
+     * indexes) are applied idempotently on activation. The
+     * (status, created_at) composite index supports
+     * EmailReportJob::count_404s_since() at scale.
      *
      * @since 1.0.0
      *

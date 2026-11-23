@@ -190,13 +190,13 @@ Statute Cloud, never the plugin, sends the requests above to these providers.
 
 * **AI tools** (titles and descriptions, keywords, readability, internal links, optimize, FAQs, image alt text, keyword research, content briefs and the cloud audit) go to Google Gemini, to OpenAI only if Gemini fails, and to Anthropic Claude only if both fail. Post content is stripped of HTML and of anything that looks like an email address, phone number or card number first.
 * **Content AI writing** goes to Gemini at Standard quality or to Claude at Premium quality, never to another provider.
-* **AI images** use only Gemini: it writes the prompt from the description, post context, house style and language, makes the images from the prompt, style and shape, and reads back a title poster's text. Statute Cloud keeps the images 24 to 26 hours.
+* **AI images** use only Gemini: it writes the prompt from the description, post context, house style and language, makes the images from the prompt, style and shape, and reads back a title poster's text. Statute Cloud deletes the images 24 to 25 hours after it makes them.
 
 Terms and privacy: Gemini https://ai.google.dev/gemini-api/terms and https://policies.google.com/privacy; OpenAI https://openai.com/policies/terms-of-use and https://openai.com/policies/privacy-policy; Anthropic https://www.anthropic.com/legal/commercial-terms and https://www.anthropic.com/legal/privacy.
 
 = Search research, through Statute Cloud =
 
-For article wizard research and live keyword data in keyword research and content briefs, Statute Cloud sends the keyword, country and language to DataForSEO for search results and related questions. For the article wizard it then reads up to 10 ranking public pages as "StatuteBot/1.0", respecting robots.txt, and keeps their text for 24 hours. The plugin contacts neither. DataForSEO terms: https://dataforseo.com/terms-of-service. DataForSEO privacy policy: https://dataforseo.com/privacy-policy.
+For article wizard research and live keyword data in keyword research and content briefs, Statute Cloud sends the keyword, country and language to DataForSEO for search results and related questions. For the article wizard it then reads up to 10 ranking public pages as "StatuteBot/1.0", respecting robots.txt, and keeps their text for 24 hours. It keeps the search results for at most 10 minutes, so a research run left before its results arrived can be run again without a new charge. The plugin contacts neither. DataForSEO terms: https://dataforseo.com/terms-of-service. DataForSEO privacy policy: https://dataforseo.com/privacy-policy.
 
 = IndexNow (api.indexnow.org) =
 

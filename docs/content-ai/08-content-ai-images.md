@@ -91,7 +91,7 @@ The alt text, and the text of a title poster, are written in the post's language
 
 The image is saved in your Media Library as a normal attachment, with the alt text and a title: your description, or the post title when the description was empty or used exactly. Statute SEO also marks it as AI-generated and keeps the prompt used with it. Your history keeps the description, style, shape, number of options, look, whether you used your words exactly, the prompt used, the alt text and the credits of each run, but not the images or the post text.
 
-The options are kept on Statute Cloud only for a short time: their links expire after 15 minutes, and Statute Cloud deletes the images after about a day. If you see "This image has expired. Generate the images again.", generate new options.
+The options are kept on Statute Cloud only for a short time: their links expire after 15 minutes, and Statute Cloud deletes the images 24 to 25 hours after it makes them. If you see "This image has expired. Generate the images again.", generate new options.
 
 ## Cost
 
