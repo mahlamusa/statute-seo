@@ -282,4 +282,17 @@ onMounted(() => {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+/* Phones: the button goes under the action text, and its label, cost and balance wrap. */
+@media screen and (max-width: 600px) {
+    .dash-ai__action {
+        flex-wrap: wrap;
+    }
+    .dash-ai__action :deep(.ai-action) {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        max-width: 100%;
+        white-space: normal;
+        text-align: left;
+    }
+}
 </style>
