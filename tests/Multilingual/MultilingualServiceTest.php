@@ -178,6 +178,7 @@ class MultilingualServiceTest extends TestCase {
             }
         );
         Functions\when( 'is_post_type_archive' )->justReturn( false );
+        Functions\when( 'is_front_page' )->justReturn( false );
         Functions\when( 'is_search' )->justReturn( false );
         Functions\when( 'is_paged' )->justReturn( false );
         ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, false );
@@ -862,6 +863,21 @@ class MultilingualServiceTest extends TestCase {
         $this->assertStringContainsString( 'hreflang="en-US" href="https://example.com/shop/page/2/"', $html );
         $this->assertStringContainsString( 'hreflang="fr-FR" href="https://example.com/fr/boutique/page/2/"', $html );
         $this->assertSame( 'product', self::$archive_post_type );
+    }
+
+    /**
+     * A shop set as the front page prints no product archive alternates, as its canonical is the home URL.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_skips_shop_on_front_page(): void {
+        $this->archive = $this->shop_map();
+        $this->view_post_type_archive( 'product', new WP_Post() );
+        Functions\when( 'is_front_page' )->justReturn( true );
+
+        $this->assertSame( '', $this->capture_head() );
     }
 
     /**

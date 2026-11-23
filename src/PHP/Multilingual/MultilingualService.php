@@ -329,8 +329,10 @@ class MultilingualService {
         }
 
         // The post type comes from the query: on the WooCommerce shop the
-        // queried object is the shop page, not the product post type.
-        if ( is_post_type_archive() && ! is_search() ) {
+        // queried object is the shop page, not the product post type. A shop
+        // set as the front page is left out: its canonical is the home URL,
+        // not the product archive the alternates would name.
+        if ( is_post_type_archive() && ! is_search() && ! is_front_page() ) {
             $post_type = ArchiveCanonical::queried_post_type();
             if ( '' !== $post_type ) {
                 return array(
