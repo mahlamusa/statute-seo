@@ -80,6 +80,13 @@ class PostSettingsSchemaPayloadTest extends TestCase {
         Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
         Functions\when( 'get_permalink' )->justReturn( 'https://example.test/hello/' );
         Functions\when( 'is_object_in_taxonomy' )->justReturn( false );
+        // The complex type builders run to find the types that print nothing.
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'esc_url_raw' )->returnArg();
+        Functions\when( 'esc_url' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'get_the_title' )->justReturn( 'Hello' );
+        Functions\when( 'wp_get_attachment_url' )->justReturn( '' );
 
         Mockery::mock( 'alias:\StatuteSeo\Settings' )->shouldReceive( 'get' )->andReturnUsing(
             static function ( $group, $key, $default_value ) {
@@ -141,5 +148,69 @@ class PostSettingsSchemaPayloadTest extends TestCase {
         $this->assertSame( $default_type, $data['defaults']['_statute_seo_schema_type'] );
         $this->assertSame( $editable, $data['schema_type_editable'] );
         $this->assertSame( '', $data['fields']['_statute_seo_schema_type'], 'Opening the drawer keeps the saved type empty.' );
+    }
+
+    /**
+     * The payload lists the complex types printed next to a plain Article only for posts.
+     *
+     * Posts keep the core Article next to a complex type such as Course, so
+     * the drawer preview shows both; knowledge base articles and pages print
+     * the complex type alone.
+     *
+     * @dataProvider beside_article_cases
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type of the post.
+     * @param bool   $beside    Whether complex types print next to an Article.
+     *
+     * @return void
+     */
+    public function test_payload_lists_complex_types_printed_beside_an_article( string $post_type, bool $beside ): void {
+        $types = $this->payload( $post_type, true )['schema_types_beside_article'];
+
+        if ( $beside ) {
+            $this->assertContains( 'Course', $types );
+            $this->assertContains( 'Recipe', $types );
+            $this->assertNotContains( 'Article', $types );
+        } else {
+            $this->assertSame( array(), $types );
+        }
+    }
+
+    /**
+     * A post without FAQ questions prints no FAQPage, so the payload lists FAQ
+     * as printing nothing, while types that always print are not listed.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_payload_lists_faq_without_questions_as_printing_nothing(): void {
+        $types = $this->payload( 'post', true )['schema_types_printing_nothing'];
+
+        $this->assertContains( 'FAQ', $types );
+        $this->assertNotContains( 'Course', $types );
+        $this->assertNotContains( 'Recipe', $types );
+    }
+
+    /**
+     * Post types with whether the front end prints complex types next to an Article.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: bool}> Post type, printed beside an Article.
+     */
+    public static function beside_article_cases(): array {
+        return array(
+            'post'       => array( 'post', true ),
+            'page'       => array( 'page', false ),
+            'KB article' => array( LicensioKb::POST_TYPE, false ),
+        );
     }
 }

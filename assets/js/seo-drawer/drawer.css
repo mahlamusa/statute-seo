@@ -424,6 +424,19 @@ body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
     }
 }
 
+/*
+ * Phones: the admin bar is no longer fixed and scrolls away with the page,
+ * so an offset would leave a strip of page under it. The drawer covers the
+ * whole screen instead, over the admin bar.
+ */
+@media screen and (max-width: 600px) {
+    body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
+        top: 0;
+        height: 100%;
+        z-index: var(--statute-seo-z-drawer-phone);
+    }
+}
+
 /* ── Drawer panel ─────────────────────────────────────────────── */
 :where(#statute-seo-drawer-root) .drawer {
     position: absolute;
@@ -542,12 +555,20 @@ body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
 }
 
 /* ── Drawer tabs nav ──────────────────────────────────────────── */
+/*
+ * The tab row scrolls sideways when the tabs do not fit, as on phones, so
+ * every tab stays reachable. The bottom line is an inset shadow, which the
+ * active tab's underline covers without overflowing the scroll box.
+ */
 :where(#statute-seo-drawer-root) .drawer__tabs {
     display: flex;
     gap: 4px;
     margin: 20px -28px 0;
     padding: 0 28px;
-    border-bottom: 1px solid var(--line);
+    box-shadow: inset 0 -1px 0 var(--line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
 }
 
 :where(#statute-seo-drawer-root) .drawer__tab {
@@ -559,7 +580,8 @@ body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
     font-weight: 500;
     color: var(--ink-3);
     border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
+    flex-shrink: 0;
+    white-space: nowrap;
     transition: all 0.15s;
     border-top: 0;
     border-left: 0;

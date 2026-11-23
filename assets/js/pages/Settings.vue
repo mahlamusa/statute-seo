@@ -1440,6 +1440,13 @@ onUnmounted(() => {
   }
 }
 
+/* Phones: the admin bar scrolls away with the page, so the banner sticks to the top. */
+@media screen and (max-width: 600px) {
+  .settings-dirty-banner {
+    top: 0;
+  }
+}
+
 /* Layout with banner pushes content down */
 .settings-layout--dirty {
   margin-top: 0;

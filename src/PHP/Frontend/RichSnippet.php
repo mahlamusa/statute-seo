@@ -408,6 +408,43 @@ class RichSnippet {
     }
 
     /**
+     * Complex schema types this class builds.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Schema types, such as Recipe and Course.
+     */
+    public static function complex_types(): array {
+        return array_keys( self::COMPLEX_TYPE_BUILDERS );
+    }
+
+    /**
+     * Complex schema types that print nothing for a post.
+     *
+     * A builder returns nothing when the post lacks the data the type needs,
+     * such as FAQ without questions. The front end then prints no item of
+     * that type, so the drawer's JSON-LD preview leaves it out too.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post object.
+     *
+     * @return string[] Schema types whose builder returns nothing for the post.
+     */
+    public static function empty_complex_types( WP_Post $post ): array {
+        $builder = new self();
+
+        return array_values(
+            array_filter(
+                self::complex_types(),
+                static function ( string $type ) use ( $builder, $post ): bool {
+                    return empty( $builder->build_schema( $type, $post ) );
+                }
+            )
+        );
+    }
+
+    /**
      * Check if a schema type is an Article variant.
      *
      * @param string $type Schema type.

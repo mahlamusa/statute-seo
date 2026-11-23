@@ -358,7 +358,7 @@ onMounted(fetchAll)
           </div>
 
           <!-- Right: Ring + stat bars -->
-          <div class="card card--lg" style="display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center;">
+          <div class="card card--lg hero-score">
             <a-skeleton v-if="loading" active :avatar="{ size: 150, shape: 'circle' }" :title="false" :paragraph="false" />
             <Ring v-else :value="stats.avgScore" :size="150" :stroke="11" :label="__( 'Authority', 'statute-seo' )" />
 
@@ -448,7 +448,7 @@ onMounted(fetchAll)
 
           <!-- Score & traffic trends -->
           <div class="card">
-            <div class="card__head">
+            <div class="card__head dash-trends__head">
               <div>
                 <div class="eyebrow">{{ __( 'Trends', 'statute-seo' ) }}</div>
                 <h2 class="h2" style="margin-top: 4px;">{{ __( 'Score &amp; traffic', 'statute-seo' ) }}</h2>
@@ -525,7 +525,8 @@ onMounted(fetchAll)
           </div>
 
           <a-skeleton v-if="loading" active :title="false" :paragraph="{ rows: 6 }" />
-          <table v-else class="table">
+          <div v-else class="dash-table-scroll">
+          <table class="table">
             <thead>
               <tr>
                 <th>{{ __( 'Title', 'statute-seo' ) }}</th>
@@ -577,6 +578,7 @@ onMounted(fetchAll)
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
     </template>
@@ -596,6 +598,34 @@ onMounted(fetchAll)
   font-size: 13.5px;
   color: var(--ink-2);
   line-height: 1.55;
+}
+
+/*
+ * Hero score card: the ring beside the stat bars, which wrap under the ring
+ * when the card is too narrow for both (from about 1280px down to the
+ * stacked hero, and on phones).
+ */
+.hero-score {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+}
+
+.hero-score > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* The period switcher goes under the Trends title when they do not fit side by side. */
+.dash-trends__head {
+  flex-wrap: wrap;
+}
+
+/* The pages table scrolls inside its card on narrow screens instead of widening the page. */
+.dash-table-scroll {
+  overflow-x: auto;
 }
 
 /* Mini stat cell inside hero card */

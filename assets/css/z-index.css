@@ -14,6 +14,8 @@
     --statute-seo-z-inline-panel: 999;
     /* The SEO drawer and its scrim: over the admin menu, the editors and host app headers, under the admin bar. */
     --statute-seo-z-drawer: 99990;
+    /* The SEO drawer on phones, where the admin bar scrolls away: over the admin bar, under dialogs. */
+    --statute-seo-z-drawer-phone: 100000;
     /* Dialogs: over the admin bar like core modals, under the media modal they can open. */
     --statute-seo-z-dialog: 100001;
     /* The connect and credits dialogs, which open on top of the other dialogs. */

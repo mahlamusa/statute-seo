@@ -132,7 +132,7 @@ class SchemaOutput {
                     $graph[] = $this->get_article_schema( $post, $schema_type );
                 } elseif ( 'post' === $post->post_type && 'none' === $schema_type ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedElseif -- Intentional no-op: user explicitly chose "none" to suppress Article schema.
                     // Intentionally empty.
-                } elseif ( 'post' === $post->post_type ) {
+                } elseif ( self::prints_article_beside_complex_type( $post ) ) {
                     $graph[] = $this->get_article_schema( $post );
                 }
             }
@@ -150,6 +150,29 @@ class SchemaOutput {
         }
 
         return (array) apply_filters( 'statute_seo_schema_graph', $graph );
+    }
+
+    /**
+     * Whether the front end prints a plain Article next to a complex type picked on the post.
+     *
+     * A complex type (Recipe, Course and the like) comes from RichSnippet
+     * through the graph filter. Next to it, web stories keep the Article
+     * their schema switch prints and posts keep the core Article, while
+     * knowledge base articles and other post types print the complex type
+     * alone. The drawer's JSON-LD preview reads this to show what is printed.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post object.
+     *
+     * @return bool True when a plain Article is printed next to a complex type.
+     */
+    public static function prints_article_beside_complex_type( WP_Post $post ): bool {
+        if ( WebStories::is_web_story_post( $post->ID ) ) {
+            return (bool) Settings::get( 'web_stories', 'enable_schema', true );
+        }
+
+        return 'post' === $post->post_type;
     }
 
     /**
