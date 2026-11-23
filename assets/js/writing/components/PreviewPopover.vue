@@ -15,10 +15,10 @@
         <div class="preview-popover__live" role="status" aria-live="polite" aria-atomic="false">{{ announcement }}</div>
 
         <footer class="preview-popover__actions">
-            <button v-if="replaceable" ref="firstButton" type="button" class="btn btn--accent btn--sm" :disabled="!canApply" @click="$emit('replace')">
+            <button v-if="replaceable && hasText" ref="firstButton" type="button" class="btn btn--accent btn--sm" :disabled="!canApply" @click="$emit('replace')">
                 {{ __( 'Replace', 'statute-seo' ) }}
             </button>
-            <button ref="insertButton" type="button" class="btn btn--sm" :class="{ 'btn--accent': !replaceable }" :disabled="!canApply" @click="$emit('insert-below')">
+            <button v-if="hasText" ref="insertButton" type="button" class="btn btn--sm" :class="{ 'btn--accent': !replaceable }" :disabled="!canApply" @click="$emit('insert-below')">
                 {{ __( 'Insert below', 'statute-seo' ) }}
             </button>
             <button type="button" class="btn btn--sm" :disabled="streaming" @click="$emit('try-again')">
@@ -37,7 +37,9 @@
  *
  * Shows the output as it streams, with the tier, the estimated credits before
  * and the actual credits after, and four buttons: Replace, Insert below, Try
- * again and Discard (no Replace when the output only adds text). Nothing changes in the post until the user picks Replace
+ * again and Discard (no Replace when the output only adds text, and neither Replace nor Insert
+ * below while there is no text, so a run that failed, stopped or finished
+ * before writing anything offers only Try again and Discard). Nothing changes in the post until the user picks Replace
  * or Insert below. Esc discards; the parent returns focus to where the user
  * was. Screen readers hear one announcement per finished sentence in a polite
  * live region, not one per token. Used by the inline commands, the writing
@@ -73,7 +75,8 @@ const firstButton = ref(null)
 const insertButton = ref(null)
 
 const tierLabel = computed(() => (props.tier === 'premium' ? __( 'Premium', 'statute-seo' ) : __( 'Standard', 'statute-seo' )))
-const canApply = computed(() => !props.streaming && props.text.trim() !== '')
+const hasText = computed(() => props.text.trim() !== '')
+const canApply = computed(() => !props.streaming && hasText.value)
 
 const meta = computed(() => {
     if (props.credits !== null) {
