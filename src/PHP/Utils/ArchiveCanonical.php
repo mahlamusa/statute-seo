@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Utils;
 
+use StatuteSeo\Frontend\WooCommerce;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -101,19 +102,63 @@ final class ArchiveCanonical {
     /**
      * Get the URL of the current page of the queried post type archive.
      *
-     * The post type comes from the query rather than the queried object:
-     * on the WooCommerce shop the queried object is the shop page.
+     * The post type comes from {@see queried_post_type()}, so the WooCommerce
+     * shop gets the product archive URL. A custom canonical URL an editor
+     * set on the shop page wins on every page, as on singular pages.
      *
      * @since 1.0.0
      *
      * @return string Archive URL, or an empty string when the post type has no archive.
      */
     public static function post_type_archive(): string {
-        $post_type = get_query_var( 'post_type' );
-        $post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
-        $link      = is_string( $post_type ) && '' !== $post_type ? get_post_type_archive_link( $post_type ) : false;
+        $post_type = self::queried_post_type();
+        if ( '' === $post_type ) {
+            return '';
+        }
+
+        $custom = 'product' === $post_type ? self::shop_custom() : '';
+        if ( '' !== $custom ) {
+            return $custom;
+        }
+
+        $link = get_post_type_archive_link( $post_type );
 
         return is_string( $link ) ? self::paged( $link ) : '';
+    }
+
+    /**
+     * Get the custom canonical URL stored on the WooCommerce shop page.
+     *
+     * @since 1.0.0
+     *
+     * @return string Custom canonical URL, or an empty string when the request is not the shop or none is set.
+     */
+    private static function shop_custom(): string {
+        if ( ! WooCommerce::is_shop_page() || ! function_exists( 'wc_get_page_id' ) ) {
+            return '';
+        }
+
+        $shop_id = (int) wc_get_page_id( 'shop' );
+        $custom  = $shop_id > 0 ? get_post_meta( $shop_id, '_statute_seo_canonical_url', true ) : '';
+
+        return is_string( $custom ) ? $custom : '';
+    }
+
+    /**
+     * Get the post type of the queried post type archive.
+     *
+     * Read from the query rather than the queried object: on the WooCommerce
+     * shop the queried object is the shop page, not the product post type.
+     *
+     * @since 1.0.0
+     *
+     * @return string Post type slug, or an empty string when the query names none.
+     */
+    public static function queried_post_type(): string {
+        $post_type = get_query_var( 'post_type' );
+        $post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
+
+        return is_string( $post_type ) ? $post_type : '';
     }
 
     /**

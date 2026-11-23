@@ -11,7 +11,7 @@ import Spark from '@/js/components/ui/Spark.vue'
 import Tag from '@/js/components/ui/Tag.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import DashboardAiCard from './dashboard/DashboardAiCard.vue'
-import { dashboardState, emptyContentHealth } from './dashboard/dashboardData'
+import { dashboardState, emptyContentHealth, PAGES_TABLE_QUERY } from './dashboard/dashboardData'
 import ActionItem from './dashboard/ActionItem.vue'
 import { actionItems as buildActionItems } from './dashboard/actionItems'
 import api from '@/js/api'
@@ -240,7 +240,7 @@ async function fetchAll() {
   const state = dashboardState(await Promise.allSettled([
     api.get('/dashboard/stats'),
     api.get('/dashboard/content-health'),
-    api.get('/posts', { params: { orderby: 'score', order: 'asc', per_page: 10 } }),
+    api.get('/posts', { params: PAGES_TABLE_QUERY }),
     api.get('/dashboard/score-history', { params: { period: activeTab.value } }),
   ]))
   fetchError.value = state.error

@@ -319,6 +319,7 @@ class ContentControllerPostAccessTest extends TestCase {
         $request = new WP_REST_Request();
         foreach ( array(
             'page'                => 1,
+            'per_page'            => 50,
             'search'              => '',
             'post_type'           => '',
             'score_min'           => -1,

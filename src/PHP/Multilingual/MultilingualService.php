@@ -12,7 +12,6 @@ use StatuteSeo\Frontend\LicensioKb;
 use StatuteSeo\Frontend\RobotsOutput;
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Utils\ArchiveCanonical;
-use WP_Post_Type;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -329,13 +328,17 @@ class MultilingualService {
             }
         }
 
-        if ( is_post_type_archive() && ! is_search() ) {
-            $post_type = get_queried_object();
-            if ( $post_type instanceof WP_Post_Type ) {
+        // The post type comes from the query: on the WooCommerce shop the
+        // queried object is the shop page, not the product post type. A shop
+        // set as the front page is left out: its canonical is the home URL,
+        // not the product archive the alternates would name.
+        if ( is_post_type_archive() && ! is_search() && ! is_front_page() ) {
+            $post_type = ArchiveCanonical::queried_post_type();
+            if ( '' !== $post_type ) {
                 return array(
                     'type'    => 'post_type_archive',
                     'id'      => 0,
-                    'subtype' => (string) $post_type->name,
+                    'subtype' => $post_type,
                 );
             }
         }

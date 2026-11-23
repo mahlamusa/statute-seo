@@ -13,7 +13,9 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use ReflectionProperty;
 use StatuteSeo\Frontend\MetaOutput;
+use StatuteSeo\Frontend\WooCommerce;
 use WP_Post;
 use WP_User;
 
@@ -964,6 +966,142 @@ class MetaOutputTest extends TestCase {
             '<link rel="canonical" href="https://example.com/about-ada/" />' . "\n",
             $this->render_author_canonical( 3, 'https://example.com/about-ada/' )
         );
+    }
+
+    /**
+     * Render the canonical link tag for a post type archive page.
+     *
+     * The queried object is the WooCommerce shop page, as on the shop, so
+     * the post type has to come from the query.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $paged     Current page number, 0 on page 1.
+     * @param bool   $is_search Whether the request is a search on the post type.
+     * @param string $custom    Custom canonical URL stored on the shop page, or empty.
+     *
+     * @return string Printed canonical markup.
+     */
+    private function render_post_type_archive_canonical( int $paged, bool $is_search = false, string $custom = '' ): string {
+        ( new ReflectionProperty( WooCommerce::class, 'enabled' ) )->setValue( null, true );
+        Functions\when( 'is_shop' )->justReturn( true );
+        Functions\when( 'wc_get_page_id' )->justReturn( 7 );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) use ( $custom ) {
+                return 7 === $post_id && '_statute_seo_canonical_url' === $key ? $custom : '';
+            }
+        );
+        Functions\when( 'is_front_page' )->justReturn( false );
+        foreach ( array( 'is_singular', 'is_category', 'is_tag', 'is_tax', 'is_author' ) as $tag ) {
+            Functions\when( $tag )->justReturn( false );
+        }
+        Functions\when( 'is_post_type_archive' )->justReturn( true );
+        Functions\when( 'is_search' )->justReturn( $is_search );
+        Functions\when( 'is_paged' )->justReturn( $paged > 1 );
+        Functions\when( 'get_query_var' )->alias(
+            function ( $key ) use ( $paged ) {
+                return 'post_type' === $key ? 'product' : $paged;
+            }
+        );
+        Functions\when( 'get_queried_object' )->justReturn( new WP_Post() );
+        Functions\when( 'get_post_type_archive_link' )->alias(
+            static function ( $post_type ) {
+                return 'product' === $post_type ? 'https://example.com/shop/' : false;
+            }
+        );
+        Functions\when( 'trailingslashit' )->alias(
+            function ( $value ) {
+                return rtrim( $value, '/' ) . '/';
+            }
+        );
+        Functions\when( 'user_trailingslashit' )->alias(
+            function ( $value ) {
+                return rtrim( $value, '/' ) . '/';
+            }
+        );
+        Functions\when( 'esc_url' )->returnArg();
+
+        $rewrite                  = Mockery::mock();
+        $rewrite->pagination_base = 'page';
+        $rewrite->shouldReceive( 'using_permalinks' )->andReturn( true );
+        $GLOBALS['wp_rewrite'] = $rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Isolated test process stands in for the rewrite object.
+
+        $method = new ReflectionMethod( MetaOutput::class, 'output_canonical_url' );
+        $method->setAccessible( true );
+
+        ob_start();
+        $method->invoke( new MetaOutput() );
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Page 1 of a post type archive, here the shop, uses the archive URL as its canonical.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_first_page_post_type_archive_canonical_is_archive_link(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/shop/" />' . "\n",
+            $this->render_post_type_archive_canonical( 0 )
+        );
+    }
+
+    /**
+     * Page 2 of a post type archive has a self-referencing canonical.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_post_type_archive_canonical_points_at_itself(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/shop/page/2/" />' . "\n",
+            $this->render_post_type_archive_canonical( 2 )
+        );
+    }
+
+    /**
+     * A custom canonical set on the shop page wins on every page of the shop.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_shop_custom_canonical_wins_on_every_page(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/store/" />' . "\n",
+            $this->render_post_type_archive_canonical( 0, false, 'https://example.com/store/' )
+        );
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/store/" />' . "\n",
+            $this->render_post_type_archive_canonical( 2, false, 'https://example.com/store/' )
+        );
+    }
+
+    /**
+     * A search on a post type prints no archive canonical, though WordPress flags it as the archive.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_post_type_search_prints_no_archive_canonical(): void {
+        $this->assertSame( '', $this->render_post_type_archive_canonical( 0, true ) );
     }
 
     /**

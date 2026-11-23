@@ -303,9 +303,11 @@ class MetaOutput {
     /**
      * Output canonical URL tag.
      *
-     * Page 2 and later of a term or author archive point at themselves rather
-     * than page 1, unless the term or author has a custom canonical URL. Every
-     * page of the knowledge base archive points at page 1.
+     * Page 2 and later of a term, author or post type archive point at
+     * themselves rather than page 1, unless the term or author has a custom
+     * canonical URL. Every page of the knowledge base archive points at
+     * page 1. The WooCommerce shop gets the product archive URL, the same
+     * URL as its og:url.
      *
      * @since 1.0.0
      *
@@ -350,6 +352,8 @@ class MetaOutput {
             $canonical = LicensioKbCollection::archive_url();
         } elseif ( is_author() ) {
             $canonical = ArchiveCanonical::author( get_queried_object_id() );
+        } elseif ( is_post_type_archive() && ! is_search() ) {
+            $canonical = ArchiveCanonical::post_type_archive();
         }
 
         if ( ! is_string( $canonical ) || '' === $canonical ) {
