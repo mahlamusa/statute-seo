@@ -10,6 +10,7 @@ namespace StatuteSeo\Writing;
 
 use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\ViteManifest;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Utils\AssetVersion;
 
 defined( 'ABSPATH' ) || exit;
@@ -62,7 +63,7 @@ class ProductEditorAssets {
         if ( ! $screen || 'product' !== $screen->post_type ) {
             return;
         }
-        if ( ! current_user_can( 'statute_seo_optimizer' ) && ! current_user_can( 'manage_options' ) ) {
+        if ( ! DrawerAccess::can_optimize() ) {
             return;
         }
         $script = 'assets/dist/' . self::ENTRY;

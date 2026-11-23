@@ -122,8 +122,9 @@ export function requestedAiTool(search) {
  * Whether the current user may run the optimizer AI actions: optimize and bulk titles and descriptions.
  *
  * PHP lists the bulk titles and descriptions tool only for users with the
- * optimizer capability, the users the optimize and bulk meta REST routes
- * allow. Used by the Dashboard AI card and the Site Auditor post rows.
+ * optimizer capability or manage_options, the users the optimize and bulk
+ * meta REST routes allow. Used by the Dashboard AI card and the Site Auditor
+ * post rows.
  *
  * @since 1.0.0
  *

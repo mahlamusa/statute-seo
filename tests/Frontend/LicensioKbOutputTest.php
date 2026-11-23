@@ -248,32 +248,6 @@ class LicensioKbOutputTest extends TestCase {
     }
 
     /**
-     * Knowledge base search stays noindex, follow with the general search
-     * setting off, since core noindexes every search page.
-     *
-     * @since 1.0.0
-     *
-     * @runInSeparateProcess
-     * @preserveGlobalState disabled
-     *
-     * @return void
-     */
-    public function test_kb_search_is_noindex_follow_with_search_setting_off(): void {
-        $this->query_kb_search();
-        $this->settings['titles']['robots_global']  = 'index, follow';
-        $this->settings['titles']['noindex_search'] = false;
-
-        $this->assertSame(
-            array(
-                'noindex'           => true,
-                'follow'            => true,
-                'max-image-preview' => 'large',
-            ),
-            $this->search_robots()
-        );
-    }
-
-    /**
      * A global nofollow wins over the follow core adds to knowledge base search.
      *
      * @since 1.0.0

@@ -678,13 +678,6 @@ class Settings {
                     'default' => false,
                     'section' => 'indexing',
                 ),
-                'noindex_search'             => array(
-                    'label'   => 'Noindex search',
-                    'help'    => 'When on, internal search result pages carry a noindex directive so they do not appear in search engines.',
-                    'type'    => 'boolean',
-                    'default' => true,
-                    'section' => 'indexing',
-                ),
                 'noindex_paginated_pages'    => array(
                     'label'   => 'Noindex paginated pages',
                     'help'    => 'When on, page 2 and beyond of archive or post pagination carry a noindex directive.',

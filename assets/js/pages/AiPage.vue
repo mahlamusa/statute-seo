@@ -82,6 +82,10 @@
                 </template>
             </div>
 
+            <div v-else-if="activeTab === 'tools'" id="ai-panel-tools" :role="tabs.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="tabs.length > 1 ? 'ai-tab-tools' : undefined">
+                <AiToolGrid v-if="cloud.connected" />
+                <p v-else class="card ai-page__notice" role="status">{{ __( 'The AI tools need Statute Cloud. Ask a site administrator to connect it.', 'statute-seo' ) }}</p>
+            </div>
             <AiVoices v-else-if="activeTab === 'voices'" id="ai-panel-voices" role="tabpanel" aria-labelledby="ai-tab-voices" />
             <AiHistory v-else-if="activeTab === 'history'" id="ai-panel-history" :role="tabs.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="tabs.length > 1 ? 'ai-tab-history' : undefined" />
             <div v-else-if="activeTab === 'write'" id="ai-panel-write" role="tabpanel" aria-labelledby="ai-tab-write" class="card ai-page__tab">
@@ -107,7 +111,10 @@
  * Connect button. Connected, it shows the credit meter with Top up and Subscribe or
  * Upgrade, the account, the AI tools, the cost of each action, the AI
  * settings and the Images settings (the house style of AI images), after
- * a reconnect prompt when the site address changed since it connected. Users who manage AI templates also get the Voices tab, where
+ * a reconnect prompt when the site address changed since it connected. Users
+ * without the settings permission who may run the AI actions (the Content
+ * Optimizer permission) get the Tools tab instead, with the AI tools they may
+ * use, such as bulk titles and descriptions. Users who manage AI templates also get the Voices tab, where
  * they edit the voice profiles. Users who may write with Content AI get
  * the Write tab (the writing tools library) and the History tab, listing what
  * Content AI wrote on this site; users who manage AI templates also get the
@@ -151,11 +158,13 @@ const cloud = useCloudContext()
 // Overview (connection, credits, prices and AI settings) needs the Statute SEO settings permission.
 const canManageAi = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAi)
 const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
+// Users without the Overview who may run the AI actions get the AI tools in a Tools tab.
+const canOptimize = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canOptimize)
 // The Write and History tabs and the article wizard need the Content AI writer module and the right to write.
 const canWrite = Boolean((window.statuteSeoConfig || {}).canWrite)
 // The Templates tab needs the writer module and the Manage AI templates permission.
 const writerOn = Boolean(((window.statuteSeoConfig || {}).modules || {}).contentWriter)
-const tabs = computed(() => aiPageTabs({ canManageAi, canWrite, canManageVoices, writerOn, connected: Boolean(cloud.connected) }))
+const tabs = computed(() => aiPageTabs({ canManageAi, canOptimize, canWrite, canManageVoices, writerOn, connected: Boolean(cloud.connected) }))
 const activeTab = ref(tabs.value.length ? tabs.value[0].key : '')
 
 // Write and Templates go away when the site disconnects: fall back to the first tab.

@@ -9,6 +9,7 @@
 namespace StatuteSeo\Optimize;
 
 use StatuteSeo\BulkMeta\BulkMetaSuggestions;
+use StatuteSeo\Services\DrawerAccess;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,7 +36,7 @@ final class BulkBannerData {
      * @return array{restUrl: string, nonce: string, bulkActive: bool, reviewWaiting: bool} Banner data.
      */
     public static function for_current_user(): array {
-        $can_review = current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        $can_review = DrawerAccess::can_optimize();
 
         return array(
             'restUrl'       => rest_url( 'statute-seo/v1/' ),

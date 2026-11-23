@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Admin\AiPageAccess;
 use StatuteSeo\Admin\CloudScriptData;
 use StatuteSeo\Admin\AdminFonts;
 use StatuteSeo\Admin\AdminStyles;
@@ -8,6 +9,7 @@ use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Integrations\LicensioKb\ListUrls;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Writing\WritingModule;
 use StatuteSeo\Optimize\BulkBannerData;
@@ -168,12 +170,13 @@ class Admin {
 
         // Always listed for the settings capability: the AI page is where the
         // site connects to Statute Cloud, so it must not depend on a module or
-        // on the connection.
+        // on the connection. Users who may run the AI actions open it for their
+        // AI tools.
         add_submenu_page(
             'statute-seo',
             __( 'AI', 'statute-seo' ),
             __( 'AI', 'statute-seo' ),
-            $this->ai_page_capability(),
+            AiPageAccess::capability(),
             'statute-seo-ai',
             array( $this, 'render_app' )
         );
@@ -266,26 +269,6 @@ class Admin {
         global $title;
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress reads the admin page title from this global.
         $title = __( 'Statute SEO Setup', 'statute-seo' );
-    }
-
-    /**
-     * Capability the AI page requires from the current user.
-     *
-     * Users with the Statute SEO settings capability open the whole page.
-     * While the Content AI writer module is on, users who may write with
-     * Content AI (editors and authors by default) open it too, for their own
-     * Write and History tabs; the page hides the rest from them.
-     *
-     * @since 1.0.0
-     *
-     * @return string statute_seo_settings, or statute_seo_optimizer for a Content AI writer without the settings capability.
-     */
-    private function ai_page_capability(): string {
-        if ( current_user_can( 'statute_seo_settings' ) || ! ModuleRegistry::is_enabled( WritingModule::SLUG ) ) {
-            return 'statute_seo_settings';
-        }
-
-        return 'statute_seo_optimizer';
     }
 
     /**
@@ -425,6 +408,8 @@ class Admin {
                 'canManageAiTemplates' => current_user_can( 'statute_seo_ai_templates' ) || current_user_can( 'manage_options' ),
                 // The AI page Overview (connection, credits, prices, AI settings) needs the settings permission.
                 'canManageAi'          => current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' ),
+                // Users without the Overview get the AI tools they may use in a Tools tab.
+                'canOptimize'          => DrawerAccess::can_optimize(),
             ),
             'trackedPostTypes' => $tracked,
             'listUrls'         => ListUrls::for_types( $tracked ),
@@ -432,7 +417,7 @@ class Admin {
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),
             'cloud'            => CloudScriptData::get(),
             // The AI page shows the Content AI History tab only when the writer module is on and the user may write.
-            'canWrite'         => ModuleRegistry::is_enabled( WritingModule::SLUG ) && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ),
+            'canWrite'         => ModuleRegistry::is_enabled( WritingModule::SLUG ) && DrawerAccess::can_optimize(),
             'modules'          => array(
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),

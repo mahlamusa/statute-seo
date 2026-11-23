@@ -10,6 +10,7 @@ namespace StatuteSeo\Writing;
 
 use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\ViteManifest;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Utils\AssetVersion;
 
 defined( 'ABSPATH' ) || exit;
@@ -291,7 +292,7 @@ class EditorAssets {
             return false;
         }
 
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        return DrawerAccess::can_optimize();
     }
 
     /**

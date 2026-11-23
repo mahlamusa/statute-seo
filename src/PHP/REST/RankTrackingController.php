@@ -11,6 +11,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\RankingsClient;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
 use StatuteSeo\Services\RankTracking\KeywordAccess;
@@ -169,7 +170,7 @@ class RankTrackingController {
      * @return bool True when the user has the Content Optimizer capability or can manage options.
      */
     public function check_permission(): bool {
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        return DrawerAccess::can_optimize();
     }
 
     /**

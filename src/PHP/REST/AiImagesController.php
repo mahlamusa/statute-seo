@@ -9,6 +9,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Cloud\CloudErrorMapper;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Writing\ImageGenerateRequest;
 use StatuteSeo\Writing\ImageGenerator;
 use StatuteSeo\Writing\ImageSideloader;
@@ -149,7 +150,7 @@ class AiImagesController {
      * @return bool True when allowed.
      */
     public function check_permission(): bool {
-        return ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ) && current_user_can( 'upload_files' );
+        return DrawerAccess::can_optimize() && current_user_can( 'upload_files' );
     }
 
     /**

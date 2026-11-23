@@ -155,7 +155,7 @@ One option `statute_seo_settings` stored as `[group][key]` (`src/PHP/Settings.ph
 - Pages: page_title_template, page_description_template (same defaults).
 - Homepage: homepage_title (blank = site title; chips sitename, sep, tagline), homepage_description, homepage_robots (array), homepage_advanced_robots (array), homepage_custom_robots (unused).
 - Site identity & title formatting: website_name, title_separator (`-`), rewrite_title (on), capitalize_titles (off), knowledgegraph_type (Organization / Person), twitter_card_type (`summary_large_image`).
-- Indexing & robots: robots_global (blank = index, follow), advanced_robots_global, noindex_empty_taxonomies (off), noindex_search (**on**), noindex_paginated_pages (off).
+- Indexing & robots: robots_global (blank = index, follow), advanced_robots_global, noindex_empty_taxonomies (off), noindex_paginated_pages (off).
 - Archive pages: disable_author_archives (only removes authors from the sitemap, §14), url_author_base (unused), author_archive_title, author_archive_description, disable_date_archives (unused), date_archive_title.
 - Special pages: 404_title, search_title.
 - Template chips: `%title%` Post title, `%sep%`, `%sitename%`, `%excerpt%`, `%tagline%`, `%user_name%`, `%date%`, `%search_query%`. Variables that really resolve on the front end are listed in F-5.1.
@@ -415,7 +415,6 @@ Source: `src/PHP/Settings.php` schema (line ranges in §3). Labels are the Engli
 | Titles & Meta | robots_global | Default robots meta | '' |
 | Titles & Meta | advanced_robots_global | Advanced robots meta | [] |
 | Titles & Meta | noindex_empty_taxonomies | Noindex empty taxonomies | off |
-| Titles & Meta | noindex_search | Noindex search | on |
 | Titles & Meta | noindex_paginated_pages | Noindex paginated pages | off |
 | Titles & Meta | disable_author_archives | Disable author archives | off |
 | Titles & Meta | url_author_base | Author base | author (unused) |

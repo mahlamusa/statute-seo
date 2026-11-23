@@ -14,6 +14,7 @@ use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Admin;
 use StatuteSeo\Admin\DrawerAssets;
+use StatuteSeo\RoleManager\AiActionsCapability;
 
 /**
  * The Role Manager assigns the Dashboard and Site Auditor capabilities, so the
@@ -159,11 +160,11 @@ class AdminMenuCapabilitiesTest extends TestCase {
     public function test_ai_page_opens_for_content_ai_writers(): void {
         $caps = $this->register_menu( array( 'statute_seo_dashboard', 'statute_seo_optimizer' ) );
 
-        $this->assertSame( 'statute_seo_optimizer', $caps['statute-seo-ai'] );
+        $this->assertSame( AiActionsCapability::NAME, $caps['statute-seo-ai'] );
     }
 
     /**
-     * Without the Content AI writer module the AI page needs the settings capability.
+     * Without the Content AI writer module, users who may run the AI actions still open the AI page for its AI tools.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -172,9 +173,9 @@ class AdminMenuCapabilitiesTest extends TestCase {
      *
      * @return void
      */
-    public function test_ai_page_needs_settings_when_the_writer_module_is_off(): void {
+    public function test_ai_page_opens_for_ai_tools_when_the_writer_module_is_off(): void {
         $caps = $this->register_menu( array( 'statute_seo_dashboard', 'statute_seo_optimizer' ), false );
 
-        $this->assertSame( 'statute_seo_settings', $caps['statute-seo-ai'] );
+        $this->assertSame( AiActionsCapability::NAME, $caps['statute-seo-ai'] );
     }
 }

@@ -14,6 +14,7 @@ use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Services\BulkAuditService;
 use StatuteSeo\Services\BulkOptimizeService;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\TrackedPostTypes;
 use WP_Error;
 
@@ -174,7 +175,7 @@ class BulkActions {
      * @return bool True when the user may optimize posts and generate titles and descriptions with AI.
      */
     private static function can_run_ai_actions(): bool {
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        return DrawerAccess::can_optimize();
     }
 
     /**

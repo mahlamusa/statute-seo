@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Writing\VoiceProfiles;
 use WP_Error;
 use WP_REST_Request;
@@ -102,7 +103,7 @@ class VoiceProfilesController {
      * @return bool True with the Content Optimizer capability or `manage_options`.
      */
     public function check_read_permission(): bool {
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+        return DrawerAccess::can_optimize();
     }
 
     /**

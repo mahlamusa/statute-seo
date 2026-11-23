@@ -190,7 +190,7 @@ class DrawerAssets {
                 // The redirect routes need manage_options, so editors do not get the drawer's Redirects card.
                 'canRedirect'       => ModuleRegistry::is_enabled( 'redirections' ) && current_user_can( 'manage_options' ),
                 // The Write tab needs the module and the same capability the writing routes check.
-                'canWrite'          => ModuleRegistry::is_enabled( 'content-writer' ) && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ),
+                'canWrite'          => ModuleRegistry::is_enabled( 'content-writer' ) && DrawerAccess::can_optimize(),
                 // The block editor score chip opens the drawer, whose post routes need this.
                 'canOptimize'       => DrawerAccess::can_optimize(),
                 'canUploadFiles'    => current_user_can( 'upload_files' ),
