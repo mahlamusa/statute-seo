@@ -28,12 +28,24 @@ defined( 'ABSPATH' ) || exit;
 class UrlProbe {
 
     /**
+     * Most bytes of the GET fallback body to download.
+     *
+     * Only the status code and headers matter, so a large file on a host
+     * that rejects HEAD is not read into memory.
+     *
+     * @since 1.0.0
+     */
+    const GET_SIZE_LIMIT = 64 * 1024;
+
+    /**
      * Request a URL with HEAD, falling back to GET when HEAD fails.
      *
      * @since 1.0.0
      *
      * @param string $url  Absolute URL to probe.
-     * @param array  $args Request arguments passed to both requests.
+     * @param array  $args Request arguments passed to both requests. The GET
+     *                     also gets a body size limit and, unless $args sets
+     *                     one, HEAD's default of no redirects.
      * @param bool   $safe Whether to use the wp_safe_remote_* functions, which
      *                     reject local and private hosts.
      *
@@ -52,7 +64,14 @@ class UrlProbe {
             return $response;
         }
 
-        return $safe ? wp_safe_remote_get( $url, $args ) : wp_remote_get( $url, $args );
+        // WordPress follows no redirects on HEAD by default; match that so the
+        // fallback changes only the method, not where the request ends up.
+        $get_args = $args + array(
+            'redirection'         => 0,
+            'limit_response_size' => self::GET_SIZE_LIMIT,
+        );
+
+        return $safe ? wp_safe_remote_get( $url, $get_args ) : wp_remote_get( $url, $get_args );
     }
 
     /**

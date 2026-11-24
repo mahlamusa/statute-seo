@@ -93,9 +93,50 @@ class UrlProbeTest extends TestCase {
      */
     public function test_head_error_status_falls_back_to_get(): void {
         Functions\expect( 'wp_safe_remote_head' )->once()->andReturn( $this->response( 404 ) );
-        Functions\expect( 'wp_safe_remote_get' )->once()->with( 'https://example.test/', array( 'timeout' => 3 ) )->andReturn( $this->response( 200 ) );
+        Functions\expect( 'wp_safe_remote_get' )->once()->andReturn( $this->response( 200 ) );
 
         $this->assertSame( 200, UrlProbe::request( 'https://example.test/', array( 'timeout' => 3 ) )['response']['code'] );
+    }
+
+    /**
+     * The GET fallback caps the body size and keeps HEAD's redirect default.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_fallback_limits_size_and_redirects(): void {
+        Functions\expect( 'wp_remote_head' )->once()->with( 'https://example.test/a.jpg', array( 'timeout' => 5 ) )->andReturn( $this->response( 404 ) );
+        Functions\expect( 'wp_remote_get' )->once()->with(
+            'https://example.test/a.jpg',
+            array(
+                'timeout'             => 5,
+                'redirection'         => 0,
+                'limit_response_size' => 65536,
+            )
+        )->andReturn( $this->response( 200 ) );
+
+        $this->assertSame( 200, UrlProbe::request( 'https://example.test/a.jpg', array( 'timeout' => 5 ), false )['response']['code'] );
+    }
+
+    /**
+     * A caller redirect count is used on both requests.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_fallback_keeps_caller_redirection(): void {
+        Functions\expect( 'wp_safe_remote_head' )->once()->with( 'https://example.test/', array( 'redirection' => 5 ) )->andReturn( $this->response( 404 ) );
+        Functions\expect( 'wp_safe_remote_get' )->once()->with(
+            'https://example.test/',
+            array(
+                'redirection'         => 5,
+                'limit_response_size' => 65536,
+            )
+        )->andReturn( $this->response( 200 ) );
+
+        $this->assertSame( 200, UrlProbe::request( 'https://example.test/', array( 'redirection' => 5 ) )['response']['code'] );
     }
 
     /**
