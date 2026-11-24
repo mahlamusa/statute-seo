@@ -36,14 +36,15 @@ export const RANK_CHECK_ACTION = 'rank_check'
 /**
  * Statute Cloud actions the plugin never runs, left out of the cost table.
  *
- * Statute Cloud prices audit enrichments (PageSpeed and authority data)
- * that only other clients request.
+ * Statute Cloud prices the AI post audit, its enrichments (PageSpeed and
+ * authority data) and direct search result and backlink lookups, which
+ * only other clients request.
  *
  * @since 1.0.0
  *
  * @type {string[]}
  */
-const UNUSED_ACTIONS = ['authority_enrichment', 'pagespeed_analyze']
+const UNUSED_ACTIONS = ['audit', 'authority_enrichment', 'pagespeed_analyze', 'dataforseo_serp', 'dataforseo_backlinks']
 
 /**
  * Pricing key of the keyword volume lookup, priced per 10 keywords.
@@ -94,10 +95,6 @@ export function actionCatalog() {
             label: __( 'Internal link suggestions', 'statute-seo' ),
             description: __( 'Suggests links to your own posts.', 'statute-seo' ),
         },
-        audit: {
-            label: __( 'AI post audit', 'statute-seo' ),
-            description: __( 'Reviews a post with AI and lists what to improve.', 'statute-seo' ),
-        },
         cloud_audit: {
             label: __( 'Cloud audit', 'statute-seo' ),
             description: __( 'Audits a page from Statute Cloud with authority data.', 'statute-seo' ),
@@ -117,14 +114,6 @@ export function actionCatalog() {
         [PER_TEN_KEYWORDS_ACTION]: {
             label: __( 'Keyword volumes', 'statute-seo' ),
             description: __( 'Search volume and difficulty for your keywords.', 'statute-seo' ),
-        },
-        dataforseo_serp: {
-            label: __( 'Search results snapshot', 'statute-seo' ),
-            description: __( 'The live search results for a keyword.', 'statute-seo' ),
-        },
-        dataforseo_backlinks: {
-            label: __( 'Backlink data', 'statute-seo' ),
-            description: __( 'Backlinks pointing at a page.', 'statute-seo' ),
         },
         dataforseo_keyword_ideas: {
             label: __( 'Keyword ideas', 'statute-seo' ),
@@ -170,9 +159,10 @@ export function humanizeAction(action) {
  *
  * Lists every action the cloud context prices, except the ones the plugin
  * never runs ({@see UNUSED_ACTIONS}): flat prices from `pricing.actions`
- * (an action the catalog does not know gets a name made from its key), the keyword volumes price from `pricing.keyword_volumes`,
- * optimize, the daily rank check and, last, the Content AI writing prices
- * from `pricing.writing` ({@see writingCostRows}).
+ * (an action the catalog does not know gets a name made from its key),
+ * the keyword volumes price from `pricing.keyword_volumes`, optimize, the
+ * daily rank check and, last, the Content AI writing prices from
+ * `pricing.writing` ({@see writingCostRows}).
  *
  * Each row carries the raw numbers; the page formats them. `kind` is
  * `flat` (one price per run), `per_ten` (price per 10 keywords),

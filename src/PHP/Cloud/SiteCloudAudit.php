@@ -17,9 +17,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Starts the site-level cloud audit and reports its state and stored result.
  *
- * The cloud audit asks Statute Cloud for the site's authority, backlinks,
- * referring domains, estimated organic traffic and keywords, top pages and
- * top keywords. Statute Cloud picks the third-party data provider; the result
+ * The cloud audit asks Statute Cloud for the site's authority, backlinks
+ * and referring domains, from DataForSEO backlink data. The result
  * arrives by webhook and the cloud audit handler stores it in the
  * `statute_seo_cloud_audit` option. This service submits the job, remembers
  * the run and turns the stored result into the shape the Site Auditor shows.
