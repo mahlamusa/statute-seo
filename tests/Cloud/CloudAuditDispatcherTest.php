@@ -168,48 +168,6 @@ class CloudAuditDispatcherTest extends TestCase {
     }
 
     /**
-     * Regression guard: an existing job type (`audit`) is still routed to
-     * its original handler — the new `cloud_audit` arm must not have
-     * disturbed sibling branches.
-     *
-     * The AuditJobHandler is not exercised end-to-end here (it has its own
-     * domain-specific dependencies); the assertion is that handle() returns
-     * 200 + the pending row is removed, confirming the dispatcher hit the
-     * `audit` arm rather than falling through to the default branch.
-     *
-     * @return void
-     */
-    public function test_existing_audit_arm_still_resolves(): void {
-        // Return null so AuditJobHandler::handle() early-returns without
-        // touching the meta — keeps the test independent of handler internals.
-        Functions\when( 'get_post' )->justReturn( null );
-        Functions\when( 'get_current_user_id' )->justReturn( 1 );
-
-        PendingJobs::add(
-            'job_legacy',
-            array(
-                'post_id' => 42,
-                'type'    => 'audit',
-            )
-        );
-
-        $store    = Mockery::mock( CredentialStore::class );
-        $receiver = new WebhookReceiver( $store );
-        $request  = $this->build_request(
-            'job_legacy',
-            array( 'technical_audit' => array( 'seo_score' => array( 'score_percent' => 50 ) ) )
-        );
-
-        $response = $receiver->handle( $request );
-
-        $this->assertSame( 200, $response->get_status() );
-        $this->assertArrayNotHasKey( 'job_legacy', $this->pending_jobs );
-
-        // cloud_audit hook MUST NOT have fired on this branch.
-        $this->assertSame( 0, Actions\did( 'statute_seo_cloud_audit_received' ) );
-    }
-
-    /**
      * WebhookReceiver must handle error payloads by firing the failure action
      * and removing the job from the pending option list.
      *
@@ -220,7 +178,7 @@ class CloudAuditDispatcherTest extends TestCase {
             'job_failed_id',
             array(
                 'post_id' => 42,
-                'type'    => 'audit',
+                'type'    => 'generate_meta',
             )
         );
 

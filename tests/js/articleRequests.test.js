@@ -109,8 +109,7 @@ describe('article requests', () => {
             summary: { topics: [{ topic: 'Only B', sources: [2] }, { topic: 'Both', sources: [1, 2] }], gaps: ['Gap'], questions: ['Q1?', 'Q2?'] },
         }
         const text = researchText(research, [2])
-        expect(text).toContain('[1] A (https://a.test): About A')
-        expect(text).not.toContain('https://b.test')
+        expect(text).toContain('[1] A: About A')
         expect(text).not.toContain('Only B')
         expect(text).toContain('- Both [1]')
         expect(text).toContain('- Gap')
@@ -119,6 +118,18 @@ describe('article requests', () => {
 
         const long = { ...research, summary: { ...research.summary, gaps: Array.from({ length: 2000 }, () => 'x'.repeat(30)) } }
         expect(researchText(long).length).toBe(RESEARCH_MAX_CHARS)
+    })
+
+    it('leaves source addresses out of the research text', () => {
+        const research = {
+            sources: [{ id: 1, url: 'https://www.google.com/url?q=https://a.test&gsessionid=abc', title: 'A', description: 'About A' }],
+            questions: [],
+            summary: { topics: [], gaps: [], questions: [] },
+        }
+        const text = researchText(research)
+        expect(text).toContain('[1] A: About A')
+        expect(text).not.toContain('http')
+        expect(text).not.toContain('gsessionid')
     })
 
     it('estimates the whole article from the writing prices', () => {

@@ -140,8 +140,9 @@ describe('article wizard controller', () => {
         expect(state.titles).toEqual(['One', 'Two'])
         expect(state.title).toBe('One')
         const research = api.requestTicket.mock.calls[1][0].input.research
-        expect(research).toContain('https://a.test/1')
-        expect(research).not.toContain('https://b.test/2')
+        expect(research).toContain('[1] A: About A')
+        expect(research).not.toContain('[2] B')
+        expect(research).not.toContain('https://')
 
         await controller.outline()
         expect(state.outline.map((section) => section.heading)).toEqual(['Fit', 'Grip'])

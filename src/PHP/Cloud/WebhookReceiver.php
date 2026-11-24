@@ -9,7 +9,6 @@
 namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
-use StatuteSeo\Cloud\Jobs\AuditJobHandler;
 use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\ContentBriefHandler;
@@ -394,10 +393,6 @@ final class WebhookReceiver {
         $result = $this->unwrap_result( $payload );
 
         switch ( $type ) {
-            case 'audit':
-                AuditJobHandler::handle( $post_id, $result );
-                break;
-
             case 'optimize':
                 return OptimizeJobHandler::handle( $job_id, $post_id, $result, $job );
 
