@@ -120,10 +120,38 @@ class UrlProbeTest extends TestCase {
      * @return void
      */
     public function test_head_request_error_falls_back_to_get(): void {
-        Functions\expect( 'wp_safe_remote_head' )->once()->andReturn( new WP_Error( 'http_request_failed', 'reset' ) );
+        Functions\expect( 'wp_safe_remote_head' )->once()->andReturn( new WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect: Connection refused' ) );
         Functions\expect( 'wp_safe_remote_get' )->once()->andReturn( $this->response( 200 ) );
 
         $this->assertSame( 200, UrlProbe::request( 'https://example.test/', array() )['response']['code'] );
+    }
+
+    /**
+     * A HEAD that timed out (cURL error 28) is returned without a GET request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_curl_timeout_makes_no_get(): void {
+        Functions\expect( 'wp_safe_remote_head' )->once()->andReturn( new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 10001 milliseconds with 0 bytes received' ) );
+        Functions\expect( 'wp_safe_remote_get' )->never();
+
+        $this->assertInstanceOf( WP_Error::class, UrlProbe::request( 'https://example.test/', array() ) );
+    }
+
+    /**
+     * A HEAD timeout reported without the cURL code makes no GET request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_timed_out_message_makes_no_get(): void {
+        Functions\expect( 'wp_remote_head' )->once()->andReturn( new WP_Error( 'http_request_failed', 'Resolving timed out after 5000 milliseconds' ) );
+        Functions\expect( 'wp_remote_get' )->never();
+
+        $this->assertInstanceOf( WP_Error::class, UrlProbe::request( 'https://example.test/', array(), false ) );
     }
 
     /**

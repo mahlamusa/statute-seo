@@ -187,6 +187,23 @@ class BrokenLinkServiceTest extends TestCase {
     }
 
     /**
+     * A HEAD timeout makes no GET call and is reported as broken.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_timeout_makes_no_get(): void {
+        Functions\expect( 'wp_safe_remote_head' )->once()->andReturn( new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 10001 milliseconds' ) );
+        Functions\expect( 'wp_safe_remote_get' )->never();
+
+        $result = $this->check();
+
+        $this->assertFalse( $result['ok'] );
+        $this->assertNull( $result['status_code'] );
+    }
+
+    /**
      * A stored broken row for a URL that now answers GET with 200 is removed
      * on the next check of its post, and the HEAD-only cache is not reused.
      *
