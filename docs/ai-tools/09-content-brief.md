@@ -11,7 +11,7 @@ screenshots: [ai-tools--content-brief--01-form.png, ai-tools--content-brief--02-
 updated: 2026-11-24
 ---
 
-A content brief tells you what to write to compete for a keyword. Statute Cloud reads the live search results for the keyword in the country you choose and returns a plan. It costs **5 credits** and needs the **Solo** plan or higher.
+A content brief tells you what to write to compete for a keyword. Statute Cloud looks up the live search results for the keyword in the country you choose and returns a plan. It costs **5 credits** and needs the **Solo** plan or higher.
 
 ## Create a brief
 

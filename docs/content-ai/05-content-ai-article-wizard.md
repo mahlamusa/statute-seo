@@ -55,7 +55,7 @@ The bottom line shows the estimated cost of the whole article, as a range of cre
 
 ## 2. Research
 
-Statute Cloud looks up the top search results and the questions people ask for your keyword through DataForSEO, and summarises the titles and snippets of the results. It does not visit or read the ranking pages. This can take a minute or two. While it runs, a progress bar shows the stage ("Contacting Statute Cloud…", then "Searching for your keyword…", then, for example, "Found 8 results. Summarising them…") and the time elapsed, such as "0:42 elapsed". Live research needs the Solo plan or higher and costs a fixed number of credits (3 when this page was written).
+Statute Cloud looks up the top search results and the questions people ask for your keyword through DataForSEO, and summarises the titles and snippets of the results. It does not visit the pages in the results. This can take a minute or two. While it runs, a progress bar shows the stage ("Contacting Statute Cloud…", then "Searching for your keyword…", then, for example, "Found 8 results. Summarising them…") and the time elapsed, such as "0:42 elapsed". Live research needs the Solo plan or higher and costs a fixed number of credits (1 when this page was written).
 
 How research is charged:
 

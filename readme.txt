@@ -172,14 +172,14 @@ Each service below says what is sent and when.
 
 Operated by Statute SEO; runs the AI tools, Content AI, rank tracking and Search Console. Nothing is sent to it until an administrator connects the site. Terms of service: https://statuteseo.com/terms/. Privacy policy: https://statuteseo.com/privacy/.
 
-* **Connecting** (connect.statuteseo.com): when an administrator clicks Connect, the browser goes to Statute Cloud to sign in or register, with the site address and a one-time code the site exchanges for an access token. On disconnect, or on deleting the plugin with **Delete all data on uninstall** on, the site stops rank tracking and asks Statute Cloud to revoke the token.
+* **Connecting** (connect.statuteseo.com): when an administrator clicks Connect, the browser goes to Statute Cloud to sign in or register, with the site address, the return and results addresses and a one-time code the site exchanges for an access token. On disconnect, or on deleting the plugin with **Delete all data on uninstall** on, the site stops rank tracking and asks Statute Cloud to revoke the token.
 * **AI tools** (api.statuteseo.com): when a user runs a tool; on publishing a post without a title and description, if **Generate a missing title and description on publish** is on (off by default); and, free, when a published post's generated social image needs a new title, background or design. Depending on the tool: the post ID, type, address, title, content, excerpt, SEO title and description, focus keywords and default voice profile; your other published posts' titles and addresses (internal links); the image file or address (alt text); the post ID, title, site name, colours, logo address and background image address (social image); the title, focus keyword, excerpt and post type (AI social image background); a seed keyword, country and language (keyword research and content briefs); or the site address (cloud audit).
 * **Content AI writing** (api.statuteseo.com): when a user runs an inline command, writing tool, custom template, the article wizard, chat, Learn from my posts or product copy. The site sends the action, quality, language, word limit, voice profile, the site's origins (to allow the browser stream), a hash of the user ID keyed with a site secret (never the ID) and the input: the selected text or text before the cursor, the tool's fields or template instructions, the keyword, brief and outline (article wizard), the post title, content, focus keyword, failing checks, site name, tagline and last 20 messages (chat), the product's details (product copy), or 3 to 5 posts you pick (Learn from my posts). Run in the background sends the same request as a job with the post ID. Statute Cloud keeps only billing and usage records, except that a background run's input waits at most 30 minutes and its result until the site receives it, at most about 7 hours.
-* **AI images** (api.statuteseo.com): when a user generates images: the description, style, shape, number of options, house style notes, brand colours and language and, unless Use my words exactly is on, the post's title, focus keyword, excerpt or start of the content, an article wizard section, or a product's name, categories and short description. Only the picked image is downloaded.
+* **AI images** (api.statuteseo.com): when a user generates images: the description, style, shape, look, number of options, the Use my words exactly choice, house style notes, brand colours and language and, unless Use my words exactly is on, the post's title, focus keyword, excerpt or start of the content and post type, an article wizard section, or a product's name, categories and short description. Only the picked image is downloaded.
 * **Account** (api.statuteseo.com): the plan and credit balance, shown in the admin.
 * **Rank tracking** (api.statuteseo.com): the keywords you track, with the country and language.
 * **Hub sync** (hub.statuteseo.com): while connected and **Send daily site stats to the Hub** is on (the default, on the AI page), daily and when you click Sync: the WordPress and plugin versions, edition, average SEO score and counts of posts missing meta, low-score posts, audited posts and broken links. The first sync registers the site with its name. No content or personal data, unless an add-on adds fields through the `statute_seo_hub_telemetry` filter.
-* **Requests to your site**: Statute Cloud calls your site to check, once, that it started the connection; to return results to its REST API; to download the image for alt text and the logo and background for a social image, from the addresses the site sent; and to call the plugin's Hub REST routes when you apply or pull a settings profile in the Hub.
+* **Requests to your site**: Statute Cloud calls your site to check, once, that it started the connection, to return results to its REST API, and to download the image for alt text and the logo and background for a social image, from the addresses the site sent.
 
 = Google Search Console, through Statute Cloud =
 
@@ -202,17 +202,13 @@ Statute Cloud, never the plugin, sends DataForSEO:
 * the keyword, country and language for article wizard research and content briefs, getting back search results (title, address and snippet) and related questions. No ranking page or google.com address is visited or read;
 * the seed keyword, country and language for keyword research with live data, getting back keyword ideas with their search volume;
 * each tracked keyword, country and language for rank tracking;
-* the site's domain for backlink and authority data in the cloud audit and AI post audits.
+* the site's domain for backlink and authority data in the cloud audit.
 
 Results are cached for one to seven days. Terms: https://dataforseo.com/terms-of-service. Privacy policy: https://dataforseo.com/privacy-policy.
 
-= Google PageSpeed Insights, through Statute Cloud =
-
-When an AI post audit includes PageSpeed data, Statute Cloud sends the post's public address to Google PageSpeed Insights, which loads the page and returns its speed scores. Google APIs terms: https://developers.google.com/terms. Google privacy policy: https://policies.google.com/privacy.
-
 = IndexNow (api.indexnow.org) =
 
-Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**. Then the plugin sends the host name, key, key file address and URLs when an item of a chosen post type is published, updated or unpublished, and when you submit URLs by hand. IndexNow shares them with participating search engines. Turn the module off to stop. Terms: https://www.indexnow.org/terms. Privacy policy (Microsoft, which operates api.indexnow.org): https://privacy.microsoft.com/privacystatement.
+Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**. While it and automatic submission are on, the plugin sends the host name, key, key file address and URLs when an item of a chosen post type is published, updated or unpublished. It also sends them when you submit URLs by hand. IndexNow shares them with participating search engines. Turn the module off to stop. Terms: https://www.indexnow.org/terms. Privacy policy (Microsoft, which operates api.indexnow.org): https://privacy.microsoft.com/privacystatement.
 
 = Requests to your own site and to linked pages =
 

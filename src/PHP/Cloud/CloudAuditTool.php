@@ -65,7 +65,7 @@ final class CloudAuditTool {
         $tools[] = array(
             'id'          => self::ID,
             'label'       => __( 'Cloud audit', 'statute-seo' ),
-            'description' => __( 'Domain authority, backlinks, referring domains and search traffic estimates for your site, in the Site Auditor.', 'statute-seo' ),
+            'description' => __( 'Domain authority, backlinks and referring domains for your site, in the Site Auditor.', 'statute-seo' ),
             'action'      => 'cloud_audit',
             'icon'        => 'audit',
             'capability'  => self::CAPABILITY,

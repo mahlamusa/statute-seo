@@ -5,7 +5,7 @@
                 <div class="eyebrow"><Icon name="spark" :size="12" /> {{ __( 'Statute Cloud', 'statute-seo' ) }}</div>
                 <h2 id="statute-cloud-audit-title" class="h3 cloud-audit__title">{{ __( 'Authority and backlinks', 'statute-seo' ) }}</h2>
                 <p class="dim cloud-audit__lead">
-                    {{ __( 'A cloud audit reports your domain authority, backlinks, referring domains and search traffic estimates from third-party SEO data.', 'statute-seo' ) }}
+                    {{ __( 'A cloud audit reports your domain authority, backlinks and referring domains from DataForSEO backlink data.', 'statute-seo' ) }}
                 </p>
             </div>
             <AiActionButton
@@ -97,7 +97,7 @@
  * Statute SEO - Cloud audit with authority data on the Site Auditor.
  *
  * Shows the stored site-level cloud audit (authority, backlinks, referring
- * domains, traffic and keyword estimates, top pages and keywords) and the
+ * domains, and any traffic, keyword and top page figures reported) and the
  * "Run cloud audit" button with its cost. Not connected opens the Connect
  * dialog; too few credits or a plan without the cloud audit opens the
  * credits dialog, so the Site Auditor app mounts both dialogs. A started

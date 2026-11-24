@@ -88,7 +88,7 @@ Statute Cloud needs your text to write, so each run sends it what the feature ne
 
 Statute Cloud never receives WordPress user IDs. Each writing run carries a one-way hash of the user ID, keyed with a secret of your site, so usage can be counted per user without saying who the user is.
 
-For the article wizard's research, Statute Cloud sends your keyword, country and language to DataForSEO and uses only the search results it returns (titles, addresses and snippets) and the questions people ask. It does not visit or read the ranking pages. It keeps the search results for 24 hours so the same research does not fetch them again.
+For the article wizard's research, Statute Cloud sends your keyword, country and language to DataForSEO and uses only the search results it returns (titles, addresses and snippets) and the questions people ask. It does not visit the pages in the results. It keeps the search results for 24 hours so the same research does not fetch them again.
 
 ## Your privacy policy
 

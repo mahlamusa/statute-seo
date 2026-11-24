@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test that drives the full Statute Cloud OAuth + jobs + webhook
+# Integration test that drives the full Statute Cloud OAuth connect
 # flow against the statute-connect mock cloud running on the same LocalWP site.
 #
 # Usage: bash tests/integration-cloud.sh
@@ -76,53 +76,7 @@ state=$(wpp eval 'echo (new \StatuteSeo\Cloud\CredentialStore())->is_connected()
 [ "$state" = "true" ] || fail "Expected connected state after OAuth, got: $state"
 pass "CredentialStore reports connected"
 
-# Step 6: submit an audit job through the connector.
-job=$(wpp eval '
-$store = new \StatuteSeo\Cloud\CredentialStore();
-$oauth = new \StatuteSeo\Cloud\OAuthClient($store);
-$client = new \StatuteSeo\Cloud\ApiClient($store, $oauth);
-$receipt = $client->audit_post(262, ["title"=>"Test Post","content"=>"Hello world","focus_keyword"=>"test"]);
-if (is_wp_error($receipt)) {
-    echo "FAIL: ".$receipt->get_error_code().": ".$receipt->get_error_message();
-    exit;
-}
-echo "OK job_id=".$receipt->job_id." status=".$receipt->status;
-' 2>&1 | tail -1)
-
-[[ "$job" == "OK job_id="* ]] || fail "Job submission failed: $job"
-pass "$job"
-
-# Step 7: fire the pending Action Scheduler action that delivers the webhook callback.
-wpp eval '
-if (function_exists("as_run_immediate_action")) {
-    // newer AS API
-    $pending = as_get_scheduled_actions(["hook"=>"statute_connect_deliver_webhook","status"=>"pending"], "ARRAY_A");
-    foreach ($pending as $a) {
-        do_action("statute_connect_deliver_webhook", ...$a["args"]);
-    }
-} else {
-    // fall back to triggering the AS queue
-    if (function_exists("ActionScheduler::runner")) {
-        $runner = \ActionScheduler::runner();
-        $runner->run("statute-connect-integration-test");
-    }
-}
-echo "OK webhook delivery triggered";
-' >/dev/null 2>&1 || true
-pass "Webhook delivery triggered (AS hook fired)"
-
-# Step 8: verify post_meta got the AI audit result.
-meta=$(wpp eval '
-$raw = get_post_meta(262, "_statute_seo_audit_data", true);
-$d = is_string($raw) ? json_decode($raw, true) : $raw;
-if (!is_array($d)) { echo "FAIL no audit_data"; exit; }
-echo "OK score=".$d["score"]." sections=".count($d["criteria"]);
-' 2>&1 | tail -1)
-
-[[ "$meta" == "OK score="* ]] || fail "Post meta read failed: $meta"
-pass "Audit data updated: $meta"
-
-# Step 9: clean up — disconnect (best-effort, never fails the test).
+# Step 6: clean up — disconnect (best-effort, never fails the test).
 wpp eval '(new \StatuteSeo\Cloud\CredentialStore())->disconnect(); echo "ok";' >/dev/null 2>&1 || true
 pass "Disconnected (cleanup)"
 

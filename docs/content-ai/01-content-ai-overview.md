@@ -8,7 +8,7 @@ order: 1
 excerpt: What Content AI writes, where you find it in WordPress, what you need to use it, and how quality, voice, language and credits work.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-writing-tools--01-write-tab.png]
-updated: 2026-11-15
+updated: 2026-11-24
 ---
 
 Content AI writes new text for you inside WordPress: a sentence rewritten, a product description, a social post, or a whole researched article. Text streams in as it is written, and nothing changes in your post until you choose to use it.
@@ -52,7 +52,7 @@ Writing is paid for in credits by the words the AI writes, so a short rewrite co
 |---|---|---|
 | Standard quality | 1 per 1,000 words written, plus 1 per 20,000 words sent; at least 1 per run | |
 | Premium quality | 1 per 250 words written, plus 1 per 8,000 words sent; at least 1 per run | Solo |
-| Live search research (article wizard) | 3 per article | Solo |
+| Live search research (article wizard) | 1 per article | Solo |
 | AI image | 2 per image generated | |
 | Learn from my posts | 3 | |
 
