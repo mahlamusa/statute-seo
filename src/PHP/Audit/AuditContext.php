@@ -2,6 +2,7 @@
 namespace StatuteSeo\Audit;
 
 use StatuteSeo\Frontend\PostSeoMeta;
+use StatuteSeo\Utils\UrlProbe;
 use WP_Post;
 use Elementor\Plugin;
 
@@ -192,6 +193,9 @@ class AuditContext {
     /**
      * Perform a cached HEAD request against a URL.
      *
+     * A HEAD response with a 4xx or 5xx status, or a failed HEAD request, is
+     * retried with GET through {@see UrlProbe::request()} and the GET result
+     * is returned, so servers that reject HEAD are not reported as broken.
      * Results are stored in a 24-hour site transient keyed by URL.
      * On timeout, returns code -1 so callers can emit an info result.
      *
@@ -250,7 +254,7 @@ class AuditContext {
     }
 
     /**
-     * Perform a cached HEAD request (internal helper).
+     * Perform a cached HEAD request with a GET fallback (internal helper).
      *
      * @since 1.0.0
      *
@@ -271,13 +275,14 @@ class AuditContext {
             return $cached;
         }
 
-        $response = wp_remote_head(
+        $response = UrlProbe::request(
             $url,
             array(
                 'timeout'   => self::HTTP_TIMEOUT,
                 'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
                 'headers'   => array( 'X-Statute-SEO-Audit' => '1' ),
-            )
+            ),
+            false
         );
 
         if ( is_wp_error( $response ) ) {

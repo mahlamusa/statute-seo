@@ -10,6 +10,7 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Database;
 use StatuteSeo\Settings;
+use StatuteSeo\Utils\UrlProbe;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,9 +29,12 @@ class BrokenLinkService {
     /**
      * Transient prefix for cached per-URL check results.
      *
+     * Renamed when the GET fallback widened beyond 405, so results cached by
+     * the HEAD-only check (which could hold false 404s) are not reused.
+     *
      * @since 1.0.0
      */
-    const CACHE_PREFIX = 'statute_seo_link_check_';
+    const CACHE_PREFIX = 'statute_seo_link_status_';
 
     /**
      * Outbound HTTP request timeout in seconds.
@@ -170,8 +174,9 @@ class BrokenLinkService {
     /**
      * Perform a single HTTP check of one URL.
      *
-     * Tries HEAD first; on 405 (Method Not Allowed) retries with GET so
-     * servers that block HEAD still get checked. WP_Error responses are
+     * Tries HEAD first and retries with GET when HEAD returns a 4xx or 5xx
+     * status or fails, through {@see UrlProbe::request()}, so servers that
+     * reject HEAD are judged by their GET response. WP_Error responses are
      * reported as broken with no status code so the caller can still surface
      * the underlying reason (DNS failure, SSL error, timeout).
      *
@@ -189,7 +194,7 @@ class BrokenLinkService {
             'user-agent'  => 'Statute SEO Broken Link Checker',
         );
 
-        $response = wp_safe_remote_head( $url, $args );
+        $response = UrlProbe::request( $url, $args );
         if ( is_wp_error( $response ) ) {
             return array(
                 'ok'            => false,
@@ -199,18 +204,6 @@ class BrokenLinkService {
         }
 
         $code = (int) wp_remote_retrieve_response_code( $response );
-
-        if ( 405 === $code ) {
-            $response = wp_safe_remote_get( $url, $args );
-            if ( is_wp_error( $response ) ) {
-                return array(
-                    'ok'            => false,
-                    'status_code'   => null,
-                    'error_message' => $this->truncate_error( $response->get_error_message() ),
-                );
-            }
-            $code = (int) wp_remote_retrieve_response_code( $response );
-        }
 
         if ( $code >= 400 ) {
             return array(
