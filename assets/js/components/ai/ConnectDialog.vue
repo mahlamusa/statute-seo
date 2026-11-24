@@ -15,6 +15,7 @@
                 <p>{{ __( 'AI features run on Statute Cloud. Connect this site to use them.', 'statute-seo' ) }}</p>
                 <CloudPricingNote />
             </template>
+            <HubSyncNote v-if="cloud.can_connect" />
             <p v-if="!cloud.can_connect">{{ __( 'Ask a site administrator to connect Statute Cloud.', 'statute-seo' ) }}</p>
         </template>
         <p v-if="error" class="cdlg-error" role="alert">{{ error }}</p>
@@ -68,6 +69,7 @@ import { __ } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import CloudDialog from './CloudDialog.vue'
 import CloudPricingNote from './CloudPricingNote.vue'
+import HubSyncNote from './HubSyncNote.vue'
 import { startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 import { closeCloudDialog, retryCloudConnection, useCloudDialogs } from '@/js/cloud/cloudDialogs'
 

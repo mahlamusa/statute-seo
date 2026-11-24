@@ -88,6 +88,7 @@
             {{ __( 'You can also connect later from the AI page.', 'statute-seo' ) }}
           </span>
         </div>
+        <HubSyncNote />
       </div>
     </div>
 
@@ -120,6 +121,7 @@
 import { computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
+import HubSyncNote from '@/js/components/ai/HubSyncNote.vue'
 import api from '@/js/api'
 import { useCloudAccount } from '@/js/composables/useCloudAccount'
 import { freeCreditOffer } from '@/js/cloud/cloudContext'

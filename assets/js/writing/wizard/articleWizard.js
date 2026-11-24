@@ -230,7 +230,7 @@ export function hasProgress(state) {
  * @since 1.0.0
  *
  * @param {Object} state    Wizard state; changed in place.
- * @param {Object} research `{ sources, questions, typicalWords, summary }`.
+ * @param {Object} research `{ sources, questions, summary }`.
  * @returns {void}
  */
 export function setResearch(state, research) {

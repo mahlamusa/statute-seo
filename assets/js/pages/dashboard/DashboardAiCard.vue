@@ -13,6 +13,7 @@
                     {{ __( 'AI runs on Statute Cloud. Connect this site to write missing meta descriptions, fix failed SEO checks and use every AI tool.', 'statute-seo' ) }}
                 </p>
                 <CloudPricingNote />
+                <HubSyncNote v-if="cloud.can_connect" />
                 <p v-if="connectError" class="dash-ai__error" role="alert">{{ connectError }}</p>
             </div>
             <button
@@ -110,6 +111,7 @@ import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import AiCreditMeter from '@/js/pages/ai/AiCreditMeter.vue'
 import { planLabel } from '@/js/pages/ai/aiCatalog'
 import CloudPricingNote from '@/js/components/ai/CloudPricingNote.vue'
+import HubSyncNote from '@/js/components/ai/HubSyncNote.vue'
 import { actionCost, ensureCloudContext, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 import { BULK_META_TOOL_ID, aiToolUrl, canRunOptimizerTools } from '@/js/cloud/aiTools'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'

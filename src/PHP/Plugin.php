@@ -75,6 +75,7 @@ use StatuteSeo\Cloud\Faq\FaqTool;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Hub\HubSyncSetting;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\OgImageJobHandler;
 use StatuteSeo\Cloud\Hub\HubCredentials;
@@ -559,9 +560,9 @@ class Plugin {
             JobDispatcher::recurring( new GscSyncJob( $gsc ) );
         }
 
-        // Schedule the daily hub heartbeat only when the cloud account is connected.
+        // Schedule the daily hub heartbeat only when the cloud account is connected and the Hub sync is on.
         $store = new CredentialStore();
-        if ( $store->is_connected() ) {
+        if ( $store->is_connected() && HubSyncSetting::is_enabled() ) {
             JobDispatcher::recurring( new HubHeartbeatJob( $this->hub_client ) );
         }
     }

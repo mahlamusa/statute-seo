@@ -58,7 +58,7 @@ export function researchNotice(code) {
         case 'plan_required':
             return __( 'Live search research needs the Solo plan or higher. You can write the article from your brief without it.', 'statute-seo' )
         case 'research_empty':
-            return __( 'The search found no pages to learn from for this keyword. You can write the article from your brief without research.', 'statute-seo' )
+            return __( 'The search found no results for this keyword. You can write the article from your brief without research.', 'statute-seo' )
         default:
             return __( 'The research could not be finished. You can try again, or write the article from your brief without it.', 'statute-seo' )
     }
@@ -242,9 +242,9 @@ export function createArticleWizardController({ state, runState, api, readStream
          * @throws {Error} For a failure the user may retry (the notice is set as well).
          */
         async research() {
-            const sources = { sources: [], questions: [], typicalWords: 0 }
+            const sources = { sources: [], questions: [] }
             observer = (event) => {
-                if (event.type === 'sources') Object.assign(sources, { sources: event.sources, questions: event.questions, typicalWords: event.typicalWords })
+                if (event.type === 'sources') Object.assign(sources, { sources: event.sources, questions: event.questions })
             }
             try {
                 let summary = { topics: [], gaps: [], questions: [] }

@@ -5,10 +5,10 @@ category: ai-tools
 category_title: AI tools
 tags: [ai, keywords]
 order: 9
-excerpt: Get an outline, questions to answer, a target length and related terms for a keyword, built from the pages that rank for it, and turn it into a draft post.
+excerpt: Get an outline, questions to answer, a target length and related terms for a keyword, built from its search results, and turn it into a draft post.
 plan: statute-cloud
 screenshots: [ai-tools--content-brief--01-form.png, ai-tools--content-brief--02-drawer-form.png, ai-tools--content-brief--03-result.png]
-updated: 2026-11-18
+updated: 2026-11-24
 ---
 
 A content brief tells you what to write to compete for a keyword. Statute Cloud reads the live search results for the keyword in the country you choose and returns a plan. It costs **5 credits** and needs the **Solo** plan or higher.
@@ -34,8 +34,8 @@ When it is ready, the panel says which keyword and country the brief is for, for
 | **Target length** | About how many words the post should have |
 | **Outline** | Suggested headings, in order |
 | **Questions to answer** | Questions searchers ask that the post should cover |
-| **Related terms** | Terms that ranking pages use |
-| **Competing pages** | The pages that rank for the keyword now |
+| **Related terms** | Terms that appear in the search results |
+| **Competing pages** | The pages that rank for the keyword now, from the search results |
 
 ![A finished content brief with the outline, questions, related terms and competing pages](../_media/ai-tools--content-brief--03-result.png)
 

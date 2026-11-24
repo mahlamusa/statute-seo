@@ -275,7 +275,7 @@ export function writingCostRows(context) {
             action: 'write.research',
             key: 'research_credits',
             label: __( 'Live search research', 'statute-seo' ),
-            description: __( 'Researches the pages that rank for your keyword before the article wizard writes, per article.', 'statute-seo' ),
+            description: __( 'Looks up the search results and questions for your keyword before the article wizard writes, per article.', 'statute-seo' ),
         },
         {
             action: 'write.image',

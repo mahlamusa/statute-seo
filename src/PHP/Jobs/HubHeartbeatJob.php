@@ -9,6 +9,7 @@
 namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Hub\HubSyncSetting;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -90,6 +91,8 @@ class HubHeartbeatJob extends AbstractJob implements RecurringJobInterface {
     /**
      * Send the hub heartbeat under a short execution lock.
      *
+     * Sends nothing while the Hub sync setting is off.
+     *
      * @since 1.0.0
      *
      * @param mixed ...$args Unused. Required by JobInterface signature.
@@ -98,6 +101,10 @@ class HubHeartbeatJob extends AbstractJob implements RecurringJobInterface {
      */
     public function handle( ...$args ): void {
         unset( $args );
+
+        if ( ! HubSyncSetting::is_enabled() ) {
+            return;
+        }
 
         $hub_client = $this->hub_client;
 

@@ -34,17 +34,17 @@ describe('runProgress', () => {
     it('shows the search after the meta event and before the sources', () => {
         expect(runProgress('research', run({ status: 'streaming', tier: 'standard' }))).toEqual({
             stage: 'searching',
-            label: 'Searching for your keyword and reading the top pages…',
+            label: 'Searching for your keyword…',
         })
     })
 
     it('counts the pages once the sources event arrives', () => {
         const progress = runProgress('research', run({ status: 'streaming', tier: 'standard', sources: [SOURCE, { ...SOURCE, id: 2 }] }))
-        expect(progress).toEqual({ stage: 'summarising', label: 'Found 2 pages. Summarising what they cover…' })
+        expect(progress).toEqual({ stage: 'summarising', label: 'Found 2 results. Summarising them…' })
     })
 
     it('uses the singular for one page', () => {
-        expect(runProgress('research', run({ status: 'streaming', tier: 'standard', sources: [SOURCE] })).label).toBe('Found 1 page. Summarising what it covers…')
+        expect(runProgress('research', run({ status: 'streaming', tier: 'standard', sources: [SOURCE] })).label).toBe('Found 1 result. Summarising it…')
     })
 
     it('keeps the summarising stage while the summary streams, so the live region is not repeated', () => {

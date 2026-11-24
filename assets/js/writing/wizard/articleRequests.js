@@ -228,7 +228,7 @@ export function researchText(research, excluded = []) {
         kept.forEach((source) => lines.push(`[${source.id}] ${source.title} (${source.url})${source.description ? ': ' + source.description : ''}`))
     }
     if (topics.length > 0) {
-        lines.push('', 'Topics the ranking pages cover:')
+        lines.push('', 'Topics the search results cover:')
         topics.forEach((item) => {
             const ids = item.sources.filter((id) => keptIds.includes(id))
             lines.push(`- ${item.topic}${ids.length ? ' [' + ids.join(', ') + ']' : ''}`)

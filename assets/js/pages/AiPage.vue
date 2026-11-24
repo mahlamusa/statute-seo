@@ -77,6 +77,11 @@
                                 :title="__( 'Images', 'statute-seo' )"
                                 :lead="__( 'The house style of AI images. The image tools and the article wizard start from the default style, and every image follows the style notes and brand colours unless its description says otherwise.', 'statute-seo' )"
                             />
+                            <AiSettings
+                                group="hub"
+                                :title="__( 'Hub sync', 'statute-seo' )"
+                                :lead="__( 'The daily summary this site sends to the Statute SEO Hub while it is connected. It never includes content.', 'statute-seo' )"
+                            />
                         </div>
                     </div>
                 </template>
