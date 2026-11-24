@@ -227,37 +227,6 @@ class ApiClient {
     }
 
     /**
-     * Enqueue an AI audit job for a post.
-     *
-     * @since 1.0.0
-     *
-     * @param int                  $post_id The post to audit.
-     * @param array<string, mixed> $context Additional context (title, excerpt, content) for the cloud.
-     *
-     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
-     */
-    public function audit_post( int $post_id, array $context = array() ): JobReceipt|WP_Error {
-        $base_url = $this->get_base_url();
-        $result   = $this->request(
-            'POST',
-            $base_url . '/v1/jobs/audit',
-            array(
-                'post_id' => $post_id,
-                'context' => $context,
-            )
-        );
-
-        if ( is_wp_error( $result ) ) {
-            return $result;
-        }
-
-        $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, $post_id, 'audit' );
-
-        return $receipt;
-    }
-
-    /**
      * Enqueue an AI content optimization job for a post.
      *
      * Sends the voice preferences with the request. Records the job as pending

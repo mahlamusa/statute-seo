@@ -39,6 +39,7 @@
                     <Icon v-if="cloudConnecting" name="refresh" :size="13" />
                     {{ cloudConnecting ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
                 </button>
+                <HubSyncNote style="max-width: 560px; margin: 16px auto 0;" />
             </div>
         </template>
 
@@ -231,6 +232,7 @@ import api from '@/js/api'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
+import HubSyncNote from '@/js/components/ai/HubSyncNote.vue'
 import GscPropertyPicker from '@/js/components/gsc/GscPropertyPicker.vue'
 import { startCloudConnect } from '@/js/cloud/cloudContext'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'

@@ -92,7 +92,7 @@
                     <div class="eyebrow">{{ __( 'Content brief', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ __( 'Plan a post from the search results', 'statute-seo' ) }}</h2>
                     <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
-                        {{ __( 'An outline, questions to answer, a target length and related terms for a keyword, from the pages that rank for it. Turn the brief into a new draft post in one click.', 'statute-seo' ) }}
+                        {{ __( 'An outline, questions to answer, a target length and related terms for a keyword, from its search results. Turn the brief into a new draft post in one click.', 'statute-seo' ) }}
                     </p>
                 </div>
             </div>

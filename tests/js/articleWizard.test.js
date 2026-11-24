@@ -39,7 +39,6 @@ const RESEARCH = {
         { id: 2, url: 'https://b.test', title: 'B' },
     ],
     questions: ['Do I need them?'],
-    typicalWords: 1500,
     summary: { topics: [], gaps: [], questions: ['Do I need them?', 'How long do they last?'] },
 }
 

@@ -59,7 +59,8 @@
  * on-publish titles and descriptions switches, and the Content AI history
  * retention); the voice (tone, audience, style notes, words to use or
  * avoid) is not in it: it comes from the voice profiles. The AI page also
- * shows it for the `ai_images` group, the house style of AI images.
+ * shows it for the `ai_images` group, the house style of AI images, and
+ * the `hub` group, the Send daily site stats to the Hub switch.
  *
  * @since 1.0.0
  */

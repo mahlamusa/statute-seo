@@ -56,7 +56,7 @@ describe('readStream', () => {
                 ),
             ),
         )
-        expect(events[0]).toEqual({ type: 'sources', sources: [{ url: 'https://a.test', title: 'A', id: 0, domain: '', description: '' }], questions: [], typicalWords: 0 })
+        expect(events[0]).toEqual({ type: 'sources', sources: [{ url: 'https://a.test', title: 'A', id: 0, domain: '', description: '' }], questions: [] })
         expect(events[1]).toEqual({ type: 'section', id: '2', index: 2, total: 0, title: 'Why', subheadings: [], brief: false })
     })
 
@@ -70,10 +70,9 @@ describe('readStream', () => {
                             data: {
                                 keyword: 'trail shoes',
                                 country: 'US',
-                                sources: [{ id: 1, rank: 1, url: 'https://a.test/x', title: 'A', domain: 'a.test', description: 'About shoes', read: true, words: 900 }],
+                                sources: [{ id: 1, rank: 1, url: 'https://a.test/x', title: 'A', domain: 'a.test', description: 'About shoes' }],
                                 questions: ['Are trail shoes worth it?', 7],
                                 related_searches: ['x'],
-                                typical_words: 1800,
                             },
                         },
                         { event: 'section', data: { index: 0, total: 3, heading: 'Fit', subheadings: ['Toe box'], brief: true, target_words: 300 } },
@@ -87,7 +86,6 @@ describe('readStream', () => {
             type: 'sources',
             sources: [{ url: 'https://a.test/x', title: 'A', id: 1, domain: 'a.test', description: 'About shoes' }],
             questions: ['Are trail shoes worth it?'],
-            typicalWords: 1800,
         })
         expect(events[1]).toEqual({ type: 'section', id: '0', index: 0, total: 3, title: 'Fit', subheadings: ['Toe box'], brief: true })
     })

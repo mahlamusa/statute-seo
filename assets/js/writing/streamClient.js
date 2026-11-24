@@ -15,7 +15,7 @@
  *
  * Events (the `event:` name, then `data:` as one JSON object):
  * - `meta`: `{ run_id, tier, model_family }`.
- * - `sources`: `{ keyword, country, sources: [{ id, rank, url, title, domain, description, read, words }], questions, related_searches, typical_words }` (article research).
+ * - `sources`: `{ keyword, country, sources: [{ id, rank, url, title, domain, description }], questions, related_searches }` (article research).
  * - `section`: `{ index, total, heading, subheadings, brief, target_words }`, an article section starts; its body follows as `delta` events.
  * - `delta`: `{ text }`, the next piece of text.
  * - `usage`: `{ words, credits }`, words sent so far and the credits they cost so far.
@@ -126,7 +126,6 @@ export function normalizeEvent(raw) {
                         description: typeof source.description === 'string' ? source.description : '',
                     })),
                 questions: strings(data.questions),
-                typicalWords: number(data.typical_words),
             }
         case 'section':
             return {

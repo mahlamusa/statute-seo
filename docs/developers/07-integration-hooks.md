@@ -8,7 +8,7 @@ order: 7
 excerpt: Reference for the remaining Statute SEO hooks - hreflang and translation plugins, redirect matching, the Redirections screen JavaScript hooks, Statute Cloud, background jobs, email reports and the admin screens.
 plan: free
 screenshots: []
-updated: 2026-11-22
+updated: 2026-11-24
 ---
 
 This article covers the Statute SEO hooks that are not about head output, schema, breadcrumbs, sitemaps or SEO checks. All of them are **Since: 1.0.0**.
@@ -473,7 +473,7 @@ add_action(
 do_action( 'statute_seo_cloud_audit_received', $payload );
 ```
 
-- **Parameters:** `$payload` (array) The cloud audit result (authority, backlinks, top pages and keywords) as Statute Cloud sent it.
+- **Parameters:** `$payload` (array) The cloud audit result (authority, backlinks and referring domains) as Statute Cloud sent it.
 - **Fires:** after a cloud audit result has been saved (option `statute_seo_cloud_audit`).
 
 ## Background jobs

@@ -5,13 +5,13 @@ category: ai-tools
 category_title: AI tools
 tags: [ai, site-audit]
 order: 15
-excerpt: Run a cloud audit from the Site Auditor to see your domain authority, backlinks, referring domains, estimated organic traffic and top pages and keywords.
+excerpt: Run a cloud audit from the Site Auditor to see your domain authority, backlinks and referring domains.
 plan: statute-cloud
 screenshots: [ai-tools--cloud-audit--02-running.png]
-updated: 2026-11-14
+updated: 2026-11-24
 ---
 
-The free site audit checks your pages from the inside. A cloud audit adds the outside view: how other sites link to yours and how much search traffic you get, from third-party SEO data. It costs **5 credits** and needs the **Solo** plan or higher. Only administrators can run it.
+The free site audit checks your pages from the inside. A cloud audit adds the outside view: how other sites link to yours, from DataForSEO backlink data. It costs **5 credits** and needs the **Solo** plan or higher. Only administrators can run it.
 
 ## Run a cloud audit
 
@@ -31,13 +31,6 @@ When it finishes, the card says "Audited" with the date and shows:
 | **Authority** | Domain authority score |
 | **Backlinks** | Links from other sites to yours |
 | **Referring domains** | Number of different sites linking to you |
-| **Organic traffic** | Estimated monthly visits from search |
-| **Organic keywords** | Keywords you rank for |
-
-Below the metrics:
-
-- **Top pages**: your pages with the most estimated traffic (**Page**, **Traffic**).
-- **Top keywords**: keywords you rank for (**Keyword**, **Position**, **Traffic**).
 
 A metric the data provider has no figure for shows "Not reported by the data provider". New or small sites often have little data.
 

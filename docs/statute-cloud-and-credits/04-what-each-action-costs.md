@@ -8,7 +8,7 @@ order: 4
 excerpt: The credit cost of every Statute Cloud action, how Content AI writing is priced by words, which actions need the Solo plan, and where to check the live price list.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--what-each-action-costs--01-cost-table.png]
-updated: 2026-11-16
+updated: 2026-11-24
 ---
 
 Every AI button shows its cost and your remaining balance before it runs, for example **Analyze readability · 2 credits · 201 left**. The full price list is on **Statute SEO > AI**, in the **What each action costs** table.
@@ -55,7 +55,7 @@ For inline commands, the command menu shows each command's estimate on your sele
 |---|---|---|
 | Standard quality | 1 per 1,000 words written, plus 1 per 20,000 words sent to the AI; at least 1 per run | |
 | Premium quality | 1 per 250 words written, plus 1 per 8,000 words sent to the AI; at least 1 per run | Solo |
-| Live search research (article wizard) | 3 per article | Solo |
+| Live search research (article wizard) | 1 per article | Solo |
 | AI image | 2 per image generated | |
 | Learn from my posts | 3 | |
 

@@ -18,9 +18,7 @@
                     <Icon :name="connecting ? 'refresh' : 'plug'" :size="13" :class="{ 'is-spinning': connecting }" />
                     {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}
                 </button>
-                <p class="dim ai-connect__sync-note">
-                    {{ __( 'While connected, the site also sends a daily site health summary (versions, SEO score and issue counts) to the Statute Hub.', 'statute-seo' ) }}
-                </p>
+                <HubSyncNote />
             </template>
             <p v-else class="dim">{{ __( 'Ask a site administrator to connect Statute Cloud.', 'statute-seo' ) }}</p>
         </div>
@@ -57,6 +55,7 @@ import { computed, ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import CloudPricingNote from '@/js/components/ai/CloudPricingNote.vue'
+import HubSyncNote from '@/js/components/ai/HubSyncNote.vue'
 import { startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools } from '@/js/cloud/aiTools'
 import { builtInFeatures, OPTIMIZE_ACTION } from './aiCatalog'
@@ -106,10 +105,6 @@ async function connect() {
 }
 .ai-connect__actions {
     margin-bottom: 26px;
-}
-.ai-connect__sync-note {
-    margin: 8px 0 0;
-    font-size: 12.5px;
 }
 .ai-connect__error {
     margin: 0 0 14px;

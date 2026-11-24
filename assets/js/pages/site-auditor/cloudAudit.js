@@ -59,6 +59,10 @@ export function formatMetric(value) {
 /**
  * The summary figures of a cloud audit, in display order.
  *
+ * Authority, backlinks and referring domains always show, with a dash when
+ * not reported. The traffic and keyword estimates show only when reported:
+ * the DataForSEO backlinks data Statute Cloud uses has none.
+ *
  * @since 1.0.0
  *
  * @param {Object|null} audit Cloud audit from the REST state.
@@ -88,17 +92,21 @@ export function summaryMetrics(audit) {
             key: 'organic_traffic_estimate',
             label: __( 'Organic traffic', 'statute-seo' ),
             hint: __( 'Estimated monthly visits from search', 'statute-seo' ),
+            optional: true,
         },
         {
             key: 'organic_keywords_estimate',
             label: __( 'Organic keywords', 'statute-seo' ),
             hint: __( 'Estimated keywords you rank for', 'statute-seo' ),
+            optional: true,
         },
-    ].map((metric) => ({
-        ...metric,
-        value: formatMetric(summary[metric.key]),
-        reported: typeof summary[metric.key] === 'number',
-    }))
+    ]
+        .filter((metric) => !metric.optional || typeof summary[metric.key] === 'number')
+        .map(({ optional, ...metric }) => ({
+            ...metric,
+            value: formatMetric(summary[metric.key]),
+            reported: typeof summary[metric.key] === 'number',
+        }))
 }
 
 /**

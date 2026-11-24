@@ -34,6 +34,19 @@ export const OPTIMIZE_ACTION = 'optimize'
 export const RANK_CHECK_ACTION = 'rank_check'
 
 /**
+ * Statute Cloud actions the plugin never runs, left out of the cost table.
+ *
+ * Statute Cloud prices the AI post audit, its enrichments (PageSpeed and
+ * authority data) and direct search result and backlink lookups, which
+ * only other clients request.
+ *
+ * @since 1.0.0
+ *
+ * @type {string[]}
+ */
+const UNUSED_ACTIONS = ['audit', 'authority_enrichment', 'pagespeed_analyze', 'dataforseo_serp', 'dataforseo_backlinks']
+
+/**
  * Pricing key of the keyword volume lookup, priced per 10 keywords.
  *
  * The cloud context carries its price as `pricing.keyword_volumes` (credits
@@ -82,14 +95,6 @@ export function actionCatalog() {
             label: __( 'Internal link suggestions', 'statute-seo' ),
             description: __( 'Suggests links to your own posts.', 'statute-seo' ),
         },
-        audit: {
-            label: __( 'AI post audit', 'statute-seo' ),
-            description: __( 'Reviews a post with AI and lists what to improve.', 'statute-seo' ),
-        },
-        authority_enrichment: {
-            label: __( 'Authority data', 'statute-seo' ),
-            description: __( 'Adds domain authority data to an audit.', 'statute-seo' ),
-        },
         cloud_audit: {
             label: __( 'Cloud audit', 'statute-seo' ),
             description: __( 'Audits a page from Statute Cloud with authority data.', 'statute-seo' ),
@@ -110,21 +115,9 @@ export function actionCatalog() {
             label: __( 'Keyword volumes', 'statute-seo' ),
             description: __( 'Search volume and difficulty for your keywords.', 'statute-seo' ),
         },
-        dataforseo_serp: {
-            label: __( 'Search results snapshot', 'statute-seo' ),
-            description: __( 'The live search results for a keyword.', 'statute-seo' ),
-        },
-        dataforseo_backlinks: {
-            label: __( 'Backlink data', 'statute-seo' ),
-            description: __( 'Backlinks pointing at a page.', 'statute-seo' ),
-        },
         dataforseo_keyword_ideas: {
             label: __( 'Keyword ideas', 'statute-seo' ),
             description: __( 'Related keyword ideas with search volumes.', 'statute-seo' ),
-        },
-        pagespeed_analyze: {
-            label: __( 'PageSpeed check', 'statute-seo' ),
-            description: __( 'Measures how fast a page loads on mobile and desktop.', 'statute-seo' ),
         },
         [RANK_CHECK_ACTION]: {
             label: __( 'Rank tracking', 'statute-seo' ),
@@ -164,11 +157,12 @@ export function humanizeAction(action) {
 /**
  * Rows of the cost table, in catalog order then any new actions.
  *
- * Lists every action the cloud context prices: flat prices from
- * `pricing.actions` (an action the catalog does not know gets a name made
- * from its key), the keyword volumes price from `pricing.keyword_volumes`,
- * optimize, the daily rank check and, last, the Content AI writing prices
- * from `pricing.writing` ({@see writingCostRows}).
+ * Lists every action the cloud context prices, except the ones the plugin
+ * never runs ({@see UNUSED_ACTIONS}): flat prices from `pricing.actions`
+ * (an action the catalog does not know gets a name made from its key),
+ * the keyword volumes price from `pricing.keyword_volumes`, optimize, the
+ * daily rank check and, last, the Content AI writing prices from
+ * `pricing.writing` ({@see writingCostRows}).
  *
  * Each row carries the raw numbers; the page formats them. `kind` is
  * `flat` (one price per run), `per_ten` (price per 10 keywords),
@@ -216,7 +210,7 @@ export function costRows(context) {
     const priced = [OPTIMIZE_ACTION, RANK_CHECK_ACTION]
     const prices = { ...actions, [PER_TEN_KEYWORDS_ACTION]: pricing.keyword_volumes }
     const known = Object.keys(catalog).filter((action) => !priced.includes(action) && typeof prices[action] === 'number')
-    const extra = Object.keys(actions).filter((action) => !catalog[action] && typeof actions[action] === 'number')
+    const extra = Object.keys(actions).filter((action) => !catalog[action] && !UNUSED_ACTIONS.includes(action) && typeof actions[action] === 'number')
 
     known.forEach((action) => {
         rows.push({
@@ -275,7 +269,7 @@ export function writingCostRows(context) {
             action: 'write.research',
             key: 'research_credits',
             label: __( 'Live search research', 'statute-seo' ),
-            description: __( 'Researches the pages that rank for your keyword before the article wizard writes, per article.', 'statute-seo' ),
+            description: __( 'Looks up the search results and questions for your keyword before the article wizard writes, per article.', 'statute-seo' ),
         },
         {
             action: 'write.image',

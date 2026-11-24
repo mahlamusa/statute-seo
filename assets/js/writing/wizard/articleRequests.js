@@ -206,7 +206,9 @@ export function researchRun(brief, postId) {
  * The research as text for the later steps: topics, gaps and questions, and the sources the user kept.
  *
  * Unticked sources are left out, along with the topics only they covered,
- * so nothing the user rejected reaches the writer.
+ * so nothing the user rejected reaches the writer. Sources are sent by
+ * title and snippet only: their addresses can be search engine redirect
+ * links with session parameters, which the writer must not see or cite.
  *
  * @since 1.0.0
  *
@@ -225,10 +227,10 @@ export function researchText(research, excluded = []) {
     const lines = []
     if (kept.length > 0) {
         lines.push('Sources:')
-        kept.forEach((source) => lines.push(`[${source.id}] ${source.title} (${source.url})${source.description ? ': ' + source.description : ''}`))
+        kept.forEach((source) => lines.push(`[${source.id}] ${source.title}${source.description ? ': ' + source.description : ''}`))
     }
     if (topics.length > 0) {
-        lines.push('', 'Topics the ranking pages cover:')
+        lines.push('', 'Topics the search results cover:')
         topics.forEach((item) => {
             const ids = item.sources.filter((id) => keptIds.includes(id))
             lines.push(`- ${item.topic}${ids.length ? ' [' + ids.join(', ') + ']' : ''}`)

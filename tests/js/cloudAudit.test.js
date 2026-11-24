@@ -18,7 +18,7 @@ describe('formatMetric', () => {
 })
 
 describe('summaryMetrics', () => {
-    it('lists authority, backlinks, referring domains, traffic and keywords in order', () => {
+    it('lists authority, backlinks, referring domains and a reported estimate in order', () => {
         const metrics = summaryMetrics({
             summary: {
                 authority: 42,
@@ -34,12 +34,19 @@ describe('summaryMetrics', () => {
             'backlinks',
             'referring_domains',
             'organic_traffic_estimate',
-            'organic_keywords_estimate',
         ])
         expect(metrics[0]).toMatchObject({ value: '42', reported: true })
         expect(metrics[1]).toMatchObject({ value: (1200).toLocaleString(), reported: true })
         expect(metrics[2]).toMatchObject({ value: '—', reported: false })
         expect(metrics.every((metric) => metric.label && metric.hint)).toBe(true)
+    })
+
+    it('leaves out the traffic and keyword estimates when they are not reported', () => {
+        const metrics = summaryMetrics({
+            summary: { authority: 30, backlinks: 10, referring_domains: 4, organic_traffic_estimate: null },
+        })
+
+        expect(metrics.map((metric) => metric.key)).toEqual(['authority', 'backlinks', 'referring_domains'])
     })
 
     it('is empty without an audit or summary', () => {

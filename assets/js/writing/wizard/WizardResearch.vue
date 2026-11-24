@@ -11,10 +11,7 @@
 
         <template v-else-if="state.research">
             <p class="dim awz-lead">
-                {{ __( 'These pages rank for your keyword. Untick any you do not want the article to learn from.', 'statute-seo' ) }}
-                <template v-if="state.research.typicalWords">
-                    {{ sprintf( /* translators: %d: number of words */ __( 'They have about %d words.', 'statute-seo' ), state.research.typicalWords ) }}
-                </template>
+                {{ __( 'These pages rank for your keyword. The research uses their titles and snippets; untick any you do not want it to use.', 'statute-seo' ) }}
             </p>
             <ul class="awz-sources">
                 <li v-for="source in state.research.sources" :key="source.id">
@@ -55,7 +52,7 @@
  * @since 1.0.0
  */
 import { computed } from 'vue'
-import { __, sprintf } from '@wordpress/i18n'
+import { __ } from '@wordpress/i18n'
 import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 import { researchQuestions, toggleSource } from './articleWizard'
 import { runProgress } from './wizardProgress'

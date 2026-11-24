@@ -9,6 +9,7 @@
 namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Hub\HubSyncSetting;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
@@ -257,7 +258,8 @@ final class Connector {
      *
      * Wires the topbar "Sync" button to the same heartbeat the daily scheduler
      * sends, letting an admin force an immediate sync instead of waiting for the
-     * next cron run. Requires an active cloud connection.
+     * next cron run. Requires an active cloud connection and the Hub sync
+     * setting on.
      *
      * @since 1.0.0
      *
@@ -271,6 +273,16 @@ final class Connector {
                 array(
                     'synced'  => false,
                     'message' => __( 'Connect to Statute Cloud before syncing.', 'statute-seo' ),
+                ),
+                409
+            );
+        }
+
+        if ( ! HubSyncSetting::is_enabled() ) {
+            return new WP_REST_Response(
+                array(
+                    'synced'  => false,
+                    'message' => __( 'Hub sync is off. Turn on Send daily site stats to the Hub on the AI page to sync.', 'statute-seo' ),
                 ),
                 409
             );

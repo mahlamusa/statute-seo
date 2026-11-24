@@ -568,4 +568,22 @@ class ConnectorTest extends TestCase {
 
         $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-search-console&cloud_connected=1', $this->run_callback( $this->token_ok() ) );
     }
+
+    /**
+     * The Sync button sends nothing and says why while the Hub sync setting is off.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_sync_is_refused_while_hub_sync_is_off(): void {
+        $this->options['statute_seo_settings'] = array( 'hub' => array( 'send_daily_stats' => false ) );
+
+        $response = ( new Connector() )->rest_sync( new WP_REST_Request() );
+
+        $this->assertSame( 409, $response->get_status() );
+        $this->assertFalse( $response->get_data()['synced'] );
+        $this->assertStringContainsString( 'Send daily site stats to the Hub', $response->get_data()['message'] );
+        $this->assertSame( array(), $this->requests );
+    }
 }

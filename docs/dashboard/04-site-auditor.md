@@ -8,7 +8,7 @@ order: 4
 excerpt: The Site Auditor checks every published post and page plus site-wide settings, gives a health score and sorts what it finds into critical issues, warnings and tips.
 plan: free
 screenshots: [dashboard--site-auditor--01-health-and-critical.png, dashboard--site-auditor--02-warnings-and-info.png, dashboard--site-auditor--03-expanded-finding.png, dashboard--site-auditor--04-broken-links.png]
-updated: 2026-11-14
+updated: 2026-11-24
 ---
 
 The Site Auditor looks at your whole site in one pass. It re-scores every published post and page, then adds checks no single post can show, such as HTTPS, a working sitemap and duplicate titles. The audit is free and runs on your own server.
@@ -77,7 +77,7 @@ The list comes from broken link detection, which checks links when you save a po
 
 ## Statute Cloud: authority and backlinks
 
-On a site connected to Statute Cloud, the **Authority and backlinks** panel runs a cloud audit of your domain's authority, backlinks, referring domains and estimated search traffic. It costs 5 credits and needs the Solo plan or higher. See [Check authority and backlinks with a cloud audit](../ai-tools/15-cloud-audit.md).
+On a site connected to Statute Cloud, the **Authority and backlinks** panel runs a cloud audit of your domain's authority, backlinks and referring domains. It costs 5 credits and needs the Solo plan or higher. See [Check authority and backlinks with a cloud audit](../ai-tools/15-cloud-audit.md).
 
 ## How often to audit
 

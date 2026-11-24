@@ -83,7 +83,6 @@ const SOURCES = {
     ],
     questions: ['Are trail shoes waterproof?'],
     related_searches: [],
-    typical_words: 1700,
 }
 
 describe('article wizard controller', () => {
@@ -96,7 +95,6 @@ describe('article wizard controller', () => {
 
         expect(state.research.sources.map((source) => source.id)).toEqual([1, 2])
         expect(state.research.questions).toEqual(['Are trail shoes waterproof?'])
-        expect(state.research.typicalWords).toBe(1700)
         expect(state.research.summary.gaps).toEqual(['Price'])
         expect(state.credits).toBe(3)
         expect(api.requestTicket.mock.calls[0][0]).toMatchObject({ action: 'article.research', tier: 'standard', kind: 'article' })
@@ -142,8 +140,9 @@ describe('article wizard controller', () => {
         expect(state.titles).toEqual(['One', 'Two'])
         expect(state.title).toBe('One')
         const research = api.requestTicket.mock.calls[1][0].input.research
-        expect(research).toContain('https://a.test/1')
-        expect(research).not.toContain('https://b.test/2')
+        expect(research).toContain('[1] A: About A')
+        expect(research).not.toContain('[2] B')
+        expect(research).not.toContain('https://')
 
         await controller.outline()
         expect(state.outline.map((section) => section.heading)).toEqual(['Fit', 'Grip'])

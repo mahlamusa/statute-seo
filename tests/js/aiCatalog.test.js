@@ -74,11 +74,10 @@ describe('costRows', () => {
         expect(costRows({ pricing: { rank_check: { credits: '1', per_keywords: 10 } } })).toEqual([])
     })
 
-    it('names the PageSpeed check', () => {
-        const rows = costRows({ pricing: { actions: { pagespeed_analyze: 2 } } })
+    it('leaves out the actions the plugin never runs', () => {
+        const rows = costRows({ pricing: { actions: { audit: 1, pagespeed_analyze: 2, authority_enrichment: 3, dataforseo_serp: 1, dataforseo_backlinks: 2, generate_meta: 1 } } })
 
-        expect(rows).toEqual([expect.objectContaining({ action: 'pagespeed_analyze', label: 'PageSpeed check', kind: 'flat', cost: 2 })])
-        expect(rows[0].description).not.toBe('')
+        expect(rows.map((row) => row.action)).toEqual(['generate_meta'])
     })
 
     it('names the content brief action', () => {

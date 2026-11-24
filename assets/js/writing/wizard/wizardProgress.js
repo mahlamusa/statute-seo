@@ -4,8 +4,8 @@
  * Maps a run's state (see `createWritingRun.js`) to the stage the user sees
  * under the progress bar. The stages come from the events Statute Cloud
  * already streams: no `meta` event yet means the run is still starting;
- * for research, the time before the `sources` event is the search and the
- * reading of the pages (Statute Cloud only sends keepalives then), and after
+ * for research, the time before the `sources` event is the search
+ * (Statute Cloud only sends keepalives then), and after
  * it the AI summarises them; the other JSON steps are being written once the
  * run has started. Each stage changes at most twice per run, so a polite
  * live region can announce it without chatter.
@@ -39,11 +39,11 @@ export function runProgress(step, run) {
     }
     if (step === 'research') {
         const count = run.sources.length
-        if (count === 0) return { stage: 'searching', label: __( 'Searching for your keyword and reading the top pages…', 'statute-seo' ) }
+        if (count === 0) return { stage: 'searching', label: __( 'Searching for your keyword…', 'statute-seo' ) }
         return {
             stage: 'summarising',
-            /* translators: %d: number of pages found */
-            label: sprintf( _n( 'Found %d page. Summarising what it covers…', 'Found %d pages. Summarising what they cover…', count, 'statute-seo' ), count ),
+            /* translators: %d: number of search results found */
+            label: sprintf( _n( 'Found %d result. Summarising it…', 'Found %d results. Summarising them…', count, 'statute-seo' ), count ),
         }
     }
     return { stage: 'writing', label: WRITING_LABELS[step]() }

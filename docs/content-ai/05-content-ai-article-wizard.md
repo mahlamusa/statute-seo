@@ -8,7 +8,7 @@ order: 5
 excerpt: Go from a focus keyword to a researched, SEO-ready draft: live search research, a title, an outline you can edit, the article, then SEO set-up, FAQ, internal links and images.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-article-wizard--01-add-new-with-ai.png, content-ai--content-ai-article-wizard--02-brief.png, content-ai--content-ai-article-wizard--03-research.png, content-ai--content-ai-article-wizard--04-title.png, content-ai--content-ai-article-wizard--05-outline.png]
-updated: 2026-11-16
+updated: 2026-11-24
 ---
 
 The article wizard writes a whole article from a keyword. It reads what already ranks for the keyword, suggests titles and an outline you can change, writes the article into the editor section by section, and then sets up its SEO. The result is always a draft for you to edit. Nothing is published.
@@ -55,7 +55,7 @@ The bottom line shows the estimated cost of the whole article, as a range of cre
 
 ## 2. Research
 
-Statute Cloud looks up the top search results and the questions people ask for your keyword, reads the ranking pages and summarises them. This can take a minute or two. While it runs, a progress bar shows the stage ("Contacting Statute Cloud…", then "Searching for your keyword and reading the top pages…", then, for example, "Found 8 pages. Summarising what they cover…") and the time elapsed, such as "0:42 elapsed". Live research needs the Solo plan or higher and costs a fixed number of credits (3 when this page was written).
+Statute Cloud looks up the top search results and the questions people ask for your keyword through DataForSEO, and summarises the titles and snippets of the results. It does not visit the pages in the results. This can take a minute or two. While it runs, a progress bar shows the stage ("Contacting Statute Cloud…", then "Searching for your keyword…", then, for example, "Found 8 results. Summarising them…") and the time elapsed, such as "0:42 elapsed". Live research needs the Solo plan or higher and costs a fixed number of credits (1 when this page was written).
 
 How research is charged:
 
@@ -63,13 +63,13 @@ How research is charged:
 - If the search fails or finds nothing, you are not charged.
 - If you left before the research was shown and the search did answer, running the research again for the same keyword and language within 10 minutes of that search (when this page was written) reuses the search you paid for and is not charged again.
 
-![The Research step with the ranking pages, the questions searchers ask and the gaps to cover](../_media/content-ai--content-ai-article-wizard--03-research.png)
+![The Research step with the search results, the questions searchers ask and the gaps to cover](../_media/content-ai--content-ai-article-wizard--03-research.png)
 
 You see:
 
-- the pages that rank, with a tick box each. Untick any page you do not want the article to learn from.
+- the pages that rank, with a tick box each. The research uses their titles and snippets; untick any you do not want it to use.
 - **Questions searchers ask**, which also seed the FAQ.
-- **Gaps to cover**: topics the ranking pages miss.
+- **Gaps to cover**: topics the search results miss.
 
 Click **Continue**.
 
@@ -126,7 +126,7 @@ If an extra fails, **Try again** runs it again. If you click **Stop** during the
 
 ## 7. Summary
 
-The summary shows the words written, the credits used and the SEO score. Under **Sources** you see the pages the article was researched from; **Add a Sources section to the article** lists them at the end of the article. Click **Open in editor** to close the wizard and edit your draft.
+The summary shows the words written, the credits used and the SEO score. Under **Sources** you see the search results the article was researched from; **Add a Sources section to the article** lists them at the end of the article. Click **Open in editor** to close the wizard and edit your draft.
 
 "Credits used so far" at the bottom of the wizard keeps a running total.
 

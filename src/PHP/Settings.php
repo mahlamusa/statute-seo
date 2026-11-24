@@ -5,6 +5,7 @@ use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Services\AcfFieldOptions;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Writing\ImageHouseStyle;
+use StatuteSeo\Cloud\Hub\HubSyncSetting;
 use StatuteSeo\Sitemap\SitemapCache;
 
 defined( 'ABSPATH' ) || exit;
@@ -103,7 +104,7 @@ class Settings {
      *
      * Groups without an entry here are still saveable via REST but do not appear
      * in the sub-nav (matches the historical behavior for internal-only groups
-     * like `modules`, and `content_ai` and `ai_images`, whose AI settings are
+     * like `modules`, and `content_ai`, `ai_images` and `hub`, whose settings are
      * edited on the AI page instead).
      *
      * @since 1.0.0
@@ -274,6 +275,7 @@ class Settings {
             'redirections'       => self::get_redirections_schema(),
             'content_ai'         => self::get_content_ai_schema(),
             'ai_images'          => self::get_ai_images_schema(),
+            'hub'                => HubSyncSetting::schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),

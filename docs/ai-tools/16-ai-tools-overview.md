@@ -8,7 +8,7 @@ order: 16
 excerpt: Every Statute SEO AI tool in one table, with where to find it, what it costs and which plan it needs.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-17
+updated: 2026-11-24
 ---
 
 All AI tools run on Statute Cloud, so your site must be connected (see [Connect your site to Statute Cloud](../statute-cloud-and-credits/02-connect-statute-cloud.md)). Every button shows its cost and your balance before it runs. Costs below were current when this page was written; **Statute SEO > AI > What each action costs** always has your account's prices.
@@ -28,7 +28,7 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 | [Social image](12-social-image-generator.md) | A 1200 × 630 sharing image, kept up to date when the title or featured image changes | Drawer **Social** tab; design on the AI page | Free (2 per image for an AI background, only when you make one) | |
 | [Internal link suggestions](13-internal-link-suggestions.md) | Links to your other posts, inserted one by one | Drawer **Links** tab; AI page | 2 | Solo |
 | [Image alt text](14-ai-image-alt-text.md) | Alt text for Media Library images | Media Library list view bulk action | 1 per image | |
-| [Cloud audit](15-cloud-audit.md) | Authority, backlinks and traffic estimates | Site Auditor | 5 | Solo |
+| [Cloud audit](15-cloud-audit.md) | Authority, backlinks and referring domains | Site Auditor | 5 | Solo |
 | [Rank tracking](../rank-tracking/01-track-keyword-rankings.md) | Daily Google positions for your keywords | AI page; drawer **AI** tab | 1 per 10 keywords a day | Solo |
 
 ## Content AI
@@ -40,7 +40,7 @@ Content AI writes new text, priced by the words written. See [Content AI overvie
 | [Inline commands](../content-ai/02-content-ai-inline-commands.md) | Improve, rewrite, shorten, translate and more, on selected text | Block and classic editor toolbar **Content AI** | By words written | Solo for Premium |
 | [Writing tools](../content-ai/03-content-ai-writing-tools.md) | 45 tools from introductions to social posts | AI page **Write** tab; drawer **Write** tab | By words written | Solo for Premium |
 | [Custom templates](../content-ai/04-content-ai-custom-templates.md) | Your own writing tools | AI page **Templates** tab | By words written | Solo for Premium |
-| [Article wizard](../content-ai/05-content-ai-article-wizard.md) | A researched, SEO-ready draft from a keyword | **Posts > Add new with AI**; drawer **Write** tab; AI page | By words written, plus 3 for research | Solo for research and Premium |
+| [Article wizard](../content-ai/05-content-ai-article-wizard.md) | A researched, SEO-ready draft from a keyword | **Posts > Add new with AI**; drawer **Write** tab; AI page | By words written, plus 1 for research | Solo for research and Premium |
 | [Chat](../content-ai/06-content-ai-chat.md) | Questions and suggestions about the post you edit | Drawer **Chat** tab | By words written | Solo for Premium |
 | [Voice profiles](../content-ai/07-content-ai-voice-profiles.md) | How the AI writes for your site | AI page **Voices** tab | 3 for Learn from my posts | |
 | [AI images](../content-ai/08-content-ai-images.md) | Scenes or title posters made from the post or your description, added to the Media Library | Media window **Generate with AI**; drawer **Write** tab; article wizard | 2 per image | |

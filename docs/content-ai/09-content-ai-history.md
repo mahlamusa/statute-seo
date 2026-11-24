@@ -8,7 +8,7 @@ order: 9
 excerpt: Every Content AI run is saved on your site. Find, read and copy earlier text on the History tab or in the editor, choose how long it is kept, and export or erase it for a user.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-history--01-history-tab.png, content-ai--content-ai-history--02-run-detail.png]
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 Every time Content AI writes for you, the run is saved to your history: what you asked, the text the AI wrote, the post it was for, the voice, language and quality, the words and credits, and whether it finished, was stopped or failed. Runs that you started in the background are saved when their result arrives.
@@ -88,11 +88,11 @@ Statute Cloud needs your text to write, so each run sends it what the feature ne
 
 Statute Cloud never receives WordPress user IDs. Each writing run carries a one-way hash of the user ID, keyed with a secret of your site, so usage can be counted per user without saying who the user is.
 
-For the article wizard's research, Statute Cloud reads the public pages that rank for your keyword. It identifies itself as StatuteBot, respects robots.txt, and keeps the page text for 24 hours so the same page is not fetched again.
+For the article wizard's research, Statute Cloud sends your keyword, country and language to DataForSEO and uses only the search results it returns (titles, addresses and snippets) and the questions people ask. It does not visit the pages in the results. It keeps the search results for 24 hours so the same research does not fetch them again.
 
 ## Your privacy policy
 
-Statute SEO adds suggested text for your privacy policy under **Settings > Privacy > Policy Guide**, in the **Statute SEO** section. It covers what Content AI sends to Statute Cloud, the AI providers it uses (Google Gemini, Anthropic Claude and a Google image model), the article wizard's research through DataForSEO and StatuteBot, the history and voice profiles kept on your site, and the user hash. Copy what applies to your site into your own policy.
+Statute SEO adds suggested text for your privacy policy under **Settings > Privacy > Policy Guide**, in the **Statute SEO** section. It covers what Content AI sends to Statute Cloud, the AI providers it uses (Google Gemini, Anthropic Claude and a Google image model), the article wizard's research through DataForSEO, the history and voice profiles kept on your site, and the user hash. Copy what applies to your site into your own policy.
 
 ## Related
 
