@@ -77,36 +77,27 @@ Import posts, terms and settings from Yoast SEO, Rank Math, All in One SEO, SEOP
 * Local SEO: site-wide LocalBusiness schema with address, opening hours and profiles.
 * Multilingual hreflang for WPML, Polylang, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate and Linguise. MultilingualPress prints its own hreflang links, so Statute SEO adds none.
 * bbPress, BuddyPress, Web Stories and AMP.
-* Elementor 3.20 or newer: Content AI on Text Editor and Heading widgets and the SEO drawer in page settings, on posts, pages and landing pages, which are scored, audited and in the sitemap by default.
+* Elementor 3.20 or newer: Content AI in Text Editor and Heading widgets, and the SEO drawer in page settings.
 
 = AI tools with Statute Cloud (optional) =
 
 Connect to Statute Cloud to use the AI tools. Every AI action shows its credit cost before it runs.
 
-* Optimize one or many posts: fix failing checks in the title, description, keywords, content, links and alt text, with one-click revert.
-* SEO title and description suggestions, in the editor or in bulk, and optionally on publish.
-* Keyword suggestions, keyword research and content briefs.
-* Readability analysis.
-* FAQ generator.
-* Social image generator: a free branded 1200 × 630 image, updated when the title or featured image changes.
-* Internal link suggestions.
-* AI image alt text in bulk from the Media Library.
-* Cloud audit with authority and backlink data.
-* Rank tracking for your focus keywords.
-* Google Search Console clicks, impressions, queries, pages and index coverage.
+* Optimize one or many posts by fixing failing checks, with one-click revert.
+* SEO title and description suggestions, keyword research, content briefs, readability analysis, FAQs and internal link suggestions.
+* A free branded social image for every post, and AI alt text in bulk.
+* Cloud audit with authority and backlink data, rank tracking and Google Search Console reports.
 
 = Content AI with Statute Cloud (optional) =
 
-Write inside WordPress. Text streams in as it is written, and your post changes only when you use it. Writing costs credits by the words written, at Standard or Premium quality.
+Write inside WordPress. Your post changes only when you use the text. Writing costs credits by the words written.
 
-* Inline commands in both editors: Improve, Rewrite in a tone, Shorten, Expand, Simplify, Continue writing, Fix grammar and spelling, Summarize, Turn into a list, Explain with an analogy and Translate.
-* 45 writing tools for blog posts, products, marketing, social posts, emails, business pages and video scripts, plus your own custom templates.
-* Article wizard: from a focus keyword to a researched, SEO-ready draft with an editable outline. It saves drafts and never publishes.
-* Chat about the post, with replies you can insert or use as the SEO title or description.
-* Voice profiles, including Learn from my posts, so the AI writes like you.
-* AI images from the post or your description, with alt text, added to the Media Library.
+* Inline commands in both editors, such as Improve, Rewrite, Shorten, Expand, Summarize and Translate.
+* 45 writing tools and your own custom templates.
+* Article wizard: from a focus keyword to an SEO-ready draft. It saves drafts and never publishes.
+* Chat about the post, voice profiles and AI images with alt text.
 * WooCommerce product descriptions and Elementor widgets.
-* A history of everything the AI wrote, stored on your site, with a retention setting and WordPress personal data export and erasure.
+* A history of everything the AI wrote, stored on your site, with personal data export and erasure.
 
 = For developers =
 
