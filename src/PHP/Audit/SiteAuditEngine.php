@@ -677,7 +677,8 @@ class SiteAuditEngine {
             }
 
             $code = (int) wp_remote_retrieve_response_code( $resp );
-            $type = (string) wp_remote_retrieve_header( $resp, 'content-type' );
+            // A repeated header comes back as an array.
+            $type = implode( ',', (array) wp_remote_retrieve_header( $resp, 'content-type' ) );
             if ( $code >= 200 && $code < 400 && false !== stripos( $type, 'xml' ) ) {
                 return true;
             }

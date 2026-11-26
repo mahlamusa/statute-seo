@@ -81,9 +81,9 @@ class SiteAuditEngineSitemapTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param bool                                          $module_on Whether the plugin's Sitemap module is on.
-     * @param string|null                                   $core_url  Core sitemap index URL, or null when core sitemaps are off.
-     * @param array<string, array{code: int, type: string}> $responses Response by URL; other URLs answer 404.
+     * @param bool                                                   $module_on Whether the plugin's Sitemap module is on.
+     * @param string|null                                            $core_url  Core sitemap index URL, or null when core sitemaps are off.
+     * @param array<string, array{code: int, type: string|string[]}> $responses Response by URL; other URLs answer 404.
      *
      * @return bool Whether the audit found a sitemap.
      */
@@ -192,6 +192,31 @@ class SiteAuditEngineSitemapTest extends TestCase {
 
         $this->assertTrue( $found );
         $this->assertSame( array( 'https://example.test/sitemap_index.xml' ), $this->probed );
+    }
+
+    /**
+     * A Content-Type header sent twice comes back as an array and still counts as XML.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_repeated_content_type_header_is_read(): void {
+        $found = $this->has_sitemap(
+            false,
+            null,
+            array(
+                'https://example.test/sitemap_index.xml' => array(
+                    'code' => 200,
+                    'type' => array( 'application/xml', 'application/xml; charset=UTF-8' ),
+                ),
+            )
+        );
+
+        $this->assertTrue( $found );
     }
 
     /**
