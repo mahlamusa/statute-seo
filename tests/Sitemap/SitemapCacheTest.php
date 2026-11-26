@@ -227,6 +227,9 @@ class SitemapCacheTest extends TestCase {
             'deleted_user',
             'activated_plugin',
             'deactivated_plugin',
+            'update_option_permalink_structure',
+            'update_option_category_base',
+            'update_option_tag_base',
         );
         foreach ( $actions as $action ) {
             $this->assertNotFalse( has_action( $action, array( $cache, 'invalidate_all' ) ), $action );
