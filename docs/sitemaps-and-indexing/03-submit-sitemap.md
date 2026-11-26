@@ -13,7 +13,7 @@ updated: 2026-11-14
 
 Search engines can find your sitemap on their own, but submitting it in their webmaster tools gets your content seen sooner and shows you which pages were indexed.
 
-Before you start, check that `https://your-site.com/sitemap_index.xml` opens. If it doesn't, see [My sitemap shows a 404](../troubleshooting/01-sitemap-not-working.md).
+Before you start, check that `https://your-site.com/sitemap_index.xml` opens. With **Plain** permalinks the address is `https://your-site.com/?statute_seo_sitemap=index`; use that address wherever this page says `sitemap_index.xml`. If it doesn't, see [My sitemap shows a 404](../troubleshooting/01-sitemap-not-working.md).
 
 ## Your robots.txt already points to it
 

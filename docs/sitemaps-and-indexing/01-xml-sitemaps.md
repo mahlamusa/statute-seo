@@ -33,6 +33,8 @@ Each sub-sitemap lists the addresses of that type and when each was last changed
 
 The number at the end is the page. When a type has more entries than **Items per page**, it is split over `-1`, `-2` and so on.
 
+If your site uses **Plain** permalinks (**Settings > Permalinks**), these addresses do not exist. The sitemap index is then at `https://your-site.com/?statute_seo_sitemap=index`, and the index links to each sub-sitemap at its plain address, such as `?statute_seo_sitemap=post&statute_seo_sitemap_page=1`.
+
 ![A post sitemap with post addresses, last-modified dates and, with Include images on, image entries](../_media/sitemaps-and-indexing--xml-sitemaps--03-post-sitemap.png)
 
 ## What is included

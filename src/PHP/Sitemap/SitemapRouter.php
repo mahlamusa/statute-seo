@@ -161,7 +161,7 @@ class SitemapRouter {
             return;
         }
 
-        wp_safe_redirect( home_url( '/sitemap_index.xml' ), 301 );
+        wp_safe_redirect( SitemapUrl::index(), 301 );
         exit;
     }
 
@@ -252,6 +252,8 @@ class SitemapRouter {
     /**
      * Append Sitemap directive to robots.txt.
      *
+     * @since 1.0.0
+     *
      * @param string $output    Existing robots.txt content.
      * @param bool   $is_public Whether the site is public.
      *
@@ -259,7 +261,7 @@ class SitemapRouter {
      */
     public function add_sitemap_to_robots( string $output, $is_public ): string {
         if ( $is_public ) {
-            $output .= "\nSitemap: " . esc_url( home_url( '/sitemap_index.xml' ) ) . "\n";
+            $output .= "\nSitemap: " . esc_url( SitemapUrl::index() ) . "\n";
         }
         return $output;
     }
