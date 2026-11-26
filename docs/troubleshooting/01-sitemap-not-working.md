@@ -11,7 +11,7 @@ screenshots: []
 updated: 2026-11-14
 ---
 
-Your sitemap lives at `https://your-site.com/sitemap_index.xml`. If that address shows a "page not found" error, your homepage, or content that is out of date, work through the checks below in order.
+Your sitemap lives at `https://your-site.com/sitemap_index.xml`, or at `https://your-site.com/?statute_seo_sitemap=index` when your site uses **Plain** permalinks. If that address shows a "page not found" error, your homepage, or content that is out of date, work through the checks below in order.
 
 ## 1. Check that the Sitemap module is on
 
@@ -25,11 +25,10 @@ The Sitemap module is on by default on new installs, but it can be switched off.
 
 ## 2. Refresh your permalinks
 
-The sitemap addresses are WordPress rewrite rules. If another plugin or a migration reset those rules, the sitemap addresses stop working.
+With any permalink structure other than **Plain**, the sitemap addresses are WordPress rewrite rules. If another plugin or a migration reset those rules, the sitemap addresses stop working.
 
 1. Go to **Settings > Permalinks** in WordPress.
-2. Make sure a structure other than **Plain** is selected.
-3. Click **Save Changes** without changing anything. This rebuilds the rewrite rules.
+2. Click **Save Changes** without changing anything. This rebuilds the rewrite rules.
 
 ## 3. Check the address
 

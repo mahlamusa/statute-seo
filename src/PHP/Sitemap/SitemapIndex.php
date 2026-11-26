@@ -45,7 +45,7 @@ class SitemapIndex {
             $lastmod = $this->get_post_type_lastmod( $post_type );
             for ( $page = 1; $page <= $pages; $page++ ) {
                 $sitemaps[] = array(
-                    'loc'     => home_url( "/sitemap-{$post_type}-{$page}.xml" ),
+                    'loc'     => SitemapUrl::child( $post_type, $page ),
                     'lastmod' => $lastmod,
                 );
             }
@@ -62,7 +62,7 @@ class SitemapIndex {
             $lastmod = $this->get_taxonomy_term_lastmod( $taxonomy );
             for ( $page = 1; $page <= $pages; $page++ ) {
                 $sitemaps[] = array(
-                    'loc'     => home_url( "/sitemap-{$taxonomy}-{$page}.xml" ),
+                    'loc'     => SitemapUrl::child( $taxonomy, $page ),
                     'lastmod' => $lastmod,
                 );
             }
@@ -75,7 +75,7 @@ class SitemapIndex {
                 $pages = (int) ceil( $total / $per_page );
                 for ( $page = 1; $page <= $pages; $page++ ) {
                     $sitemaps[] = array(
-                        'loc'     => home_url( "/sitemap-author-{$page}.xml" ),
+                        'loc'     => SitemapUrl::child( 'author', $page ),
                         'lastmod' => $this->get_author_lastmod_global(),
                     );
                 }

@@ -37,7 +37,7 @@ Each provider is an array:
 
 The slug becomes the URL: a provider registered as `events` is served at `/events-sitemap.xml` and listed in the index under that address. Slugs must be lowercase letters, numbers, `-` or `_` (exactly what `sanitize_key()` returns); others are dropped, as are providers without a callable `generate`.
 
-Statute SEO already has a rewrite rule for `/{slug}-sitemap.xml`, so you do not need to flush rewrite rules when you add a provider. The sitemap is sent with `Content-Type: application/xml` and `X-Robots-Tag: noindex, follow`.
+Statute SEO already has a rewrite rule for `/{slug}-sitemap.xml`, so you do not need to flush rewrite rules when you add a provider. With plain permalinks the provider is served, and listed in the index, at `/?statute_seo_sitemap_provider={slug}` instead. The sitemap is sent with `Content-Type: application/xml` and `X-Robots-Tag: noindex, follow`.
 
 **Caching.** The XML your `generate` callback returns is cached for 12 hours, like the built-in sitemaps. The cache is cleared whenever a post, term or user is saved or deleted, and when any plugin is activated or deactivated. `is_enabled` is checked before the cache, so switching a provider off takes effect straight away.
 

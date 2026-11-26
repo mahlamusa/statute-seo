@@ -3,6 +3,7 @@ namespace StatuteSeo\Tests\Sitemap;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Sitemap\SitemapProviders;
 
@@ -36,6 +37,12 @@ class SitemapProvidersTest extends TestCase {
                 return 'https://example.com' . $path;
             }
         );
+        Functions\when( 'add_query_arg' )->alias(
+            static function ( $args, $url ) {
+                return $url . '?' . http_build_query( $args );
+            }
+        );
+        SitemapUrlTest::use_permalinks( 'pretty' );
     }
 
     /**
@@ -46,7 +53,9 @@ class SitemapProvidersTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wp_rewrite'] );
         Monkey\tearDown();
+        Mockery::close();
         parent::tearDown();
     }
 
@@ -154,6 +163,32 @@ class SitemapProvidersTest extends TestCase {
         $this->assertCount( 1, $entries );
         $this->assertSame( 'https://example.com/news-sitemap.xml', $entries[0]['loc'] );
         $this->assertSame( '2026-11-10T08:30:00+00:00', $entries[0]['lastmod'] );
+    }
+
+    /**
+     * Under plain permalinks the index entry uses the provider query var.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_index_entries_uses_query_var_under_plain_permalinks(): void {
+        SitemapUrlTest::use_permalinks( 'plain' );
+        Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )
+            ->once()
+            ->andReturn(
+                array(
+                    'news' => array(
+                        'generate' => static function (): string {
+                            return '<xml />';
+                        },
+                    ),
+                )
+            );
+
+        $entries = SitemapProviders::get_index_entries();
+
+        $this->assertSame( 'https://example.com/?statute_seo_sitemap_provider=news', $entries[0]['loc'] );
     }
 
     /**

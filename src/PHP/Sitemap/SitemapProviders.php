@@ -112,7 +112,7 @@ class SitemapProviders {
             }
 
             $entries[] = array(
-                'loc'     => home_url( '/' . $slug . '-sitemap.xml' ),
+                'loc'     => SitemapUrl::provider( $slug ),
                 'lastmod' => $lastmod,
             );
         }

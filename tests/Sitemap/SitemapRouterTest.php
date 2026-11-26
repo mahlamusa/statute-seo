@@ -41,6 +41,7 @@ class SitemapRouterTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        SitemapUrlTest::stub_url_functions();
 
         $this->query_vars = array();
         Functions\when( 'get_query_var' )->alias(
@@ -58,7 +59,9 @@ class SitemapRouterTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wp_rewrite'] );
         Monkey\tearDown();
+        Mockery::close();
         parent::tearDown();
     }
 
@@ -150,23 +153,94 @@ class SitemapRouterTest extends TestCase {
      *
      * @since 1.0.0
      *
+     * @dataProvider permalink_modes
+     *
+     * @param string $mode     Permalink mode.
+     * @param string $expected Expected sitemap index URL.
+     *
      * @return void
      */
-    public function test_core_sitemap_request_redirects_to_sitemap_index(): void {
+    public function test_core_sitemap_request_redirects_to_sitemap_index( string $mode, string $expected ): void {
         $this->query_vars['sitemap'] = 'index';
+        SitemapUrlTest::use_permalinks( $mode );
 
-        Functions\when( 'home_url' )->alias(
-            static function ( $path = '' ) {
-                return 'http://example.test' . $path;
-            }
-        );
         Functions\expect( 'wp_safe_redirect' )
             ->once()
-            ->with( 'http://example.test/sitemap_index.xml', 301 )
+            ->with( $expected, 301 )
             ->andThrow( new RuntimeException( 'redirected' ) );
 
         $this->expectExceptionMessage( 'redirected' );
         ( new SitemapRouter() )->redirect_core_sitemap();
+    }
+
+    /**
+     * The robots.txt Sitemap line points to the sitemap index.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider permalink_modes
+     *
+     * @param string $mode     Permalink mode.
+     * @param string $expected Expected sitemap index URL.
+     *
+     * @return void
+     */
+    public function test_robots_txt_sitemap_line_points_to_sitemap_index( string $mode, string $expected ): void {
+        SitemapUrlTest::use_permalinks( $mode );
+        Functions\when( 'esc_url' )->returnArg();
+
+        $this->assertSame( "User-agent: *\n\nSitemap: {$expected}\n", ( new SitemapRouter() )->add_sitemap_to_robots( "User-agent: *\n", true ) );
+    }
+
+    /**
+     * A private site gets no robots.txt Sitemap line.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_robots_txt_has_no_sitemap_line_on_private_site(): void {
+        $this->assertSame( "User-agent: *\n", ( new SitemapRouter() )->add_sitemap_to_robots( "User-agent: *\n", false ) );
+    }
+
+    /**
+     * Permalink modes with the sitemap index URL each one serves.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function permalink_modes(): array {
+        return array(
+            'pretty' => array( 'pretty', 'https://example.test/sitemap_index.xml' ),
+            'plain'  => array( 'plain', 'https://example.test/?statute_seo_sitemap=index' ),
+        );
+    }
+
+    /**
+     * The query vars of a plain permalink child sitemap URL pick that page.
+     *
+     * Under plain permalinks the query vars come from the query string
+     * instead of a rewrite rule; the router reads them the same way and
+     * looks up the requested page of the requested sitemap.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_plain_permalink_child_sitemap_query_vars_select_the_page(): void {
+        $this->query_vars['statute_seo_sitemap']      = 'post';
+        $this->query_vars['statute_seo_sitemap_page'] = '2';
+
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'get_option' )->justReturn( 0 );
+        Functions\expect( 'get_transient' )
+            ->once()
+            ->with( 'statute_seo_sitemap_0_post-2' )
+            ->andThrow( new RuntimeException( 'cache read' ) );
+
+        $this->expectExceptionMessage( 'cache read' );
+        ( new SitemapRouter() )->handle_request();
     }
 
     /**

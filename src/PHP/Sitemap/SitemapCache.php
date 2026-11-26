@@ -59,7 +59,9 @@ class SitemapCache {
      * Covers post, term and user changes, plus robots and exclude meta written
      * from anywhere (drawer, REST, bulk edits and importers). Plugin
      * activation and deactivation also invalidate, because an add-on can add
-     * or remove provider sitemaps listed in the cached index.
+     * or remove provider sitemaps listed in the cached index. Changing the
+     * permalink structure, category base or tag base invalidates too, because
+     * every cached sitemap and post or term address depends on them.
      *
      * @since 1.0.0
      *
@@ -77,6 +79,9 @@ class SitemapCache {
             'deleted_user',
             'activated_plugin',
             'deactivated_plugin',
+            'update_option_permalink_structure',
+            'update_option_category_base',
+            'update_option_tag_base',
         );
         foreach ( $actions as $action ) {
             add_action( $action, array( $this, 'invalidate_all' ) );
