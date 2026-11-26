@@ -1,4 +1,11 @@
 <?php
+/**
+ * Adds rel and target attributes to links in post content.
+ *
+ * @package StatuteSeo\Frontend
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
@@ -24,6 +31,15 @@ class LinkModifier {
      *
      * @param string $content Post content.
      * @return string Modified content.
+     */
+    /**
+     * Add the configured attributes to every link in the content.
+     *
+     * @since 1.0.0
+     *
+     * @param string $content Post content.
+     *
+     * @return string Content with the links changed.
      */
     public function modify_links( $content ) {
         if ( '' === $content ) {
@@ -58,6 +74,23 @@ class LinkModifier {
      * @param bool   $new_window     Whether to open external links in new window.
      * @param string $site_host      Site hostname.
      * @return string Modified anchor tag.
+     */
+    /**
+     * Add the attributes one link needs to its opening tag.
+     *
+     * The new rel attribute goes in through a callback, not a replacement
+     * string, so a $0 or a backslash in an existing rel value is kept as text
+     * instead of being read as a back-reference that copies markup back in.
+     *
+     * @since 1.0.0
+     *
+     * @param string $tag          Opening <a> tag.
+     * @param bool   $nofollow_ext Whether external links get nofollow.
+     * @param bool   $nofollow_img Whether links to image files get nofollow.
+     * @param bool   $new_window   Whether external links open in a new window.
+     * @param string $site_host    Host of this site.
+     *
+     * @return string The opening tag with the attributes added.
      */
     private function process_link( $tag, $nofollow_ext, $nofollow_img, $new_window, $site_host ) {
         // Extract href.
@@ -114,11 +147,24 @@ class LinkModifier {
         }
 
         // Update or add rel attribute.
-        $new_rel = implode( ' ', array_unique( $rel_values ) );
+        $new_rel  = implode( ' ', array_unique( $rel_values ) );
+        $rel_attr = 'rel="' . esc_attr( $new_rel ) . '"';
         if ( '' !== $existing_rel ) {
-            $tag = preg_replace( '/\brel\s*=\s*["\'][^"\']*["\']/', 'rel="' . esc_attr( $new_rel ) . '"', $tag );
+            $tag = preg_replace_callback(
+                '/\brel\s*=\s*["\'][^"\']*["\']/',
+                static function () use ( $rel_attr ) {
+                    return $rel_attr;
+                },
+                $tag
+            );
         } elseif ( $new_rel ) {
-            $tag = preg_replace( '/(<a\s)/', '$1rel="' . esc_attr( $new_rel ) . '" ', $tag );
+            $tag = preg_replace_callback(
+                '/<a\s/',
+                static function ( $matches ) use ( $rel_attr ) {
+                    return $matches[0] . $rel_attr . ' ';
+                },
+                $tag
+            );
         }
 
         // Add target="_blank" if needed.
