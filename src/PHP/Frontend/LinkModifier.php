@@ -66,16 +66,6 @@ class LinkModifier {
     }
 
     /**
-     * Process a single anchor tag.
-     *
-     * @param string $tag            Full anchor tag.
-     * @param bool   $nofollow_ext   Whether to nofollow external links.
-     * @param bool   $nofollow_img   Whether to nofollow image links.
-     * @param bool   $new_window     Whether to open external links in new window.
-     * @param string $site_host      Site hostname.
-     * @return string Modified anchor tag.
-     */
-    /**
      * Add the attributes one link needs to its opening tag.
      *
      * The new rel attribute goes in through a callback, not a replacement

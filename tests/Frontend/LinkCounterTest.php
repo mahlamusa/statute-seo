@@ -92,4 +92,28 @@ class LinkCounterTest extends TestCase {
         $this->assertSame( 1, $stored[ LinkCounter::META_INTERNAL_LINKS ] );
         $this->assertSame( 1, $stored[ LinkCounter::META_EXTERNAL_LINKS ] );
     }
+
+    /**
+     * Revisions and autosaves are not counted.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_skips_revisions_and_autosaves(): void {
+        $post               = new WP_Post();
+        $post->post_type    = 'post';
+        $post->post_content = '<a href="https://other.example.org/">Other</a>';
+
+        Functions\expect( 'update_post_meta' )->never();
+
+        Functions\when( 'wp_is_post_revision' )->justReturn( 4 );
+        ( new LinkCounter() )->on_save_post( 5, $post );
+
+        Functions\when( 'wp_is_post_revision' )->justReturn( false );
+        Functions\when( 'wp_is_post_autosave' )->justReturn( 4 );
+        ( new LinkCounter() )->on_save_post( 6, $post );
+
+        $this->addToAssertionCount( 1 );
+    }
 }
