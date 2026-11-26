@@ -657,33 +657,51 @@ class ApiClientTest extends TestCase {
     }
 
     /**
-     * The image call raises a 30 second PHP time limit to its 95 second timeout plus the margin; a default call leaves it.
+     * Each call with whether it raises the PHP time limit, and to what.
      *
      * @since 1.0.0
      *
+     * @return array<string, array{0: callable(ApiClient): mixed, 1: int}> Call and the expected limit after a 30 second start.
+     */
+    public static function time_limit_call_provider(): array {
+        $raised = static function ( int $timeout ): int {
+            return $timeout + TimeLimit::MARGIN;
+        };
+
+        return array(
+            'write tools (5 s)'           => array( static fn ( ApiClient $c ) => $c->write_tools(), 30 ),
+            'writing ticket (10 s)'       => array( static fn ( ApiClient $c ) => $c->write( 'ticket', array( 'tool' => 'shorten' ) ), 30 ),
+            'og image (5 s)'              => array( static fn ( ApiClient $c ) => $c->og_image_generate( array( 'title' => 'T' ) ), 30 ),
+            'image generation (95 s)'     => array( static fn ( ApiClient $c ) => $c->generate_images( array( 'prompt' => 'A red fox' ) ), $raised( 95 ) ),
+            'image alt batch (30 s)'      => array( static fn ( ApiClient $c ) => $c->image_alt_batch( array( array( 'attachment_id' => 1 ) ) ), $raised( 30 ) ),
+            'batch job submission (30 s)' => array( static fn ( ApiClient $c ) => $c->post_batch_job( 'meta/batch', array( 'posts' => array() ) ), $raised( 30 ) ),
+            'search console (30 s)'       => array( static fn ( ApiClient $c ) => $c->gsc_coverage(), $raised( 30 ) ),
+        );
+    }
+
+    /**
+     * Only calls that may wait 30 seconds or more raise a 30 second PHP time limit; shorter calls leave it.
+     *
+     * @dataProvider time_limit_call_provider
+     *
+     * @since 1.0.0
+     *
+     * @param callable $call     Call on the client.
+     * @param int      $expected Time limit expected after the call.
+     *
      * @return void
      */
-    public function test_image_call_raises_the_php_time_limit(): void {
+    public function test_only_long_waits_raise_the_php_time_limit( callable $call, int $expected ): void {
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'wp_remote_request' )->justReturn( array() );
         Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
-        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"images":[]}' );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{}' );
         $limit = ini_get( 'max_execution_time' );
 
         try {
             set_time_limit( 30 );
-            $this->new_client()->write_tools();
-            $this->assertSame( '30', ini_get( 'max_execution_time' ) );
-
-            $this->new_client()->generate_images(
-                array(
-                    'prompt'       => 'A red fox',
-                    'style'        => 'photo',
-                    'aspect_ratio' => '1:1',
-                    'count'        => 1,
-                )
-            );
-            $this->assertSame( (string) ( 95 + TimeLimit::MARGIN ), ini_get( 'max_execution_time' ) );
+            $call( $this->new_client() );
+            $this->assertSame( (string) $expected, ini_get( 'max_execution_time' ) );
         } finally {
             set_time_limit( (int) $limit );
         }

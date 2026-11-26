@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Utils\SiteRoot;
+
 /**
  * Robots.txt editor.
  *
@@ -203,14 +205,15 @@ class RobotsTxtEditor {
      *
      * WordPress only renders a virtual robots.txt when no real file shadows
      * it; if one exists the editor is locked because changes would have no
-     * effect until the file is removed.
+     * effect until the file is removed. The site root is the folder the home
+     * URL serves, which is not ABSPATH when WordPress lives in a subdirectory.
      *
      * @since 1.0.0
      *
      * @return bool
      */
     public static function physical_file_exists(): bool {
-        $path = trailingslashit( ABSPATH ) . 'robots.txt';
+        $path = SiteRoot::path() . 'robots.txt';
         return file_exists( $path );
     }
 

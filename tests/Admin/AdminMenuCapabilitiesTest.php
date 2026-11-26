@@ -61,7 +61,7 @@ class AdminMenuCapabilitiesTest extends TestCase {
      * @param string[] $user_caps  Capabilities the current user has.
      * @param bool     $modules_on Whether every module is on.
      *
-     * @return array<string, string> Capability keyed by page slug, top-level menu under "menu".
+     * @return array<string, string|int|null> Capability keyed by page slug, top-level menu under "menu" and its position under "menu_position".
      */
     private function register_menu( array $user_caps, bool $modules_on = true ): array {
         if ( ! defined( 'STATUTE_SEO_DIR' ) ) {
@@ -79,8 +79,9 @@ class AdminMenuCapabilitiesTest extends TestCase {
 
         $caps = array();
         Functions\when( 'add_menu_page' )->alias(
-            static function ( $page_title, $menu_title, $capability ) use ( &$caps ) {
-                $caps['menu'] = $capability;
+            static function ( $page_title, $menu_title, $capability, $slug = '', $callback = '', $icon = '', $position = null ) use ( &$caps ) {
+                $caps['menu']          = $capability;
+                $caps['menu_position'] = $position;
             }
         );
         Functions\when( 'add_submenu_page' )->alias(
@@ -111,6 +112,22 @@ class AdminMenuCapabilitiesTest extends TestCase {
         $this->assertSame( 'statute_seo_dashboard', $caps['statute-seo'] );
         $this->assertSame( 'statute_seo_site_auditor', $caps['statute-seo-site-auditor'] );
         $this->assertSame( 'manage_options', $caps['statute-seo-settings'] );
+    }
+
+    /**
+     * The top-level menu passes no position, so WordPress places it below the core menu items.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_top_level_menu_has_no_position(): void {
+        $caps = $this->register_menu( array( 'manage_options' ) );
+
+        $this->assertNull( $caps['menu_position'] );
     }
 
     /**

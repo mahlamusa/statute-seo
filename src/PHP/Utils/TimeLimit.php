@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * request in the middle of an HTTP call: it stops it right after the answer
  * arrives, so an AI image that took 50 seconds was made and paid for and then
  * lost to the critical error page. Used by the Statute Cloud API client for
- * every call with a longer timeout and by the AI image download.
+ * the calls that may wait 30 seconds or more and by the AI image download.
  *
  * @since 1.0.0
  */

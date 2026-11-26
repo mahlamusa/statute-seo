@@ -4,6 +4,7 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\ExcludedIds;
+use StatuteSeo\Utils\SiteRoot;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 use WP_Query;
@@ -48,9 +49,10 @@ class LlmsTxtOutput {
      *
      * True when the user has the LLM feature enabled (we generate it
      * virtually via rewrite), or when a physical `llms.txt` sits at the
-     * site root and would shadow the virtual handler anyway. Consumers
-     * use this to decide whether advertising the URL in robots.txt is
-     * meaningful.
+     * site root and would shadow the virtual handler anyway. The site root
+     * is the folder the home URL serves, not ABSPATH when WordPress lives
+     * in a subdirectory. Consumers use this to decide whether advertising
+     * the URL in robots.txt is meaningful.
      *
      * @since 1.0.0
      *
@@ -60,7 +62,7 @@ class LlmsTxtOutput {
         if ( (bool) Settings::get( 'llms_txt', 'enabled', true ) ) {
             return true;
         }
-        return file_exists( trailingslashit( ABSPATH ) . 'llms.txt' );
+        return file_exists( SiteRoot::path() . 'llms.txt' );
     }
 
     /**
