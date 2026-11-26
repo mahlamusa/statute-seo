@@ -1,6 +1,6 @@
 <template>
     <p class="dim hub-sync-note">
-        {{ __( 'Once connected, the site sends a daily summary to the Statute SEO Hub: the WordPress and plugin versions, the average SEO score and issue counts, and no content. You can turn this off in the AI settings with Send daily site stats to the Hub.', 'statute-seo' ) }}
+        {{ __( 'Connecting sends nothing to the Statute SEO Hub. If you turn on Send daily site stats to the Hub in the AI settings, the site sends a daily summary: the WordPress and plugin versions, the average SEO score and issue counts, and no content.', 'statute-seo' ) }}
     </p>
 </template>
 
@@ -8,10 +8,10 @@
 /**
  * Statute SEO - Hub sync notice shown wherever an administrator can connect Statute Cloud.
  *
- * Connecting turns on the daily Hub sync, so the AI page Connect view, the
- * Connect dialog, the Dashboard AI card, the setup wizard and the Search
- * Console page say what it sends and where to turn it off before the
- * administrator connects.
+ * The daily Hub sync is off until an administrator turns it on, so the AI
+ * page Connect view, the Connect dialog, the Dashboard AI card, the setup
+ * wizard and the Search Console page say that connecting sends nothing to
+ * the Hub, what the sync would send and where to turn it on.
  *
  * @since 1.0.0
  */

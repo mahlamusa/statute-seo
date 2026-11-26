@@ -8,10 +8,10 @@ order: 3
 excerpt: Statute SEO checks the links in your posts when you save them and in a daily background scan. See broken links per post in the SEO drawer and across the site in the Site Auditor.
 plan: free
 screenshots: [settings-and-tools--broken-link-detection--01-settings.png, settings-and-tools--broken-link-detection--02-drawer-links-tab.png, dashboard--site-auditor--04-broken-links.png]
-updated: 2026-11-17
+updated: 2026-11-26
 ---
 
-Links that lead nowhere frustrate readers and waste the attention search engines give your site. Statute SEO checks the links inside your posts and pages and tells you which ones are broken. Broken link detection is on by default and needs no module.
+Links that lead nowhere frustrate readers and waste the attention search engines give your site. Statute SEO checks the links inside your posts and pages and tells you which ones are broken. Broken link detection is on by default for links within your own site and needs no module. Links to other sites are checked only once you turn on **Check external links**.
 
 ## How links are checked
 
@@ -33,7 +33,7 @@ Go to **Statute SEO > Settings > Broken Link Detection** (under **Tools**).
 | Setting | Default | What it does |
 |---|---|---|
 | **Enable broken link detection** | On | Checks links on save and in the daily scan. Turn it off to stop all checks. |
-| **Check external links** | On | Also checks links to other sites. Turn it off to check only links within your own site. |
+| **Check external links** | Off | Also checks links to other sites, which sends a request to each linked site. Leave it off to check only links within your own site. |
 | **Posts scanned per daily batch** | 50 | The most posts the daily scan checks in one run. Lower it on slow or shared hosting. |
 | **URL result cache (days)** | 7 | How long a checked address's result is reused before it is checked again. |
 

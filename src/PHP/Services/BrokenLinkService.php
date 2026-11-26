@@ -70,7 +70,7 @@ class BrokenLinkService {
             return array();
         }
 
-        $check_external = (bool) Settings::get( 'broken_links', 'check_external', true );
+        $check_external = (bool) Settings::get( 'broken_links', 'check_external', false );
         $extracted      = LinkExtractor::extract( $content, true );
 
         $urls = array();

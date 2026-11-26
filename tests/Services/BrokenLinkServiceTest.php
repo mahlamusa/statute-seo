@@ -265,4 +265,32 @@ class BrokenLinkServiceTest extends TestCase {
         $this->assertStringContainsString( 'DELETE FROM', $wpdb->queries[0] );
         $this->assertStringContainsString( '42', $wpdb->queries[0] );
     }
+
+    /**
+     * With the default settings only internal links are collected for checking; external ones need the opt-in.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_extract_links_skips_external_links_unless_turned_on(): void {
+        $stored = array();
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) use ( &$stored ) {
+                return 'statute_seo_settings' === $name ? $stored : $fallback;
+            }
+        );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test' );
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'url_to_postid' )->justReturn( 0 );
+        Functions\when( 'get_post_field' )->justReturn( '<a href="https://example.test/about/">About</a> <a href="https://other.test/page">Other</a>' );
+
+        $service = new BrokenLinkService();
+        $this->assertSame( array( 'https://example.test/about/' ), $service->extract_links( 3 ) );
+
+        $stored = array( 'broken_links' => array( 'check_external' => true ) );
+        $this->assertSame( array( 'https://example.test/about/', 'https://other.test/page' ), $service->extract_links( 3 ) );
+    }
 }

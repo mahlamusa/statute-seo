@@ -8,7 +8,7 @@ order: 9
 excerpt: The Links tab lists broken links in a post, lets you recheck them after a fix, and is where AI internal link suggestions live.
 plan: free
 screenshots: [editor--links-tab--01-broken-links.png]
-updated: 2026-11-14
+updated: 2026-11-26
 ---
 
 Broken links frustrate visitors and waste search engines' time. The **Links** tab of the SEO drawer shows the broken links Statute SEO has found in one post or page.
@@ -35,7 +35,7 @@ A post that has never been scanned shows "No broken links recorded for this post
 
 ## How links are checked
 
-Broken link detection is on by default. Statute SEO checks the links in a post's content when you save it and in a daily background scan. A link counts as broken if it returns a 4xx or 5xx status, times out or cannot be reached. External links are checked too, unless you turn that off.
+Broken link detection is on by default. Statute SEO checks the links in a post's content when you save it and in a daily background scan. A link counts as broken if it returns a 4xx or 5xx status, times out or cannot be reached. External links are checked only once you turn on **Check external links**.
 
 To change these settings, go to **Statute SEO > Settings > Broken Link Detection**. See [Find and fix broken links](../settings-and-tools/03-broken-link-detection.md).
 

@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Owns the `hub` settings group: its schema, edited on the AI page, and the
  * check the daily heartbeat and the topbar Sync button make before sending.
- * On by default, so a connected site keeps reporting until an administrator
- * turns it off.
+ * Off by default, so a connected site sends nothing to the Hub until an
+ * administrator turns it on.
  *
  * @since 1.0.0
  */
@@ -49,7 +49,7 @@ class HubSyncSetting {
      *
      * @var bool
      */
-    public const DEFAULT_VALUE = true;
+    public const DEFAULT_VALUE = false;
 
     /**
      * Whether the site may send its daily site stats to the Hub.
@@ -79,7 +79,7 @@ class HubSyncSetting {
             'fields'      => array(
                 self::FIELD => array(
                     'label'   => __( 'Send daily site stats to the Hub', 'statute-seo' ),
-                    'help'    => __( 'Once a day, and when you click Sync, the site sends the WordPress and plugin versions, the average SEO score and counts of posts missing meta, low-score posts, audited posts and broken links. No content or personal data. Turn this off to stop the Hub sync.', 'statute-seo' ),
+                    'help'    => __( 'Off by default. When on, once a day and when you click Sync, the site sends the WordPress and plugin versions, the average SEO score and counts of posts missing meta, low-score posts, audited posts and broken links. No content or personal data. Turn this off to stop the Hub sync.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => self::DEFAULT_VALUE,
                 ),

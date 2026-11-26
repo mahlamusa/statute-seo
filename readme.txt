@@ -14,7 +14,7 @@ SEO for WordPress: titles, meta, schema, sitemaps, redirects and site audits, wi
 
 Statute SEO controls how every post, page, term and author appears in search and on social networks, scores content against 42 SEO and readability checks, and audits the whole site so you know what to fix next.
 
-Everything works without an account except the optional AI tools, Content AI writing, rank tracking and Search Console reports, which need a free Statute Cloud connection (see External services).
+Everything works without an account except the optional AI tools, Content AI writing, rank tracking and Search Console reports, which need a free Statute Cloud connection. Without one, the plugin contacts other sites only for IndexNow and external link checks, both off by default, and when the site audit loads images your posts embed from elsewhere (see External services).
 
 Most features are modules in **Statute SEO > Modules** that you can turn on or off.
 
@@ -148,7 +148,13 @@ Yes. The WooCommerce module turns on by itself while WooCommerce is active and a
 
 = What data does Statute SEO send to other services? =
 
-Instant Indexing is off by default. Once you turn it on in **Statute SEO > Modules**, it submits the address of each post, page or other item of a chosen post type that you publish, update or unpublish to IndexNow; turn the module off to stop it. Nothing is sent to Statute Cloud until you connect the site. Everything else that leaves your site, such as the AI tools, runs only after you connect Statute Cloud. See External services below for every remote request, what it sends and when.
+Nothing is sent to Statute Cloud until you connect the site, and even then the Hub sync stays off until you turn on **Send daily site stats to the Hub**. Without Statute Cloud, only these make requests from your site:
+
+* Instant Indexing, off by default: once you turn it on in **Statute SEO > Modules**, it submits the address of each item of a chosen post type that you publish, update or unpublish to IndexNow.
+* Broken link detection checks links to your own site. It checks links to other websites only once you turn on **Check external links** (off by default).
+* The SEO audit and Site Auditor load your own pages and sitemap, and the images your posts embed, which may be hosted on other sites.
+
+See External services below for every remote request, what it sends and when.
 
 = What happens to my data when I delete the plugin? =
 
@@ -178,7 +184,7 @@ Operated by Statute SEO; runs the AI tools, Content AI, rank tracking and Search
 * **AI images** (api.statuteseo.com): when a user generates images: the description, style, shape, look, number of options, the Use my words exactly choice, house style notes, brand colours and language and, unless Use my words exactly is on, the post's title, focus keyword, excerpt or start of the content and post type, an article wizard section, or a product's name, categories and short description. Only the picked image is downloaded.
 * **Account** (api.statuteseo.com): the plan and credit balance, shown in the admin.
 * **Rank tracking** (api.statuteseo.com): the keywords you track, with the country and language.
-* **Hub sync** (hub.statuteseo.com): while connected and **Send daily site stats to the Hub** is on (the default, on the AI page), daily and when you click Sync: the WordPress and plugin versions, edition, average SEO score and counts of posts missing meta, low-score posts, audited posts and broken links. The first sync registers the site with its name. No content or personal data, unless an add-on adds fields through the `statute_seo_hub_telemetry` filter.
+* **Hub sync** (hub.statuteseo.com): while connected and **Send daily site stats to the Hub** is on (off by default, on the AI page), daily and when you click Sync: the WordPress and plugin versions, edition, average SEO score and counts of posts missing meta, low-score posts, audited posts and broken links. The first sync registers the site with its name. No content or personal data, unless an add-on adds fields through the `statute_seo_hub_telemetry` filter.
 * **Requests to your site**: Statute Cloud calls your site to check, once, that it started the connection, to return results to its REST API, and to download the image for alt text and the logo and background for a social image, from the addresses the site sent.
 
 = Google Search Console, through Statute Cloud =
@@ -212,8 +218,8 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**.
 
 = Requests to your own site and to linked pages =
 
-* Broken link detection (on by default, in **Statute SEO > Settings**) sends a plain HEAD or GET request, with the user agent "Statute SEO Broken Link Checker", to each link in your content when a post is saved and in a daily scan, including other websites unless external link checking is off.
-* The SEO audit and Site Auditor load your pages, sitemap and images, including images hosted elsewhere.
+* Broken link detection (on by default, in **Statute SEO > Settings**) sends a plain HEAD or GET request, with the user agent "Statute SEO Broken Link Checker", to each link to your own site in your content when a post is saved and in a daily scan. It requests links to other websites only once you turn on **Check external links** (off by default).
+* The SEO audit and Site Auditor load your pages and sitemap, and the images your posts embed, including images hosted on other sites.
 
 == Development and source code ==
 

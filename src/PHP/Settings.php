@@ -1468,9 +1468,9 @@ class Settings {
                 ),
                 'check_external'  => array(
                     'label'   => __( 'Check external links', 'statute-seo' ),
-                    'help'    => __( 'When on, links pointing to other domains are checked alongside internal links.', 'statute-seo' ),
+                    'help'    => __( 'Off by default. When on, links pointing to other domains are checked alongside internal links, so a request goes to each linked site.', 'statute-seo' ),
                     'type'    => 'boolean',
-                    'default' => true,
+                    'default' => false,
                 ),
                 'posts_per_batch' => array(
                     'label'   => __( 'Posts scanned per daily batch', 'statute-seo' ),
