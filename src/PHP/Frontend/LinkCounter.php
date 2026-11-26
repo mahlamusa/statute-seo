@@ -1,4 +1,11 @@
 <?php
+/**
+ * Records the number of internal and external links in each post.
+ *
+ * @package StatuteSeo\Frontend
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Services\LinkExtractor;
@@ -10,6 +17,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Link Counter module: records the number of internal and external links
  * for posts on save.
+ *
+ * @since 1.0.0
  */
 class LinkCounter {
 
@@ -18,6 +27,10 @@ class LinkCounter {
 
     /**
      * Register hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
         add_action( 'save_post', array( $this, 'on_save_post' ), 20, 2 );
@@ -26,6 +39,10 @@ class LinkCounter {
 
     /**
      * Extract and store link counts when a post is saved.
+     *
+     * Counts the content WordPress just saved, not the raw request body:
+     * save_post fires after the post is written, so the saved content is the
+     * same text, already filtered by WordPress.
      *
      * @since 1.0.0
      *
@@ -43,8 +60,7 @@ class LinkCounter {
             return;
         }
 
-        $content   = $this->get_post_content( $post_id, $post );
-        $link_data = LinkExtractor::extract( $content );
+        $link_data = LinkExtractor::extract( $post->post_content );
 
         update_post_meta( $post_id, self::META_INTERNAL_LINKS, $link_data['internal_count'] );
         update_post_meta( $post_id, self::META_EXTERNAL_LINKS, $link_data['external_count'] );
@@ -53,24 +69,14 @@ class LinkCounter {
     /**
      * Clean up link count meta when a post is deleted.
      *
+     * @since 1.0.0
+     *
      * @param int $post_id Post ID.
+     *
+     * @return void
      */
     public function on_delete_post( int $post_id ): void {
         delete_post_meta( $post_id, self::META_INTERNAL_LINKS );
         delete_post_meta( $post_id, self::META_EXTERNAL_LINKS );
-    }
-
-    /**
-     * Get post content, preferring unsaved editor content when user can edit.
-     *
-     * @param int     $post_id Post ID.
-     * @param WP_Post $post    Post object.
-     * @return string Post content.
-     */
-    private function get_post_content( int $post_id, WP_Post $post ): string {
-        if ( current_user_can( 'edit_post', $post_id ) && isset( $_POST['post_content'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-            return sanitize_textarea_field( wp_unslash( $_POST['post_content'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
-        }
-        return $post->post_content;
     }
 }

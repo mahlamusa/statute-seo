@@ -212,17 +212,25 @@ class ImageSeo {
     /**
      * Inject an attribute into an <img> tag.
      *
+     * The attribute goes in through a callback, not a replacement string, so
+     * a $0 or a backslash in the value, such as from a post title, is kept as
+     * text instead of being read as a back-reference.
+     *
+     * @since 1.0.0
+     *
      * @param string $img_tag   The <img> tag HTML.
      * @param string $attr_name Attribute to inject (e.g. `alt`).
      * @param string $value     Raw attribute value; escaped before injection.
      *
-     * @return string
+     * @return string The tag with the attribute added.
      */
     private function inject_attribute( string $img_tag, string $attr_name, string $value ): string {
-        $escaped = esc_attr( $value );
-        return preg_replace(
-            '/(<img\s)/i',
-            '$1' . $attr_name . '="' . $escaped . '" ',
+        $attribute = $attr_name . '="' . esc_attr( $value ) . '" ';
+        return preg_replace_callback(
+            '/<img\s/i',
+            static function ( array $matches ) use ( $attribute ): string {
+                return $matches[0] . $attribute;
+            },
             $img_tag,
             1
         ) ?? $img_tag;

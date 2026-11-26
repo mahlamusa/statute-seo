@@ -106,4 +106,22 @@ class ImageSeoAltTest extends TestCase {
             $out
         );
     }
+
+    /**
+     * A $0 or backslash in the post title stays literal text in the alt.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_back_references_in_the_title_are_kept_as_text(): void {
+        Functions\when( 'get_the_title' )->justReturn( 'Price $0 \\1' );
+
+        $out = $this->filter( '<img src="/a.jpg" />' );
+
+        $this->assertSame( '<img alt="Price $0 \\1" src="/a.jpg" />', $out );
+    }
 }
