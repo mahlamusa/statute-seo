@@ -29,6 +29,10 @@ if ( ! file_exists( $statute_seo_autoload ) ) {
     add_action(
         'admin_notices',
         static function () {
+            global $pagenow;
+            if ( 'plugins.php' !== $pagenow ) {
+                return;
+            }
             echo '<div class="notice notice-error"><p>';
             echo esc_html__( 'Statute SEO is missing its Composer dependencies. Run "composer install" inside the plugin directory.', 'statute-seo' );
             echo '</p></div>';
@@ -43,6 +47,10 @@ if ( ! file_exists( $statute_seo_action_scheduler ) ) {
     add_action(
         'admin_notices',
         static function () {
+            global $pagenow;
+            if ( 'plugins.php' !== $pagenow ) {
+                return;
+            }
             echo '<div class="notice notice-error"><p>';
             echo esc_html__( 'Statute SEO requires the Action Scheduler library, which is missing from vendor/. Reinstall Composer dependencies.', 'statute-seo' );
             echo '</p></div>';

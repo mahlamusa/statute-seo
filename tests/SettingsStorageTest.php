@@ -165,10 +165,26 @@ class SettingsStorageTest extends TestCase {
      * @return void
      */
     public function test_merge_defaults_fills_unstored_settings(): void {
-        $merged = Settings::merge_defaults( array( 'broken_links' => array( 'check_external' => false ) ) );
+        $merged = Settings::merge_defaults( array( 'broken_links' => array( 'check_external' => true ) ) );
 
         $this->assertTrue( $merged['broken_links']['enabled'] );
-        $this->assertFalse( $merged['broken_links']['check_external'] );
+        $this->assertTrue( $merged['broken_links']['check_external'] );
         $this->assertSame( Settings::get_defaults()['titles'], Settings::merge_defaults( 'broken' )['titles'] );
+    }
+
+    /**
+     * On a fresh install internal link checks run, external link checks and the Hub sync stay off.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_fresh_install_keeps_external_requests_off(): void {
+        $defaults = Settings::get_defaults();
+
+        $this->assertTrue( $defaults['broken_links']['enabled'] );
+        $this->assertFalse( $defaults['broken_links']['check_external'] );
+        $this->assertFalse( $defaults['hub']['send_daily_stats'] );
+        $this->assertFalse( Settings::get( 'broken_links', 'check_external' ) );
     }
 }

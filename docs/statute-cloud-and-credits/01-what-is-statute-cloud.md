@@ -36,7 +36,7 @@ New Statute Cloud accounts get **100 free credits** once. After that you top up 
 
 ## What Statute Cloud sees
 
-When you run an AI tool, the plugin sends what that tool needs, such as the post title, content and focus keywords. Results come back to your site in the background. Once a day the plugin also sends a short health summary to the Hub (see [Sync your site with the Hub](08-sync-with-the-hub.md)).
+When you run an AI tool, the plugin sends what that tool needs, such as the post title, content and focus keywords. Results come back to your site in the background. If you turn on the Hub sync, the plugin also sends a short health summary to the Hub once a day (see [Sync your site with the Hub](08-sync-with-the-hub.md)).
 
 ## Related
 

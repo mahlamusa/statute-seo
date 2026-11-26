@@ -8,7 +8,7 @@ order: 7
 excerpt: Connect Statute SEO to Statute Cloud to use the AI tools, rank tracking and Search Console data. New accounts get free credits, and it takes about a minute.
 plan: statute-cloud
 screenshots: [getting-started--connect-statute-cloud--01-connected-ai-page.png, getting-started--connect-statute-cloud--02-dashboard-ai-card.png]
-updated: 2026-11-24
+updated: 2026-11-26
 ---
 
 Statute SEO works on its own: titles, descriptions, the SEO score, sitemaps, schema, redirects and the site audit are all free and run on your site. **Statute Cloud** is the optional service behind the extras:
@@ -56,7 +56,7 @@ The Dashboard also changes: a **Credits** card shows your balance, and the **Fix
 
 ![The Credits and Fix it with AI cards on the Dashboard of a connected site](../_media/getting-started--connect-statute-cloud--02-dashboard-ai-card.png)
 
-The **Sync** button in the top bar now works too. Your site sends a short daily summary (versions, overall score, posts missing meta, low-score posts, broken links, never content) to the Hub, and **Sync** sends it straight away. The Connect button says this before you connect. To stop it, switch off **Send daily site stats to the Hub** on the AI page; see [Sync your site with the Hub](../statute-cloud-and-credits/08-sync-with-the-hub.md).
+Connecting sends nothing to the Hub. To show the site in the Hub, switch on **Send daily site stats to the Hub** on the AI page: your site then sends a short daily summary (versions, overall score, posts missing meta, low-score posts, broken links, never content), and the **Sync** button in the top bar sends it straight away. See [Sync your site with the Hub](../statute-cloud-and-credits/08-sync-with-the-hub.md).
 
 ## If connecting fails
 

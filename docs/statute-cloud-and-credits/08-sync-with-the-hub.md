@@ -5,13 +5,13 @@ category: statute-cloud-and-credits
 category_title: Statute Cloud and credits
 tags: [dashboard, setup]
 order: 8
-excerpt: Connected sites send a short SEO health summary to the Hub once a day. Use the Sync button to send it now, or turn the sync off.
+excerpt: Once you turn on the Hub sync, a connected site sends a short SEO health summary to the Hub once a day. Use the Sync button to send it now.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--sync-with-the-hub--01-top-bar.png]
-updated: 2026-11-24
+updated: 2026-11-26
 ---
 
-When your site is connected to Statute Cloud, the Hub shows a summary of its SEO health next to your other sites. Statute SEO sends that summary once a day in the background. You can also send it straight away, or turn it off. The Connect button says so before you connect.
+When your site is connected to Statute Cloud and the Hub sync is on, the Hub shows a summary of its SEO health next to your other sites. Statute SEO sends that summary once a day in the background, and you can also send it straight away. The Hub sync is off until you turn it on, and the Connect button says so before you connect.
 
 ## Sync now
 
@@ -38,16 +38,16 @@ It also includes your WordPress and Statute SEO versions. The request is signed 
 
 Developers can add extra fields with the `statute_seo_hub_telemetry` filter (see [Multilingual, Cloud, jobs, email and admin hooks](../developers/07-integration-hooks.md)).
 
-## Turn the Hub sync off
+## Turn the Hub sync on or off
 
-The Hub sync is on for every connected site until you turn it off.
+The Hub sync is off until you turn it on, even on a connected site.
 
 1. Go to **Statute SEO > AI**. If you see tabs, stay on **Overview**.
 2. Scroll to **Hub sync**.
-3. Switch off **Send daily site stats to the Hub**.
+3. Switch on **Send daily site stats to the Hub**, or switch it off to stop the sync.
 4. Click **Save settings**. You see "Settings saved."
 
-While it is off, the site sends nothing to the Hub, and **Sync** says "Hub sync is off. Turn on Send daily site stats to the Hub on the AI page to sync." Switch it back on to start again.
+While it is off, the site sends nothing to the Hub, and **Sync** says "Hub sync is off. Turn on Send daily site stats to the Hub on the AI page to sync."
 
 ## The daily job
 

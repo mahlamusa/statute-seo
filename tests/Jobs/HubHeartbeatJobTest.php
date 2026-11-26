@@ -66,16 +66,16 @@ class HubHeartbeatJobTest extends TestCase {
     }
 
     /**
-     * With nothing stored the Hub sync is on and the heartbeat is sent.
+     * With nothing stored the Hub sync is off and nothing is sent.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_sends_the_heartbeat_by_default(): void {
+    public function test_sends_nothing_by_default(): void {
         $this->settings( array() );
         $client = Mockery::mock( HubClient::class );
-        $client->shouldReceive( 'send_heartbeat' )->once()->andReturn( true );
+        $client->shouldReceive( 'send_heartbeat' )->never();
 
         ( new HubHeartbeatJob( $client ) )->handle();
 
@@ -83,16 +83,16 @@ class HubHeartbeatJobTest extends TestCase {
     }
 
     /**
-     * With Send daily site stats to the Hub off, nothing is sent.
+     * With Send daily site stats to the Hub turned on, the heartbeat is sent.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_sends_nothing_while_hub_sync_is_off(): void {
-        $this->settings( array( 'hub' => array( 'send_daily_stats' => false ) ) );
+    public function test_sends_the_heartbeat_once_hub_sync_is_on(): void {
+        $this->settings( array( 'hub' => array( 'send_daily_stats' => true ) ) );
         $client = Mockery::mock( HubClient::class );
-        $client->shouldReceive( 'send_heartbeat' )->never();
+        $client->shouldReceive( 'send_heartbeat' )->once()->andReturn( true );
 
         ( new HubHeartbeatJob( $client ) )->handle();
 

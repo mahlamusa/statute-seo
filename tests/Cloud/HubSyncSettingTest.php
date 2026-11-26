@@ -48,35 +48,35 @@ class HubSyncSettingTest extends TestCase {
     }
 
     /**
-     * The Hub sync is on when nothing is stored.
+     * The Hub sync is off when nothing is stored, so a connected site sends nothing until an administrator opts in.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_on_by_default(): void {
+    public function test_off_by_default(): void {
         Functions\when( 'get_option' )->justReturn( array() );
 
-        $this->assertTrue( HubSyncSetting::is_enabled() );
+        $this->assertFalse( HubSyncSetting::is_enabled() );
     }
 
     /**
-     * A stored off switch turns the Hub sync off, and a stored on switch keeps it on.
+     * A stored on switch turns the Hub sync on, and a stored off switch keeps it off.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_follows_the_stored_value(): void {
-        Functions\when( 'get_option' )->justReturn( array( 'hub' => array( 'send_daily_stats' => false ) ) );
-        $this->assertFalse( HubSyncSetting::is_enabled() );
-
         Functions\when( 'get_option' )->justReturn( array( 'hub' => array( 'send_daily_stats' => true ) ) );
         $this->assertTrue( HubSyncSetting::is_enabled() );
+
+        Functions\when( 'get_option' )->justReturn( array( 'hub' => array( 'send_daily_stats' => false ) ) );
+        $this->assertFalse( HubSyncSetting::is_enabled() );
     }
 
     /**
-     * The schema declares one boolean switch, on by default, with the label the Connect notice names.
+     * The schema declares one boolean switch, off by default, with the label the Connect notice names.
      *
      * @since 1.0.0
      *
@@ -87,6 +87,6 @@ class HubSyncSettingTest extends TestCase {
 
         $this->assertSame( 'Send daily site stats to the Hub', $field['label'] );
         $this->assertSame( 'boolean', $field['type'] );
-        $this->assertTrue( $field['default'] );
+        $this->assertFalse( $field['default'] );
     }
 }

@@ -17,7 +17,7 @@ const { default: AiSettings } = await import('@/js/pages/ai/AiSettings.vue')
 
 const HUB_SCHEMA = {
     fields: {
-        send_daily_stats: { label: 'Send daily site stats to the Hub', help: '', type: 'boolean', default: true },
+        send_daily_stats: { label: 'Send daily site stats to the Hub', help: '', type: 'boolean', default: false },
     },
 }
 
@@ -43,29 +43,30 @@ describe('Hub sync consent', () => {
         vi.clearAllMocks()
     })
 
-    it('says what the daily summary holds, that it has no content and where to turn it off', async () => {
+    it('says connecting sends nothing, what the daily summary holds and where to turn it on', async () => {
         const text = (await mount(HubSyncNote)).textContent
 
-        expect(text).toContain('daily summary to the Statute SEO Hub')
+        expect(text).toContain('Connecting sends nothing to the Statute SEO Hub')
+        expect(text).toContain('daily summary')
         expect(text).toContain('average SEO score')
         expect(text).toContain('no content')
         expect(text).toContain('Send daily site stats to the Hub')
     })
 
-    it('shows the switch on by default and saves it off', async () => {
+    it('shows the switch off by default and saves it on', async () => {
         api.get.mockResolvedValue({ data: { schema: { hub: HUB_SCHEMA }, values: { hub: {} } } })
-        api.post.mockResolvedValue({ data: { settings: { values: { hub: { send_daily_stats: false } } } } })
+        api.post.mockResolvedValue({ data: { settings: { values: { hub: { send_daily_stats: true } } } } })
         const el = await mount(AiSettings, { group: 'hub', title: 'Hub sync' })
 
         const toggle = el.querySelector('[role="switch"]')
         expect(toggle.getAttribute('aria-label')).toBe('Send daily site stats to the Hub')
-        expect(toggle.getAttribute('aria-checked')).toBe('true')
+        expect(toggle.getAttribute('aria-checked')).toBe('false')
 
         toggle.click()
         await nextTick()
         el.querySelector('.ai-settings__head .btn--primary').click()
         await nextTick()
 
-        expect(api.post).toHaveBeenCalledWith('/settings', { settings: { hub: { send_daily_stats: false } } })
+        expect(api.post).toHaveBeenCalledWith('/settings', { settings: { hub: { send_daily_stats: true } } })
     })
 })
