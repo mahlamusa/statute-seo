@@ -67,6 +67,10 @@ class RobotsTxtEditorTest extends TestCase {
             }
         );
         Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+        // Site root without a physical robots.txt.
+        Functions\when( 'get_home_path' )->justReturn( ABSPATH );
+        Functions\when( 'set_url_scheme' )->returnArg();
+        Functions\when( 'wp_normalize_path' )->returnArg();
     }
 
     /**

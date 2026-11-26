@@ -155,8 +155,7 @@ class Admin {
             $dashboard_cap,
             'statute-seo',
             array( $this, 'render_app' ),
-            $this->get_menu_icon(),
-            25
+            $this->get_menu_icon()
         );
 
         add_submenu_page(

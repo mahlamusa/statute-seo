@@ -37,10 +37,12 @@ defined( 'ABSPATH' ) || exit;
  * Statute Cloud is slow, not down, so it returns
  * `cloud_timeout` and does not set the transient; so does a 504 or 524
  * without a coded body on such a call, which is a proxy in front of Statute
- * Cloud giving up while Statute Cloud is still working. Before such a call
- * the PHP time limit is raised to its timeout plus a margin
- * ({@see TimeLimit}), so a host that stops requests after 30 seconds does not
- * stop the request right after the answer arrives. Batch submissions under
+ * Cloud giving up while Statute Cloud is still working. Before a call that
+ * may wait {@see self::LONG_WAIT} seconds or more (AI images, image alt text
+ * batches, batch submissions, Search Console) the PHP time limit is raised
+ * to its timeout plus a margin ({@see TimeLimit}), so a host that stops
+ * requests after 30 seconds does not stop the request right after the
+ * answer arrives. Shorter calls leave the limit alone. Batch submissions under
  * `/v1/jobs/` keep setting it: the cloud may already have charged for the
  * batch, and the flag holds back an immediate second submission. A 5xx that carries a coded error (for example
  * no provider available) means the cloud answered, so it is returned as that
@@ -88,6 +90,19 @@ class ApiClient {
      * @var int
      */
     private const WRITE_TIMEOUT = 10;
+
+    /**
+     * Shortest timeout, in seconds, of a call that raises the PHP time limit.
+     *
+     * Matches the 30 second limit most hosts set: a call that may wait this
+     * long can use up the request on its own. Shorter calls (the default
+     * calls and the writing tickets) leave the limit alone.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const LONG_WAIT = 30;
 
     /**
      * HTTP statuses a proxy in front of Statute Cloud answers when it stops waiting.
@@ -947,8 +962,9 @@ class ApiClient {
      * `cloud_timeout` (504) without the transient: a slow image must not
      * block every other AI button for five minutes. A 504 or 524 without a
      * coded body on such a call is a proxy that stopped waiting, so it
-     * returns `cloud_timeout` too. Before such a call the PHP time limit is
-     * raised to the timeout plus {@see TimeLimit::MARGIN}. A 429 `rate_limited`
+     * returns `cloud_timeout` too. Before a call whose timeout reaches
+     * {@see self::LONG_WAIT} the PHP time limit is raised to the timeout plus
+     * {@see TimeLimit::MARGIN}. A 429 `rate_limited`
      * answer carries `retry_after` when Statute Cloud sends a `Retry-After`
      * header in seconds. A 5xx with a coded error body returns a
      * WP_Error whose code is that error code and does not set the transient,
@@ -1031,8 +1047,8 @@ class ApiClient {
         }
 
         $slow_call = $this->is_slow_call( $url, $timeout );
-        // Every longer call raises the limit, batches too: is_slow_call() only decides how a timeout is reported.
-        if ( $timeout > self::TIMEOUT ) {
+        // Every long wait raises the limit, batches too: is_slow_call() only decides how a timeout is reported.
+        if ( $timeout >= self::LONG_WAIT ) {
             TimeLimit::allow_wait( $timeout );
         }
 

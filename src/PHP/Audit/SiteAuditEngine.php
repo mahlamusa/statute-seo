@@ -639,9 +639,12 @@ class SiteAuditEngine {
      * The plugin's own Sitemap module is authoritative: when enabled it always
      * serves /sitemap_index.xml, so no network probe is needed (and a flaky
      * loopback request must never produce a false "not found" warning). When
-     * the module is off, probe the well-known sitemap endpoints — the plugin's
-     * own URL and WordPress core's — following redirects and treating any
-     * 2xx/3xx response as a sitemap being present.
+     * the module is off, probe the index another SEO plugin usually serves
+     * and, when core sitemaps are on, the index URL core reports, which
+     * follows the permalink structure and any filter on it. Redirects are
+     * followed and a 2xx/3xx XML response counts as a sitemap being present:
+     * with plain permalinks a pretty sitemap address can answer with the
+     * home page.
      *
      * @since 1.0.0
      *
@@ -652,10 +655,12 @@ class SiteAuditEngine {
             return true;
         }
 
-        $candidates = array(
-            home_url( '/sitemap_index.xml' ),
-            home_url( '/wp-sitemap.xml' ),
-        );
+        $candidates = array( home_url( '/sitemap_index.xml' ) );
+
+        $core = wp_sitemaps_get_server();
+        if ( $core->sitemaps_enabled() ) {
+            $candidates[] = $core->index->get_index_url();
+        }
 
         foreach ( $candidates as $url ) {
             $resp = wp_remote_get(
@@ -672,7 +677,9 @@ class SiteAuditEngine {
             }
 
             $code = (int) wp_remote_retrieve_response_code( $resp );
-            if ( $code >= 200 && $code < 400 ) {
+            // A repeated header comes back as an array.
+            $type = implode( ',', (array) wp_remote_retrieve_header( $resp, 'content-type' ) );
+            if ( $code >= 200 && $code < 400 && false !== stripos( $type, 'xml' ) ) {
                 return true;
             }
         }
