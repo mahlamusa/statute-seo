@@ -449,7 +449,7 @@ Source: `src/PHP/Settings.php` schema (line ranges in §3). Labels are the Engli
 | 404 Monitor | exclude_patterns | Exclude patterns | `/wp-admin/`, `/wp-includes/`, `/favicon.ico` |
 | 404 Monitor | log_limit | Maximum log entries | 1000 |
 | Broken Link Detection | enabled | Enable broken link detection | on |
-| Broken Link Detection | check_external | Check external links | on |
+| Broken Link Detection | check_external | Check external links | off |
 | Broken Link Detection | posts_per_batch | Posts scanned per daily batch | 50 |
 | Broken Link Detection | cache_days | URL result cache (days) | 7 |
 | Search Console | cache_duration_hours | Cache duration (hours) | 12 |

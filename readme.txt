@@ -14,7 +14,7 @@ SEO for WordPress: titles, meta, schema, sitemaps, redirects and site audits, wi
 
 Statute SEO controls how every post, page, term and author appears in search and on social networks, scores content against 42 SEO and readability checks, and audits the whole site so you know what to fix next.
 
-Everything works without an account except the optional AI tools, Content AI writing, rank tracking and Search Console reports, which need a free Statute Cloud connection. Without one, the plugin contacts other sites only for IndexNow and external link checks, both off by default, and when the site audit loads images your posts embed from elsewhere (see External services).
+Everything works without an account except the optional AI tools, Content AI writing, rank tracking and Search Console reports, which need a free Statute Cloud connection. Without one, the plugin contacts other sites only for IndexNow and external link checks, both off by default, and when the SEO audit checks images your posts use that are hosted elsewhere (see External services).
 
 Most features are modules in **Statute SEO > Modules** that you can turn on or off.
 
@@ -152,7 +152,7 @@ Nothing is sent to Statute Cloud until you connect the site, and even then the H
 
 * Instant Indexing, off by default: once you turn it on in **Statute SEO > Modules**, it submits the address of each item of a chosen post type that you publish, update or unpublish to IndexNow.
 * Broken link detection checks links to your own site. It checks links to other websites only once you turn on **Check external links** (off by default).
-* The SEO audit and Site Auditor load your own pages and sitemap, and the images your posts embed, which may be hosted on other sites.
+* The SEO audit, when a post is saved and when you run it, loads your own pages and checks the images each post embeds and its social image, which may be hosted on other sites.
 
 See External services below for every remote request, what it sends and when.
 
@@ -219,7 +219,7 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**.
 = Requests to your own site and to linked pages =
 
 * Broken link detection (on by default, in **Statute SEO > Settings**) sends a plain HEAD or GET request, with the user agent "Statute SEO Broken Link Checker", to each link to your own site in your content when a post is saved and in a daily scan. It requests links to other websites only once you turn on **Check external links** (off by default).
-* The SEO audit and Site Auditor load your pages and sitemap, and the images your posts embed, including images hosted on other sites.
+* The SEO audit, when a post is saved and when you run it, loads the post's page from your site and sends a HEAD or GET request to each image the post embeds and to its social image, including images hosted on other sites. The Site Auditor, when you run it, also requests your sitemap address if the Sitemap module is off.
 
 == Development and source code ==
 
