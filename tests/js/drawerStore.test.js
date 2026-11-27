@@ -70,6 +70,19 @@ describe('drawer store refresh', () => {
         expect(store.fields._statute_seo_primary_term_category).toBe(4)
     })
 
+    it('keeps the post type label of an opened post and drops it for the next object', async () => {
+        fetchObject.mockResolvedValueOnce({ fields: {}, type_label: 'Article' })
+        const store = useDrawerStore()
+        await store.openFor(14, 'post')
+
+        expect(store.objectTypeLabel).toBe('Article')
+
+        fetchObject.mockResolvedValueOnce({ fields: {} })
+        await store.openFor(3, 'term')
+
+        expect(store.objectTypeLabel).toBe('')
+    })
+
     it('offers no categories when the response has none', async () => {
         fetchObject.mockResolvedValueOnce({ fields: {} })
         const store = useDrawerStore()

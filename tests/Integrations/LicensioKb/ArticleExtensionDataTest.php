@@ -12,7 +12,6 @@ use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Mockery;
 use StatuteSeo\Admin\PostSeoColumnValues;
-use StatuteSeo\Admin\ScoreChipRenderer;
 use StatuteSeo\Integrations\LicensioKb\ArticleColumns;
 use StatuteSeo\Integrations\LicensioKb\ArticleExtensionData;
 use WP_Post;
@@ -37,15 +36,6 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
     private $values;
 
     /**
-     * Score reader double.
-     *
-     * @since 1.0.0
-     *
-     * @var ScoreChipRenderer|Mockery\MockInterface
-     */
-    private $chip;
-
-    /**
      * IDs passed to each update_meta_cache() call.
      *
      * @since 1.0.0
@@ -64,7 +54,6 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
     protected function setUp(): void {
         parent::setUp();
         $this->values     = Mockery::mock( PostSeoColumnValues::class );
-        $this->chip       = Mockery::mock( ScoreChipRenderer::class );
         $this->meta_reads = array();
 
         Functions\when( 'update_meta_cache' )->alias(
@@ -110,7 +99,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      * @return mixed The filled data.
      */
     private function fill( array $data, array $posts, array $keys ) {
-        return ( new ArticleExtensionData( $this->values, $this->chip ) )->fill( $data, $posts, $keys );
+        return ( new ArticleExtensionData( $this->values ) )->fill( $data, $posts, $keys );
     }
 
     /**
@@ -121,7 +110,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      * @return void
      */
     public function test_registers_the_batch_filter(): void {
-        $data = new ArticleExtensionData( $this->values, $this->chip );
+        $data = new ArticleExtensionData( $this->values );
         Filters\expectAdded( 'licensio_kb_article_extension_data_batch' )->once()->with( array( $data, 'fill' ), 10, 3 );
 
         $data->register_hooks();
@@ -136,8 +125,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      */
     public function test_leaves_the_data_alone_when_no_seo_column_is_shown(): void {
         $data = array( 1 => array( 'acme/x' => array( 'text' => 'x' ) ) );
-        $this->values->shouldNotReceive( 'title', 'description', 'details', 'links' );
-        $this->chip->shouldNotReceive( 'resolve_score' );
+        $this->values->shouldNotReceive( 'title', 'description', 'details', 'links', 'score' );
 
         $this->assertSame( $data, $this->fill( $data, $this->posts( 1, 2 ), array( 'acme/x' ) ) );
         $this->assertSame( array(), $this->meta_reads );
@@ -174,8 +162,9 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
         );
         $this->values->shouldReceive( 'details' )->with( 1 )->once()->andReturn( array( '72', 'Keyword: kb', 'Schema: Article' ) );
         $this->values->shouldReceive( 'details' )->with( 2 )->once()->andReturn( array( 'N/A', 'Keyword: Not Set', 'Schema: None' ) );
+        $this->values->shouldReceive( 'score' )->with( 1 )->andReturn( 72 );
+        $this->values->shouldReceive( 'score' )->with( 2 )->andReturn( null );
         $this->values->shouldNotReceive( 'description', 'links' );
-        $this->chip->shouldNotReceive( 'resolve_score' );
 
         $data = $this->fill(
             array( 1 => array( 'acme/x' => array( 'text' => 'x' ) ) ),
@@ -190,6 +179,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
                     ArticleColumns::TITLE   => array( 'text' => 'Title 1' ),
                     ArticleColumns::DETAILS => array(
                         'lines' => array( '72', 'Keyword: kb', 'Schema: Article' ),
+                        'score' => 72,
                         'text'  => '72 · Keyword: kb · Schema: Article',
                     ),
                 ),
@@ -197,6 +187,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
                     ArticleColumns::TITLE   => array( 'text' => 'Title 2' ),
                     ArticleColumns::DETAILS => array(
                         'lines' => array( 'N/A', 'Keyword: Not Set', 'Schema: None' ),
+                        'score' => null,
                         'text'  => 'N/A · Keyword: Not Set · Schema: None',
                     ),
                 ),
@@ -213,8 +204,8 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      * @return void
      */
     public function test_score_cell_has_the_band_and_the_edit_capability(): void {
-        $this->chip->shouldReceive( 'resolve_score' )->with( 1, 'post' )->andReturn( 92 );
-        $this->chip->shouldReceive( 'resolve_score' )->with( 2, 'post' )->andReturn( null );
+        $this->values->shouldReceive( 'score' )->with( 1 )->andReturn( 92 );
+        $this->values->shouldReceive( 'score' )->with( 2 )->andReturn( null );
 
         $data = $this->fill( array(), $this->posts( 1, 2 ), array( ArticleColumns::SCORE ) );
 
@@ -241,7 +232,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      */
     public function test_score_cell_is_read_only_without_the_optimizer_capability(): void {
         $this->stub_capabilities( false );
-        $this->chip->shouldReceive( 'resolve_score' )->with( 1, 'post' )->andReturn( 92 );
+        $this->values->shouldReceive( 'score' )->with( 1 )->andReturn( 92 );
 
         $data = $this->fill( array(), $this->posts( 1 ), array( ArticleColumns::SCORE ) );
 
@@ -278,14 +269,44 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      * @return void
      */
     public function test_description_and_links_cells(): void {
+        $this->values->shouldReceive( 'description_missing' )->andReturn( false );
         $this->values->shouldReceive( 'description' )->andReturn( 'A description' );
         $this->values->shouldReceive( 'links' )->with( 1 )->andReturn( '3 internal, 1 external' );
         $this->values->shouldReceive( 'links' )->with( 2 )->andReturn( null );
 
         $data = $this->fill( array(), $this->posts( 1, 2 ), array( ArticleColumns::DESC, ArticleColumns::LINKS ) );
 
-        $this->assertSame( array( 'text' => 'A description' ), $data[1][ ArticleColumns::DESC ] );
+        $this->assertSame(
+            array(
+                'text'    => 'A description',
+                'missing' => false,
+            ),
+            $data[1][ ArticleColumns::DESC ]
+        );
         $this->assertSame( array( 'text' => '3 internal, 1 external' ), $data[1][ ArticleColumns::LINKS ] );
         $this->assertSame( array( 'text' => '—' ), $data[2][ ArticleColumns::LINKS ] );
+    }
+
+    /**
+     * An article without a meta description of its own says Missing above the fallback, as the Posts list does.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_description_cell(): void {
+        $this->values->shouldReceive( 'description_missing' )->andReturn( true );
+        $this->values->shouldReceive( 'missing_description_lines' )->andReturn( array( 'Missing', 'Fallback: Coming soon.' ) );
+
+        $data = $this->fill( array(), $this->posts( 1 ), array( ArticleColumns::DESC ) );
+
+        $this->assertSame(
+            array(
+                'text'    => 'Missing · Fallback: Coming soon.',
+                'missing' => true,
+                'lines'   => array( 'Missing', 'Fallback: Coming soon.' ),
+            ),
+            $data[1][ ArticleColumns::DESC ]
+        );
     }
 }

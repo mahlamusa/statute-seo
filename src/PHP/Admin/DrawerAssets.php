@@ -238,7 +238,7 @@ class DrawerAssets {
     }
 
     /**
-     * Return inline CSS for the post-list SEO Score chip.
+     * Return inline CSS for the post-list SEO Score chip and the SEO Desc missing state.
      *
      * Kept inline because the chip markup is server-rendered in
      * {@see \StatuteSeo\Admin\PostListTableColumns::render_score()} and the
@@ -305,6 +305,14 @@ button.statute-seo-score-chip:focus-visible {
     font-size: 11.5px;
     font-weight: 500;
     opacity: 0.92;
+}
+.statute-seo-list-missing {
+    color: #b32d2e;
+    font-weight: 600;
+}
+.statute-seo-list-fallback {
+    color: #646970;
+    font-style: italic;
 }
 CSS;
     }

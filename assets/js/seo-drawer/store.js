@@ -49,6 +49,8 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         // Tab the opener asked for, such as `write` from Elementor's Write with AI; empty for the default.
         requestedTab: '',
         objectLabel: '',
+        // Singular label of the open post's type, such as Page or Article, which the header names the post by.
+        objectTypeLabel: '',
         objectUrl: '',
         fields: EMPTY_FIELDS(),
         /**
@@ -144,6 +146,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
             this.error = ''
             this.requestedTab = tab
             this.activeObject = { id, type }
+            this.objectTypeLabel = ''
             this.dirtyKeys = []
             this.score = null
             this.criteria = {}
@@ -171,6 +174,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.schemaTypesBesideArticle = data && Array.isArray(data.schema_types_beside_article) ? data.schema_types_beside_article : []
                 this.schemaTypesPrintingNothing = data && Array.isArray(data.schema_types_printing_nothing) ? data.schema_types_printing_nothing : []
                 this.objectLabel = data && data.label ? data.label : ''
+                this.objectTypeLabel = type === 'post' && data && data.type_label ? data.type_label : ''
                 this.objectUrl = data && data.url ? data.url : ''
                 this.score = scoreData && typeof scoreData.score === 'number'
                     ? scoreData.score

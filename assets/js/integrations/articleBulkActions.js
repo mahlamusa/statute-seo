@@ -8,6 +8,8 @@
  * The bulk bar stays busy until the dialog is open or the audits are queued,
  * never while the user is still in a dialog. The bulk progress banner
  * refreshes the rows of a bulk run's articles as their new values arrive.
+ * The request carries the article labels, so the audit notice says
+ * Articles rather than posts.
  *
  * @since 1.0.0
  */
@@ -38,12 +40,13 @@ export const HOST_BULK_EVENT = 'statute-seo:bulk'
  *
  * @param {string}   action   `optimize`, `meta` or `audit`.
  * @param {number[]} ids      Selected articles.
+ * @param {{singular: string, plural: string}} labels The article post type's labels.
  * @param {Function} onQueued Called once the work is queued.
  * @param {Window}   [target] Event target the drawer listens on.
  * @returns {Promise<void>} Settles when the drawer's run does.
  */
-export function requestBulk(action, ids, onQueued, target = window) {
-    const detail = { action, ids, onQueued, result: undefined }
+export function requestBulk(action, ids, labels, onQueued, target = window) {
+    const detail = { action, ids, labels, onQueued, result: undefined }
     const event = new CustomEvent(HOST_BULK_EVENT, { detail, cancelable: true })
 
     if (target.dispatchEvent(event)) {
@@ -58,17 +61,18 @@ export function requestBulk(action, ids, onQueued, target = window) {
  *
  * @since 1.0.0
  *
+ * @param {{singular: string, plural: string}} labels The article post type's labels, as PHP localises them.
  * @param {Window} [target] Event target the drawer listens on.
  * @returns {Object<string, {run: function}>} Handlers keyed by bulk action key.
  */
-export function articleBulkActions(target = window) {
+export function articleBulkActions(labels, target = window) {
     const handlers = {}
 
     for (const [key, action] of Object.entries(BULK_ACTIONS)) {
         handlers[key] = {
             run(ids, ctx) {
                 rememberContext(ctx)
-                return requestBulk(action, ids, () => {
+                return requestBulk(action, ids, labels, () => {
                     ctx.clearSelection()
                     return ctx.refresh(ids)
                 }, target)

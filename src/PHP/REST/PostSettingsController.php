@@ -8,6 +8,7 @@ use StatuteSeo\Frontend\SchemaOutput;
 use StatuteSeo\Frontend\TwitterCardType;
 use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Meta\RobotsDirectives;
+use StatuteSeo\Utils\PostTypeLabels;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -98,6 +99,9 @@ class PostSettingsController {
      * Return SEO field values for a single post, plus display label, URL, and
      * the resolved global title/description templates for placeholder display.
      *
+     * `type_label` is the singular label of the post's type, such as Page or
+     * Article, which the drawer header names the post by.
+     *
      * The defaults also carry the site X (Twitter) card type, which the
      * drawer shows as selected while the post has no card type of its own,
      * and the article type the post takes without a schema type of its own,
@@ -142,6 +146,7 @@ class PostSettingsController {
             array(
                 'fields'                        => $fields,
                 'label'                         => $post->post_title,
+                'type_label'                    => PostTypeLabels::singular( $post->post_type ),
                 'url'                           => get_permalink( $post_id ),
                 'defaults'                      => array(
                     '_statute_seo_title'            => TitleTemplate::resolve_title( $post ),

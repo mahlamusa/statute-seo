@@ -10,6 +10,7 @@ namespace StatuteSeo\Admin;
 
 use StatuteSeo\Services\SeoFilterQuery;
 use StatuteSeo\TrackedPostTypes;
+use StatuteSeo\Utils\PostTypeLabels;
 use WP_Query;
 
 defined( 'ABSPATH' ) || exit;
@@ -72,9 +73,8 @@ class PostListFilters {
      */
     private function plural_label(): string {
         global $typenow;
-        $type = get_post_type_object( (string) $typenow );
 
-        return $type ? (string) $type->labels->name : __( 'Posts', 'statute-seo' );
+        return PostTypeLabels::plural( (string) $typenow );
     }
 
     /**

@@ -5,7 +5,9 @@
  * selection, such as the Licensio Knowledge Base Articles app, whose script
  * is a separate bundle and so cannot open the drawer app's dialogs itself.
  * The screen dispatches a cancelable `statute-seo:bulk` event on the window
- * with `{ action, ids, onQueued }`. The drawer app takes it (cancels it) and
+ * with `{ action, ids, labels, onQueued }`, where `labels` holds the
+ * singular and plural labels of the screen's post type, such as Article and
+ * Articles, which the audit notice names the items by. The drawer app takes it (cancels it) and
  * puts a promise on `detail.result`:
  *
  * - `optimize` opens the optimize scope modal, or the Connect dialog, and
@@ -140,22 +142,27 @@ async function meta(ids, onQueued) {
 /**
  * The notice of a queued bulk audit, as the Posts list shows it.
  *
+ * Names the items by the screen's post type labels: the singular label for
+ * one item, the plural label otherwise.
+ *
  * @since 1.0.0
  *
- * @param {number} queued     Posts queued for SEO audit.
- * @param {number} skipped    Posts skipped: not editable by the user, of a type with no SEO audit, or missing.
- * @param {number} [failed=0] Posts of the batches whose request failed.
+ * @param {{singular: string, plural: string}} labels Labels of the screen's post type, such as Article and Articles.
+ * @param {number} queued     Items queued for SEO audit.
+ * @param {number} skipped    Items skipped: not editable by the user, of a type with no SEO audit, or missing.
+ * @param {number} [failed=0] Items of the batches whose request failed.
  * @returns {string} The notice; empty when there is nothing to report.
  */
-export function auditNotice(queued, skipped, failed = 0) {
+export function auditNotice(labels, queued, skipped, failed = 0) {
+    const label = (count) => (1 === count ? labels.singular : labels.plural)
     const parts = []
 
-    /* translators: %d: number of posts queued */
-    if (queued > 0) parts.push(sprintf(_n('%d post queued for SEO audit.', '%d posts queued for SEO audit.', queued, 'statute-seo'), queued))
-    /* translators: %d: number of posts skipped */
-    if (skipped > 0) parts.push(sprintf(_n('%d post skipped: you are not allowed to edit it.', '%d posts skipped: you are not allowed to edit them.', skipped, 'statute-seo'), skipped))
-    /* translators: %d: number of posts whose request failed */
-    if (failed > 0) parts.push(sprintf(_n('%d post could not be queued for SEO audit.', '%d posts could not be queued for SEO audit.', failed, 'statute-seo'), failed))
+    /* translators: 1: number of items queued, 2: post type label for that number, such as Posts or Article. */
+    if (queued > 0) parts.push(sprintf(_n('%1$d %2$s queued for SEO audit.', '%1$d %2$s queued for SEO audit.', queued, 'statute-seo'), queued, label(queued)))
+    /* translators: 1: number of items skipped, 2: post type label for that number, such as Posts or Article. */
+    if (skipped > 0) parts.push(sprintf(_n('%1$d %2$s skipped: you are not allowed to edit it.', '%1$d %2$s skipped: you are not allowed to edit them.', skipped, 'statute-seo'), skipped, label(skipped)))
+    /* translators: 1: number of items whose request failed, 2: post type label for that number, such as Posts or Article. */
+    if (failed > 0) parts.push(sprintf(_n('%1$d %2$s could not be queued for SEO audit.', '%1$d %2$s could not be queued for SEO audit.', failed, 'statute-seo'), failed, label(failed)))
 
     return parts.join(' ')
 }
@@ -191,10 +198,11 @@ function isAuditRefused(error) {
  *
  * @param {number[]} ids      Selected posts.
  * @param {Function} onQueued Called once every batch has run, when at least one post was queued.
+ * @param {{singular: string, plural: string}} labels Labels of the screen's post type, which the notice names the posts by.
  * @returns {Promise<void>} Resolves once every batch has run.
  * @throws {Error} When a batch fails for a reason other than the route's refusal and no post was queued.
  */
-async function audit(ids, onQueued) {
+async function audit(ids, onQueued, labels) {
     let queued = 0
     let skipped = 0
     let failed = 0
@@ -217,7 +225,7 @@ async function audit(ids, onQueued) {
 
     if (firstError && 0 === queued) throw firstError
 
-    const notice = auditNotice(queued, skipped, failed)
+    const notice = auditNotice(labels, queued, skipped, failed)
     if (notice) message[queued > 0 && 0 === failed ? 'success' : 'warning'](notice)
     if (queued > 0) await onQueued()
 }
@@ -246,7 +254,7 @@ export function installHostBulkTrigger(target = window) {
         event.preventDefault()
         const ids = detail.ids.map((id) => parseInt(id, 10)).filter(Boolean)
         const onQueued = 'function' === typeof detail.onQueued ? detail.onQueued : () => {}
-        detail.result = run(ids, onQueued)
+        detail.result = run(ids, onQueued, detail.labels)
     }
 
     target.addEventListener(HOST_BULK_EVENT, listener)

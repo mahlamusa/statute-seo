@@ -11,6 +11,7 @@ namespace StatuteSeo\Integrations\LicensioKb;
 use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Optimize\BulkBannerData;
 use StatuteSeo\Utils\AssetVersion;
+use StatuteSeo\Utils\PostTypeLabels;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -62,6 +63,15 @@ final class LicensioKbAssets {
     public const BULK_OBJECT = 'statuteSeoKbBulk';
 
     /**
+     * Global the article post type's singular and plural labels are localised as.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const LABELS_OBJECT = 'statuteSeoKbArticleLabels';
+
+    /**
      * Built script, relative to the plugin directory.
      *
      * @since 1.0.0
@@ -106,7 +116,8 @@ final class LicensioKbAssets {
      *
      * Nothing loads unless the integration is active, so KB screens stay free
      * of Statute SEO assets when KB articles are not tracked. The Articles app
-     * also gets the bulk progress banner data.
+     * also gets the bulk progress banner data and the article labels its bulk
+     * action notices name the articles by.
      *
      * @since 1.0.0
      *
@@ -126,6 +137,14 @@ final class LicensioKbAssets {
 
         if ( 'articles' === $screen ) {
             wp_localize_script( self::HANDLE, self::BULK_OBJECT, BulkBannerData::for_current_user() );
+            wp_localize_script(
+                self::HANDLE,
+                self::LABELS_OBJECT,
+                array(
+                    'singular' => PostTypeLabels::singular( LicensioKbIntegration::POST_TYPE ),
+                    'plural'   => PostTypeLabels::plural( LicensioKbIntegration::POST_TYPE ),
+                )
+            );
         }
     }
 }

@@ -214,10 +214,11 @@ class PostListTableColumnsTest extends TestCase {
     public function test_details_cell_markup(): void {
         Functions\when( 'get_post_type' )->justReturn( 'post' );
         $this->meta['_statute_seo_score']          = '72';
+        $this->meta['_statute_seo_audit_data']     = '{"score":72}';
         $this->meta['_statute_seo_focus_keywords'] = array( '<b>kb</b>', 'help' );
 
         $this->assertSame(
-            '<div class="statute-seo-list-details">72<br>Keyword: &lt;b&gt;kb&lt;/b&gt;<br>Schema: Article</div>',
+            '<div class="statute-seo-list-details"><span class="statute-seo-list-details__score" data-id="7">72</span><br>Keyword: &lt;b&gt;kb&lt;/b&gt;<br>Schema: Article</div>',
             $this->cell( PostListTableColumns::COL_DETAILS )
         );
     }
@@ -233,8 +234,39 @@ class PostListTableColumnsTest extends TestCase {
         Functions\when( 'get_post_type' )->justReturn( 'post' );
 
         $this->assertSame(
-            '<div class="statute-seo-list-details">N/A<br>Keyword: Not Set<br>Schema: Article</div>',
+            '<div class="statute-seo-list-details"><span class="statute-seo-list-details__score" data-id="7">N/A</span><br>Keyword: Not Set<br>Schema: Article</div>',
             $this->cell( PostListTableColumns::COL_DETAILS )
+        );
+    }
+
+    /**
+     * A stored score without its audit gives the chip no score, so the details
+     * cell shows none either, and the hydration fills both.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_details_cell_agrees_with_the_score_chip(): void {
+        Functions\when( 'get_post_type' )->justReturn( 'post' );
+        Functions\when( 'current_user_can' )->justReturn( true );
+        $this->meta['_statute_seo_score'] = '72';
+
+        $this->assertStringContainsString( 'data-needs-hydration="1"', $this->cell( PostListTableColumns::COL_SCORE ) );
+        $this->assertStringContainsString( 'data-id="7">N/A</span>', $this->cell( PostListTableColumns::COL_DETAILS ) );
+    }
+
+    /**
+     * Without a meta description of its own the cell says Missing above the fallback the page prints.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_description_shows_missing_above_the_fallback(): void {
+        $this->assertSame(
+            '<span class="statute-seo-list-missing">Missing</span><br><span class="statute-seo-list-fallback">Fallback: The post excerpt.</span>',
+            $this->cell( PostListTableColumns::COL_DESC )
         );
     }
 }

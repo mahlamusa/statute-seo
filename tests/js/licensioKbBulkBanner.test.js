@@ -103,7 +103,7 @@ describe('row refresh', () => {
         target.addEventListener('statute-seo:bulk', (event) => {
             event.preventDefault()
         })
-        await articleBulkActions(target)['statute-seo/meta'].run([4], fromRun)
+        await articleBulkActions({ singular: 'Article', plural: 'Articles' }, target)['statute-seo/meta'].run([4], fromRun)
 
         refreshRows([4, 5])
 

@@ -27,9 +27,16 @@ function drawer(target, result) {
     return seen
 }
 
+/**
+ * Labels of the article post type, as PHP localises them.
+ *
+ * @since 1.0.0
+ */
+const ARTICLES = Object.freeze({ singular: 'Article', plural: 'Articles' })
+
 describe('articleBulkActions', () => {
     it('has a handler for each declared bulk action', () => {
-        const handlers = articleBulkActions(new EventTarget())
+        const handlers = articleBulkActions(ARTICLES, new EventTarget())
 
         expect(Object.keys(handlers)).toEqual(['statute-seo/optimize', 'statute-seo/meta', 'statute-seo/audit'])
         expect(Object.values(BULK_ACTIONS)).toEqual(['optimize', 'meta', 'audit'])
@@ -41,10 +48,11 @@ describe('articleBulkActions', () => {
         const ctx = { refresh: vi.fn().mockResolvedValue(undefined), clearSelection: vi.fn() }
 
         for (const [key, action] of Object.entries(BULK_ACTIONS)) {
-            await articleBulkActions(target)[key].run([4, 9], ctx)
+            await articleBulkActions(ARTICLES, target)[key].run([4, 9], ctx)
             const detail = seen.at(-1)
             expect(detail.action).toBe(action)
             expect(detail.ids).toEqual([4, 9])
+            expect(detail.labels).toBe(ARTICLES)
             expect(ctx.refresh).not.toHaveBeenCalled()
 
             await detail.onQueued()
@@ -62,10 +70,10 @@ describe('requestBulk', () => {
         const target = new EventTarget()
         drawer(target, Promise.reject(new Error('Batch failed')))
 
-        await expect(requestBulk('audit', [1], vi.fn(), target)).rejects.toThrow('Batch failed')
+        await expect(requestBulk('audit', [1], ARTICLES, vi.fn(), target)).rejects.toThrow('Batch failed')
     })
 
     it('rejects when no drawer takes the request, so the bulk bar never stays busy', async () => {
-        await expect(requestBulk('audit', [1], vi.fn(), new EventTarget())).rejects.toThrow('not loaded')
+        await expect(requestBulk('audit', [1], ARTICLES, vi.fn(), new EventTarget())).rejects.toThrow('not loaded')
     })
 })

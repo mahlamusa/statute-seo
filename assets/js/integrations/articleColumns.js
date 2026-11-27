@@ -8,8 +8,10 @@
  * for its article; the first cell rendered starts refreshing the saved row
  * after each drawer save. Articles without a stored score get it from the
  * lazy checks endpoint the Posts list uses, in one request per render
- * cycle. Row data is user content, so every value goes in as text, never as
- * markup.
+ * cycle, and the SEO Details score line gets the same answer as the chip.
+ * An article with no meta description of its own shows Missing above the
+ * fallback its page prints, as on the Posts list. Row data is user content,
+ * so every value goes in as text, never as markup.
  *
  * @since 1.0.0
  */
@@ -164,6 +166,40 @@ export function detailsBlock(lines) {
 }
 
 /**
+ * Build the SEO Desc of an article with no meta description of its own.
+ *
+ * The Missing line, then the fallback line when the page prints one, styled
+ * as the Posts list styles them.
+ *
+ * @since 1.0.0
+ *
+ * @param {string[]} lines The Missing line and the optional fallback line.
+ * @returns {DocumentFragment} The cell content.
+ */
+export function missingDescription(lines) {
+    const fragment = document.createDocumentFragment()
+    fragment.appendChild(element('span', 'statute-seo-list-missing', String(lines[0] ?? '')))
+    if (undefined !== lines[1]) {
+        fragment.appendChild(document.createElement('br'))
+        fragment.appendChild(element('span', 'statute-seo-list-fallback', String(lines[1])))
+    }
+    return fragment
+}
+
+/**
+ * The SEO Details lines with a score in the first line.
+ *
+ * @since 1.0.0
+ *
+ * @param {string[]} lines The lines PHP sent.
+ * @param {number|null|undefined} score A hydrated score, or none.
+ * @returns {string[]} The lines, with the score in front when there is one.
+ */
+function detailsWithScore(lines, score) {
+    return Number.isInteger(score) ? [String(score), ...lines.slice(1)] : lines
+}
+
+/**
  * The score cell data of a lazy checks summary.
  *
  * @since 1.0.0
@@ -213,8 +249,9 @@ async function fetchSummaries(ids) {
  * an unmounting cell never stops it.
  *
  * A score cell without a score is filled in from the lazy checks endpoint,
- * as on the Posts list: the cells rendered in one cycle go in one request
- * (chunked at HYDRATE_BATCH). Each article is asked for once per page, and
+ * as on the Posts list, and so is the score line of an SEO Details cell
+ * without a score, whether or not the score column is shown: the cells
+ * rendered in one cycle go in one request (chunked at HYDRATE_BATCH). Each article is asked for once per page, and
  * the answer is reused when its row renders again, so a score that stays
  * empty or a refused request never asks again. A drawer save drops the
  * saved article's answer before its row refreshes, so the refreshed row
@@ -279,9 +316,9 @@ export function articleColumns(target = window) {
             batch.forEach((id) => {
                 const summary = summaries[id] || null
                 answers.set(id, summary)
-                const cells = waiting.get(id) || new Set()
+                const fills = waiting.get(id) || new Set()
                 waiting.delete(id)
-                if (summary) cells.forEach((el) => el.replaceChildren(scoreChip(id, summaryCell(summary), target)))
+                if (summary) fills.forEach((fill) => fill(summary))
             })
         }
     }
@@ -290,18 +327,18 @@ export function articleColumns(target = window) {
      * Wait for an article's score, asking for it in this cycle's request.
      *
      * @param {number} id Article ID.
-     * @param {HTMLElement} el The cell.
+     * @param {function(Object): void} fill Fills the cell from the summary.
      * @returns {function} Stops waiting.
      */
-    const awaitScore = (id, el) => {
+    const awaitScore = (id, fill) => {
         if (!waiting.has(id)) {
             waiting.set(id, new Set())
             queued.push(id)
             if (1 === queued.length) Promise.resolve().then(hydrate)
         }
-        waiting.get(id).add(el)
+        waiting.get(id).add(fill)
 
-        return () => waiting.get(id)?.delete(el)
+        return () => waiting.get(id)?.delete(fill)
     }
 
     /**
@@ -330,20 +367,42 @@ export function articleColumns(target = window) {
                 const answer = answers.get(row.id)
                 el.appendChild(scoreChip(row.id, answer ? summaryCell(answer) : data, target))
 
-                return answers.has(row.id) ? undefined : awaitScore(row.id, el)
+                return answers.has(row.id)
+                    ? undefined
+                    : awaitScore(row.id, (summary) => el.replaceChildren(scoreChip(row.id, summaryCell(summary), target)))
             },
         },
         [COLUMN_KEYS.title]: textColumn(COLUMN_KEYS.title),
-        [COLUMN_KEYS.desc]: textColumn(COLUMN_KEYS.desc),
+        [COLUMN_KEYS.desc]: {
+            render(el, row, ctx) {
+                wire(ctx)
+                const data = cell(row, COLUMN_KEYS.desc)
+                if (data.missing && Array.isArray(data.lines)) {
+                    el.appendChild(missingDescription(data.lines))
+                } else {
+                    el.textContent = String(data.text ?? '')
+                }
+            },
+        },
         [COLUMN_KEYS.details]: {
             render(el, row, ctx) {
                 wire(ctx)
                 const data = cell(row, COLUMN_KEYS.details)
-                if (Array.isArray(data.lines)) {
-                    el.appendChild(detailsBlock(data.lines))
-                } else {
+                if (!Array.isArray(data.lines)) {
                     el.textContent = String(data.text ?? '')
+                    return undefined
                 }
+                if (Number.isInteger(data.score)) {
+                    el.appendChild(detailsBlock(data.lines))
+                    return undefined
+                }
+
+                const answer = answers.get(row.id)
+                el.appendChild(detailsBlock(detailsWithScore(data.lines, answer && answer.score)))
+
+                return answers.has(row.id)
+                    ? undefined
+                    : awaitScore(row.id, (summary) => el.replaceChildren(detailsBlock(detailsWithScore(data.lines, summary.score))))
             },
         },
         [COLUMN_KEYS.links]: textColumn(COLUMN_KEYS.links),

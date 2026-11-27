@@ -488,13 +488,15 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
-     * The audit notice shows the queued and skipped counts, and warns when nothing was queued.
+     * The audit notice names the listed items by their post type's labels.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_audit_notice_reports_skipped_posts(): void {
+    public function test_audit_notice_names_the_items_by_the_post_type_labels(): void {
+        global $typenow;
+        $typenow = 'licensio_article'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The listed post type of the screen under test.
         Functions\when( '_n' )->alias(
             static function ( $single, $plural, $number ) {
                 return 1 === $number ? $single : $plural;
@@ -505,21 +507,30 @@ class BulkActionsTest extends TestCase {
                 return abs( (int) $value );
             }
         );
+        Functions\expect( 'get_post_type_object' )->with( 'licensio_article' )->andReturn(
+            (object) array(
+                'labels' => (object) array(
+                    'singular_name' => 'Article',
+                    'name'          => 'Articles',
+                ),
+            )
+        );
 
         $_GET['statute_seo_audited']       = '2';
         $_GET['statute_seo_audit_skipped'] = '1';
         $html                              = $this->render( array() );
 
         $this->assertStringContainsString( 'notice-success', $html );
-        $this->assertStringContainsString( '2 posts queued for SEO audit. 1 post skipped: you are not allowed to edit it.', $html );
+        $this->assertStringContainsString( '2 Articles queued for SEO audit. 1 Article skipped: you are not allowed to edit it.', $html );
 
         $_GET['statute_seo_audited']       = '0';
         $_GET['statute_seo_audit_skipped'] = '3';
         $html                              = $this->render( array() );
         unset( $_GET['statute_seo_audited'], $_GET['statute_seo_audit_skipped'] );
+        $typenow = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset the screen under test.
 
         $this->assertStringContainsString( 'notice-warning', $html );
-        $this->assertStringContainsString( '3 posts skipped: you are not allowed to edit them.', $html );
+        $this->assertStringContainsString( '3 Articles skipped: you are not allowed to edit them.', $html );
         $this->assertStringNotContainsString( 'queued', $html );
     }
 }

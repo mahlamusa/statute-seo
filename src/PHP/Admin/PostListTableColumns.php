@@ -151,6 +151,9 @@ class PostListTableColumns {
      *
      * The trigger button for opening the drawer lives in the SEO Score column
      * (see {@see self::render_score()}); this cell stays informational only.
+     * The score line is marked with the post ID, so the lazy score hydration
+     * that fills the chip of an unscored post fills this line with the same
+     * score.
      *
      * @since 1.0.0
      *
@@ -159,8 +162,12 @@ class PostListTableColumns {
      * @return void
      */
     private function render_details( int $post_id ): void {
+        $lines = array_map( 'esc_html', $this->values->details( $post_id ) );
+
+        $lines[0] = sprintf( '<span class="statute-seo-list-details__score" data-id="%1$d">%2$s</span>', $post_id, $lines[0] );
+
         echo '<div class="statute-seo-list-details">';
-        echo implode( '<br>', array_map( 'esc_html', $this->values->details( $post_id ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each line is escaped by esc_html.
+        echo implode( '<br>', $lines ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each line is escaped by esc_html.
         echo '</div>';
     }
 
@@ -191,7 +198,9 @@ class PostListTableColumns {
     /**
      * Output SEO Description cell: custom description or global template fallback, truncated.
      *
-     * Template variables in a custom description are resolved as well.
+     * Template variables in a custom description are resolved as well. A post
+     * with no meta description of its own shows Missing, as the Missing meta
+     * description filter counts it, above the fallback text its page prints.
      *
      * @since 1.0.0
      *
@@ -208,7 +217,17 @@ class PostListTableColumns {
         if ( ! $post ) {
             return;
         }
-        echo esc_html( $this->values->description( $post ) );
+        if ( ! $this->values->description_missing( $post ) ) {
+            echo esc_html( $this->values->description( $post ) );
+            return;
+        }
+
+        $lines = $this->values->missing_description_lines( $post );
+
+        echo '<span class="statute-seo-list-missing">' . esc_html( $lines[0] ) . '</span>';
+        if ( isset( $lines[1] ) ) {
+            echo '<br><span class="statute-seo-list-fallback">' . esc_html( $lines[1] ) . '</span>';
+        }
     }
 
     /**

@@ -135,6 +135,7 @@ import { configureMessage } from '@/js/lib/configureMessage'
 import { useDrawerStore } from './store'
 import { OBJECT_TYPES } from './constants'
 import { drawerTabs } from './drawerTabs'
+import { objectKicker as buildObjectKicker } from './objectKicker'
 import { scoreBand } from '@/js/lib/scoreBands'
 import Ring    from '@/js/components/ui/Ring.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
@@ -173,18 +174,12 @@ const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
 
 const visibleTabs = computed(() => drawerTabs(store.activeObject?.type, canWrite))
 
-// Build the kicker line ("Post · post #123" etc.).
-const objectKicker = computed(() => {
-    const type = store.activeObject?.type || ''
-    const id   = store.activeObject?.id   || ''
-    const typeLabel = {
-        [OBJECT_TYPES.POST]: __( 'Post', 'statute-seo' ),
-        [OBJECT_TYPES.TERM]: __( 'Term', 'statute-seo' ),
-        [OBJECT_TYPES.USER]: __( 'User', 'statute-seo' ),
-    }[type] || ''
-    /* translators: 1: object type label (Post/Term/User) 2: object ID number */
-    return typeLabel ? `${typeLabel} · #${id}` : `#${id}`
-})
+// Build the kicker line ("Article · #123", "Term · #5" etc.).
+const objectKicker = computed(() => buildObjectKicker(
+    store.activeObject?.type || '',
+    store.activeObject?.id || '',
+    store.objectTypeLabel
+))
 
 // Score — read the audit-computed score the store fetched alongside the
 // editable fields. `null` means we don't have a score yet (still loading,

@@ -24,6 +24,20 @@ const { requestBulk } = await import('@/js/integrations/articleBulkActions')
 let stop = () => {}
 
 /**
+ * Labels of the listed post type, as a screen sends them.
+ *
+ * @since 1.0.0
+ */
+const POSTS = Object.freeze({ singular: 'post', plural: 'posts' })
+
+/**
+ * Labels of the Licensio Knowledge Base article post type.
+ *
+ * @since 1.0.0
+ */
+const ARTICLES = Object.freeze({ singular: 'Article', plural: 'Articles' })
+
+/**
  * Put the shared cloud context in a state.
  *
  * @since 1.0.0
@@ -76,7 +90,7 @@ describe('optimize', () => {
         const onQueued = vi.fn()
         api.bulkOptimizePosts.mockResolvedValue({ queued: 2, skipped: 1 })
 
-        await requestBulk('optimize', [4, 9, 12], onQueued)
+        await requestBulk('optimize', [4, 9, 12], POSTS, onQueued)
 
         expect(useOptimizeScope().open).toBe(true)
         expect(useOptimizeScope().bulk).toBe(true)
@@ -97,7 +111,7 @@ describe('optimize', () => {
         window.addEventListener(STARTED_EVENT, started)
         api.bulkOptimizePosts.mockResolvedValueOnce({ queued: 2 })
 
-        await requestBulk('optimize', [4, 9], vi.fn())
+        await requestBulk('optimize', [4, 9], POSTS, vi.fn())
         expect(started).not.toHaveBeenCalled()
         await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
 
@@ -112,7 +126,7 @@ describe('optimize', () => {
         window.addEventListener(STARTED_EVENT, started)
         api.bulkOptimizePosts.mockResolvedValueOnce({ queued: 0, skipped: 2 })
 
-        await requestBulk('optimize', [4, 9], vi.fn())
+        await requestBulk('optimize', [4, 9], POSTS, vi.fn())
         await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
 
         expect(started).not.toHaveBeenCalled()
@@ -124,7 +138,7 @@ describe('optimize', () => {
         cloudState({ connected: false })
         const onQueued = vi.fn()
 
-        await requestBulk('optimize', [4], onQueued)
+        await requestBulk('optimize', [4], POSTS, onQueued)
 
         expect(useOptimizeScope().open).toBe(false)
         expect(useCloudDialogs().dialog).toBe('connect')
@@ -138,7 +152,7 @@ describe('meta', () => {
         cloudState({})
         const onQueued = vi.fn()
 
-        await requestBulk('meta', [3, '5'], onQueued)
+        await requestBulk('meta', [3, '5'], POSTS, onQueued)
 
         expect(useBulkMetaDialog().view).toBe('generate')
         expect(useBulkMetaDialog().postIds).toEqual([3, 5])
@@ -157,7 +171,7 @@ describe('meta', () => {
         cloudState({})
         const onQueued = vi.fn()
 
-        await requestBulk('meta', [3], onQueued)
+        await requestBulk('meta', [3], POSTS, onQueued)
         closeBulkMetaDialog()
         await nextTick()
         window.dispatchEvent(new CustomEvent(STARTED_EVENT))
@@ -171,7 +185,7 @@ describe('meta', () => {
         cloudState({ connected: false })
         const onQueued = vi.fn()
 
-        await requestBulk('meta', [3], onQueued)
+        await requestBulk('meta', [3], POSTS, onQueued)
 
         expect(useBulkMetaDialog().view).toBe('')
         expect(useCloudDialogs().dialog).toBe('connect')
@@ -186,7 +200,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockImplementation(async (batch) => ({ queued: batch.length, skipped: 0 }))
         const onQueued = vi.fn()
 
-        await requestBulk('audit', ids, onQueued)
+        await requestBulk('audit', ids, POSTS, onQueued)
 
         expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
         expect(api.bulkAuditPosts.mock.calls[0][0]).toHaveLength(AUDIT_BATCH)
@@ -200,7 +214,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockRejectedValue(new Error('Forbidden'))
         const onQueued = vi.fn()
 
-        await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Forbidden')
+        await expect(requestBulk('audit', [1], POSTS, onQueued)).rejects.toThrow('Forbidden')
         expect(onQueued).not.toHaveBeenCalled()
     })
 
@@ -214,7 +228,7 @@ describe('audit', () => {
             .mockImplementationOnce(async (batch) => ({ queued: batch.length, skipped: 0 }))
         const onQueued = vi.fn()
 
-        await requestBulk('audit', ids, onQueued)
+        await requestBulk('audit', ids, POSTS, onQueued)
 
         expect(api.bulkAuditPosts).toHaveBeenCalledTimes(3)
         expect(message.success).not.toHaveBeenCalled()
@@ -228,7 +242,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockRejectedValueOnce(new Error('First')).mockRejectedValueOnce(new Error('Second'))
         const onQueued = vi.fn()
 
-        await expect(requestBulk('audit', ids, onQueued)).rejects.toThrow('First')
+        await expect(requestBulk('audit', ids, POSTS, onQueued)).rejects.toThrow('First')
         expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
         expect(message.warning).not.toHaveBeenCalled()
         expect(onQueued).not.toHaveBeenCalled()
@@ -239,10 +253,19 @@ describe('audit', () => {
         api.bulkAuditPosts.mockResolvedValue({ queued: 2, skipped: 1 })
         const onQueued = vi.fn()
 
-        await requestBulk('audit', [1, 2, 3], onQueued)
+        await requestBulk('audit', [1, 2, 3], POSTS, onQueued)
 
         expect(message.success).toHaveBeenCalledWith('2 posts queued for SEO audit. 1 post skipped: you are not allowed to edit it.')
         expect(onQueued).toHaveBeenCalledTimes(1)
+    })
+
+    it('names the items by the labels the screen sends, such as Articles', async () => {
+        install()
+        api.bulkAuditPosts.mockResolvedValue({ queued: 3, skipped: 1 })
+
+        await requestBulk('audit', [1, 2, 3, 4], ARTICLES, vi.fn())
+
+        expect(message.success).toHaveBeenCalledWith('3 Articles queued for SEO audit. 1 Article skipped: you are not allowed to edit it.')
     })
 
     it('counts a refused batch as skipped and still runs the other batches', async () => {
@@ -252,7 +275,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockRejectedValueOnce(forbidden).mockResolvedValueOnce({ queued: 2, skipped: 1 })
         const onQueued = vi.fn()
 
-        await requestBulk('audit', ids, onQueued)
+        await requestBulk('audit', ids, POSTS, onQueued)
 
         expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
         expect(message.success).toHaveBeenCalledWith(`2 posts queued for SEO audit. ${AUDIT_BATCH + 1} posts skipped: you are not allowed to edit them.`)
@@ -265,7 +288,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Not allowed'), { status: 403, payload: { code: 'rest_forbidden' } }))
         const onQueued = vi.fn()
 
-        await requestBulk('audit', ids, onQueued)
+        await requestBulk('audit', ids, POSTS, onQueued)
 
         expect(api.bulkAuditPosts).toHaveBeenCalledTimes(2)
         expect(message.success).not.toHaveBeenCalled()
@@ -278,7 +301,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Logged out'), { status: 401 }))
         const onQueued = vi.fn()
 
-        await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Logged out')
+        await expect(requestBulk('audit', [1], POSTS, onQueued)).rejects.toThrow('Logged out')
         expect(onQueued).not.toHaveBeenCalled()
     })
 
@@ -287,7 +310,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockRejectedValue(Object.assign(new Error('Cookie check failed'), { status: 403, payload: { code: 'rest_cookie_invalid_nonce' } }))
         const onQueued = vi.fn()
 
-        await expect(requestBulk('audit', [1], onQueued)).rejects.toThrow('Cookie check failed')
+        await expect(requestBulk('audit', [1], POSTS, onQueued)).rejects.toThrow('Cookie check failed')
         expect(message.warning).not.toHaveBeenCalled()
         expect(onQueued).not.toHaveBeenCalled()
     })
@@ -297,7 +320,7 @@ describe('audit', () => {
         api.bulkAuditPosts.mockResolvedValue({ queued: 0, skipped: 2 })
         const onQueued = vi.fn()
 
-        await requestBulk('audit', [1, 2], onQueued)
+        await requestBulk('audit', [1, 2], POSTS, onQueued)
 
         expect(message.success).not.toHaveBeenCalled()
         expect(message.warning).toHaveBeenCalledWith('2 posts skipped: you are not allowed to edit them.')
@@ -307,16 +330,21 @@ describe('audit', () => {
 
 describe('auditNotice', () => {
     it('is empty when there is nothing to report', () => {
-        expect(auditNotice(0, 0)).toBe('')
+        expect(auditNotice(POSTS, 0, 0)).toBe('')
     })
 
     it('says how many were queued and how many were skipped', () => {
-        expect(auditNotice(1, 0)).toBe('1 post queued for SEO audit.')
-        expect(auditNotice(3, 2)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them.')
+        expect(auditNotice(POSTS, 1, 0)).toBe('1 post queued for SEO audit.')
+        expect(auditNotice(POSTS, 3, 2)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them.')
+    })
+
+    it('names the items by the screen post type labels, singular for one', () => {
+        expect(auditNotice(ARTICLES, 3, 1, 1)).toBe('3 Articles queued for SEO audit. 1 Article skipped: you are not allowed to edit it. 1 Article could not be queued for SEO audit.')
+        expect(auditNotice(ARTICLES, 1, 2)).toBe('1 Article queued for SEO audit. 2 Articles skipped: you are not allowed to edit them.')
     })
 
     it('says how many could not be queued', () => {
-        expect(auditNotice(3, 2, 1)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them. 1 post could not be queued for SEO audit.')
+        expect(auditNotice(POSTS, 3, 2, 1)).toBe('3 posts queued for SEO audit. 2 posts skipped: you are not allowed to edit them. 1 post could not be queued for SEO audit.')
     })
 })
 

@@ -16,6 +16,7 @@ use StatuteSeo\Services\BulkAuditService;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\TrackedPostTypes;
+use StatuteSeo\Utils\PostTypeLabels;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -378,6 +379,9 @@ class BulkActions {
     /**
      * Display admin notice after bulk action processing.
      *
+     * The audit notice names the listed items by their post type's labels,
+     * so the Pages list says Pages and the Articles list says Articles.
+     *
      * @since 1.0.0
      *
      * @return void
@@ -394,19 +398,24 @@ class BulkActions {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- See above; value is sanitized via absint() and escaped via esc_html() at render.
         $skipped = isset( $_GET['statute_seo_audit_skipped'] ) ? absint( $_GET['statute_seo_audit_skipped'] ) : 0;
 
+        global $typenow;
+        $post_type = (string) $typenow;
+
         $parts = array();
         if ( $count > 0 ) {
             $parts[] = sprintf(
-                /* translators: %d: number of posts queued */
-                _n( '%d post queued for SEO audit.', '%d posts queued for SEO audit.', $count, 'statute-seo' ),
-                $count
+                /* translators: 1: number of items queued, 2: post type label for that number, such as Posts or Article. */
+                _n( '%1$d %2$s queued for SEO audit.', '%1$d %2$s queued for SEO audit.', $count, 'statute-seo' ),
+                $count,
+                PostTypeLabels::for_count( $post_type, $count )
             );
         }
         if ( $skipped > 0 ) {
             $parts[] = sprintf(
-                /* translators: %d: number of posts skipped */
-                _n( '%d post skipped: you are not allowed to edit it.', '%d posts skipped: you are not allowed to edit them.', $skipped, 'statute-seo' ),
-                $skipped
+                /* translators: 1: number of items skipped, 2: post type label for that number, such as Posts or Article. */
+                _n( '%1$d %2$s skipped: you are not allowed to edit it.', '%1$d %2$s skipped: you are not allowed to edit them.', $skipped, 'statute-seo' ),
+                $skipped,
+                PostTypeLabels::for_count( $post_type, $skipped )
             );
         }
         if ( ! $parts ) {
