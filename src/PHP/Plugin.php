@@ -26,7 +26,6 @@ use StatuteSeo\Admin\PostListFilters;
 use StatuteSeo\Admin\GscOAuthReturn;
 use StatuteSeo\Admin\PostListTableColumns;
 use StatuteSeo\Admin\PostSeoColumnValues;
-use StatuteSeo\Admin\ScoreChipRenderer;
 use StatuteSeo\Admin\ProductSchemaFields;
 use StatuteSeo\Admin\TermListTableColumns;
 use StatuteSeo\Admin\UserListTableColumns;
@@ -283,7 +282,7 @@ class Plugin {
 
         // Licensio Knowledge Base apps. KB fires its registry hook on REST requests too, so this runs outside admin.
         ( new LicensioKbIntegration() )->register_hooks();
-        ( new ArticleExtensionData( new PostSeoColumnValues(), new ScoreChipRenderer() ) )->register_hooks();
+        ( new ArticleExtensionData( new PostSeoColumnValues() ) )->register_hooks();
         ( new ArticleScoreSort() )->register_hooks();
         ( new ArticleSeoFilter() )->register_hooks();
         ( new TermExtensionData() )->register_hooks();

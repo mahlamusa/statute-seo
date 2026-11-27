@@ -3,7 +3,8 @@
  *
  * Registers the Statute SEO handlers on each KB app screen: the SEO column
  * cells, the SEO bulk actions and the Edit SEO row action of the Articles
- * app. The other definitions stay empty.
+ * app. The other definitions stay empty. The bulk actions name the articles
+ * by the labels PHP localises as `statuteSeoKbArticleLabels`.
  *
  * @since 1.0.0
  */
@@ -34,7 +35,7 @@ export function registerExtensions(registry) {
         const articles = 'articles' === screen
         registry.register(screen, {
             columns: articles ? articleColumns() : {},
-            bulkActions: articles ? articleBulkActions() : {},
+            bulkActions: articles ? articleBulkActions(window.statuteSeoKbArticleLabels) : {},
             rowActions: articles ? articleRowActions() : {},
         })
     }

@@ -79,6 +79,16 @@ class PostSettingsSchemaPayloadTest extends TestCase {
         Functions\when( 'get_post_meta' )->justReturn( '' );
         Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
         Functions\when( 'get_permalink' )->justReturn( 'https://example.test/hello/' );
+        Functions\when( 'get_post_type_object' )->alias(
+            static function ( $type ) {
+                $singular = array(
+                    LicensioKb::POST_TYPE => 'Article',
+                    'page'                => 'Page',
+                );
+
+                return (object) array( 'labels' => (object) array( 'singular_name' => $singular[ $type ] ?? 'Post' ) );
+            }
+        );
         Functions\when( 'is_object_in_taxonomy' )->justReturn( false );
         // The complex type builders run to find the types that print nothing.
         Functions\when( 'sanitize_text_field' )->returnArg();
@@ -197,6 +207,20 @@ class PostSettingsSchemaPayloadTest extends TestCase {
         $this->assertContains( 'FAQ', $types );
         $this->assertNotContains( 'Course', $types );
         $this->assertNotContains( 'Recipe', $types );
+    }
+
+    /**
+     * The payload names the post by its post type's singular label, which the drawer header shows.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_payload_carries_the_post_type_label(): void {
+        $this->assertSame( 'Article', $this->payload( LicensioKb::POST_TYPE, true )['type_label'] );
     }
 
     /**

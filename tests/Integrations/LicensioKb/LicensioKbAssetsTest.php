@@ -227,6 +227,54 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
                     'reviewWaiting' => false,
                 )
             );
+        Functions\expect( 'wp_localize_script' )->once()->with( LicensioKbAssets::HANDLE, LicensioKbAssets::LABELS_OBJECT, Mockery::any() );
+        Functions\when( 'get_post_type_object' )->justReturn( null );
+
+        $this->assets()->enqueue( 'articles' );
+    }
+
+    /**
+     * The Articles app gets the article post type's labels, which its bulk
+     * action notices name the articles by.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_articles_app_gets_the_article_labels(): void {
+        $this->define_api();
+        $this->built();
+        $this->track( array( 'post', LicensioKbIntegration::POST_TYPE ) );
+        $this->drawer->shouldReceive( 'enqueue' )->once();
+        Functions\when( 'wp_enqueue_script' )->justReturn( true );
+        Functions\when( 'wp_set_script_translations' )->justReturn( true );
+        Functions\when( 'rest_url' )->returnArg();
+        Functions\when( 'wp_create_nonce' )->justReturn( 'nonce-1' );
+        Functions\when( 'get_current_user_id' )->justReturn( 3 );
+        Functions\when( 'get_transient' )->justReturn( array() );
+        Functions\when( 'current_user_can' )->justReturn( false );
+        Functions\expect( 'get_post_type_object' )->with( LicensioKbIntegration::POST_TYPE )->andReturn(
+            (object) array(
+                'labels' => (object) array(
+                    'singular_name' => 'Article',
+                    'name'          => 'Articles',
+                ),
+            )
+        );
+        Functions\expect( 'wp_localize_script' )->once()->with( LicensioKbAssets::HANDLE, LicensioKbAssets::BULK_OBJECT, Mockery::any() );
+        Functions\expect( 'wp_localize_script' )
+            ->once()
+            ->with(
+                LicensioKbAssets::HANDLE,
+                LicensioKbAssets::LABELS_OBJECT,
+                array(
+                    'singular' => 'Article',
+                    'plural'   => 'Articles',
+                )
+            );
 
         $this->assets()->enqueue( 'articles' );
     }

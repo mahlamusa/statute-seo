@@ -5,7 +5,9 @@
  *
  *   1. Find every `.statute-seo-page-score[data-needs-hydration="1"]` placeholder.
  *   2. Batch their data-id values into a single POST to /statute-seo/v1/checks/page.
- *   3. Rebuild the ScoreChipRenderer chip markup in place per response row.
+ *   3. Rebuild the ScoreChipRenderer chip markup in place per response row,
+ *      and write the same score into the row's SEO Details score line, so
+ *      the two columns never disagree.
  *
  * The chip markup mirrors src/PHP/Admin/ScoreChipRenderer.php so the existing
  * `.statute-seo-trigger` drawer listener keeps working on hydrated cells.
@@ -130,6 +132,25 @@ function applySummaries(summaries, placeholders) {
             node.innerHTML = html;
             node.setAttribute('data-needs-hydration', '0');
         });
+        fillDetailsScore(id, summaries[key].score);
+    });
+}
+
+/**
+ * Write a hydrated score into the post's SEO Details score line.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} id Post ID.
+ * @param {number|null|undefined} score The score the chip now shows.
+ * @returns {void}
+ */
+function fillDetailsScore(id, score) {
+    if (!Number.isInteger(score)) {
+        return;
+    }
+    document.querySelectorAll(`.statute-seo-list-details__score[data-id="${id}"]`).forEach((node) => {
+        node.textContent = String(score);
     });
 }
 

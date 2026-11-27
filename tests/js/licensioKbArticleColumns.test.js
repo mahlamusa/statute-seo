@@ -6,7 +6,7 @@
  * @since 1.0.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COLUMN_KEYS, HYDRATE_BATCH, articleColumns, scoreChip } from '@/js/integrations/articleColumns'
+import { COLUMN_KEYS, HYDRATE_BATCH, articleColumns, missingDescription, scoreChip } from '@/js/integrations/articleColumns'
 import { EDIT_ACTION_KEY, articleRowActions } from '@/js/integrations/articleRowAction'
 
 /**
@@ -126,12 +126,29 @@ describe('articleColumns', () => {
 
     it('renders the details as lines', () => {
         const lines = ['72', 'Keyword: <i>kb</i>', 'Schema: Article']
-        const el = render(articleColumns(new EventTarget()), COLUMN_KEYS.details, row({ [COLUMN_KEYS.details]: { lines, text: lines.join(' · ') } }), context())
+        const el = render(articleColumns(new EventTarget()), COLUMN_KEYS.details, row({ [COLUMN_KEYS.details]: { lines, score: 72, text: lines.join(' · ') } }), context())
         const block = el.querySelector('.statute-seo-list-details')
 
         expect(block.querySelectorAll('br')).toHaveLength(2)
         expect(block.querySelector('i')).toBeNull()
         expect(block.textContent).toBe('72Keyword: <i>kb</i>Schema: Article')
+    })
+
+    it('shows Missing above the fallback for an article with no meta description, as the Posts list does', () => {
+        const el = render(articleColumns(new EventTarget()), COLUMN_KEYS.desc, row({
+            [COLUMN_KEYS.desc]: { text: 'Missing · Fallback: <b>Coming soon.</b>', missing: true, lines: ['Missing', 'Fallback: <b>Coming soon.</b>'] },
+        }), context())
+
+        expect(el.querySelector('.statute-seo-list-missing').textContent).toBe('Missing')
+        expect(el.querySelector('.statute-seo-list-fallback').textContent).toBe('Fallback: <b>Coming soon.</b>')
+        expect(el.querySelector('b')).toBeNull()
+    })
+
+    it('shows only Missing when the page prints no fallback', () => {
+        const fragment = missingDescription(['Missing'])
+
+        expect(fragment.childNodes).toHaveLength(1)
+        expect(fragment.textContent).toBe('Missing')
     })
 
     it('renders empty cells when the row has no SEO data', () => {
@@ -399,6 +416,58 @@ describe('articleColumns score hydration', () => {
         expect(fetchMock).toHaveBeenCalledTimes(2)
         expect(JSON.parse(fetchMock.mock.calls[0][1].body).post_ids).toHaveLength(HYDRATE_BATCH)
         expect(JSON.parse(fetchMock.mock.calls[1][1].body).post_ids).toHaveLength(5)
+    })
+
+    /**
+     * Render an SEO Details cell without a score.
+     *
+     * @param {Object} columns Column handlers.
+     * @param {number} id Row ID.
+     * @returns {{el: HTMLElement, cleanup: function|undefined}} The cell and its cleanup.
+     */
+    function detailsCell(columns, id) {
+        const el = document.createElement('div')
+        const lines = ['N/A', 'Keyword: Not Set', 'Schema: TechArticle']
+        const cleanup = columns[COLUMN_KEYS.details].render(el, row({ [COLUMN_KEYS.details]: { lines, score: null, text: lines.join(' · ') } }, id), context())
+        return { el, cleanup }
+    }
+
+    it('fills the SEO Details score line from the same answer as the chip, in the same request', async () => {
+        answer(() => ({ score: 56, label: 'Needs work', can_edit: true }))
+        const columns = articleColumns(new EventTarget())
+
+        const chip = scoreCell(columns, 21)
+        const details = detailsCell(columns, 21)
+        await settle()
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ post_ids: [21] })
+        expect(chip.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('56')
+        expect(details.el.querySelector('.statute-seo-list-details').textContent).toBe('56Keyword: Not SetSchema: TechArticle')
+    })
+
+    it('fills the SEO Details score line when the score column is hidden, and reuses the answer', async () => {
+        answer(() => ({ score: 56, label: 'Needs work', can_edit: true }))
+        const columns = articleColumns(new EventTarget())
+
+        const details = detailsCell(columns, 21)
+        await settle()
+        const again = detailsCell(columns, 21)
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(details.el.textContent).toBe('56Keyword: Not SetSchema: TechArticle')
+        expect(again.cleanup).toBeUndefined()
+        expect(again.el.textContent).toBe('56Keyword: Not SetSchema: TechArticle')
+    })
+
+    it('keeps N/A in the SEO Details when the answer has no score', async () => {
+        answer(() => ({ score: null, label: 'No data', can_edit: true }))
+        const columns = articleColumns(new EventTarget())
+
+        const details = detailsCell(columns, 21)
+        await settle()
+
+        expect(details.el.textContent).toBe('N/AKeyword: Not SetSchema: TechArticle')
     })
 
     it('does nothing without the drawer REST settings', async () => {

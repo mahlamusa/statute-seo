@@ -14,6 +14,7 @@ use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Admin\PostSeoColumnValues;
 use StatuteSeo\Frontend\LinkCounter;
+use WP_Post;
 
 /**
  * The SEO Details lines and the Links counts shared by the Posts list and the
@@ -118,6 +119,7 @@ class PostSeoColumnValuesTest extends TestCase {
         $this->stub_meta(
             array(
                 '_statute_seo_score'          => '72',
+                '_statute_seo_audit_data'     => '{"score":72}',
                 '_statute_seo_focus_keywords' => array( 'kb', 'help' ),
             )
         );
@@ -128,5 +130,52 @@ class PostSeoColumnValuesTest extends TestCase {
 
         $this->assertSame( '72', $lines[0] );
         $this->assertSame( 'Keyword: kb', $lines[1] );
+    }
+
+    /**
+     * The details score is the score chip's: a stored score without its audit shows N/A, as the chip shows no score.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_details_score_is_the_chip_score(): void {
+        $this->stub_meta( array( '_statute_seo_score' => '72' ) );
+        Functions\when( 'get_post_type' )->justReturn( 'post' );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $values = new PostSeoColumnValues();
+
+        $this->assertNull( $values->score( 7 ) );
+        $this->assertSame( 'N/A', $values->details( 7 )[0] );
+
+        $this->stub_meta(
+            array(
+                '_statute_seo_score'      => '140',
+                '_statute_seo_audit_data' => '{"score":140}',
+            )
+        );
+
+        $this->assertSame( 100, $values->score( 7 ) );
+        $this->assertSame( '100', $values->details( 7 )[0] );
+    }
+
+    /**
+     * A description is missing when its meta is absent or empty, as the Missing meta description filter counts it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_description_missing(): void {
+        $post     = new WP_Post();
+        $post->ID = 7;
+        $values   = new PostSeoColumnValues();
+
+        $this->stub_meta( array() );
+        $this->assertTrue( $values->description_missing( $post ) );
+
+        $this->stub_meta( array( '_statute_seo_meta_description' => 'Set by hand.' ) );
+        $this->assertFalse( $values->description_missing( $post ) );
     }
 }

@@ -9,7 +9,6 @@
 namespace StatuteSeo\Integrations\LicensioKb;
 
 use StatuteSeo\Admin\PostSeoColumnValues;
-use StatuteSeo\Admin\ScoreChipRenderer;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Utils\ScoreBands;
 use WP_Post;
@@ -28,7 +27,10 @@ defined( 'ABSPATH' ) || exit;
  * Every cell has a `text` that KB shows when the Statute SEO script did not
  * load. The score cell also carries the score band and whether the user may
  * open the SEO drawer for the article, which on the Posts list is whether
- * they may edit it.
+ * they may edit it. The SEO Details cell carries the same score, so the
+ * script fills both from one lazy score answer when the article has none
+ * yet. A description cell says whether the article has no meta
+ * description of its own, with the Missing and fallback lines to show.
  *
  * @since 1.0.0
  */
@@ -53,25 +55,14 @@ final class ArticleExtensionData {
     private $values;
 
     /**
-     * Reader of the stored SEO score.
-     *
-     * @since 1.0.0
-     *
-     * @var ScoreChipRenderer
-     */
-    private $chip;
-
-    /**
      * Create the data provider.
      *
      * @since 1.0.0
      *
      * @param PostSeoColumnValues $values Values of the SEO list columns.
-     * @param ScoreChipRenderer   $chip   Reader of the stored SEO score.
      */
-    public function __construct( PostSeoColumnValues $values, ScoreChipRenderer $chip ) {
+    public function __construct( PostSeoColumnValues $values ) {
         $this->values = $values;
-        $this->chip   = $chip;
     }
 
     /**
@@ -147,12 +138,13 @@ final class ArticleExtensionData {
             case ArticleColumns::TITLE:
                 return array( 'text' => $this->values->title( $post ) );
             case ArticleColumns::DESC:
-                return array( 'text' => $this->values->description( $post ) );
+                return $this->description( $post );
             case ArticleColumns::DETAILS:
                 $lines = $this->values->details( (int) $post->ID );
 
                 return array(
                     'lines' => $lines,
+                    'score' => $this->values->score( (int) $post->ID ),
                     'text'  => implode( ' · ', $lines ),
                 );
             default:
@@ -160,6 +152,32 @@ final class ArticleExtensionData {
 
                 return array( 'text' => null === $links ? self::NONE : $links );
         }
+    }
+
+    /**
+     * The description cell: the description, or Missing above the fallback the page prints.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post The article.
+     *
+     * @return array{text: string, missing: bool, lines?: string[]} The cell data.
+     */
+    private function description( WP_Post $post ): array {
+        if ( ! $this->values->description_missing( $post ) ) {
+            return array(
+                'text'    => $this->values->description( $post ),
+                'missing' => false,
+            );
+        }
+
+        $lines = $this->values->missing_description_lines( $post );
+
+        return array(
+            'text'    => implode( ' · ', $lines ),
+            'missing' => true,
+            'lines'   => $lines,
+        );
     }
 
     /**
@@ -172,7 +190,7 @@ final class ArticleExtensionData {
      * @return array{score: int|null, label: string, tone: string, soft: string, can_edit: bool, text: string} The cell data.
      */
     private function score( int $post_id ): array {
-        $score = $this->chip->resolve_score( $post_id, 'post' );
+        $score = $this->values->score( $post_id );
         $band  = ScoreBands::classify( $score );
 
         return array(
