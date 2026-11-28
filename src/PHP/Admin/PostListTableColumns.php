@@ -175,7 +175,8 @@ class PostListTableColumns {
      * Output SEO Title cell: custom title or global template fallback.
      *
      * Template variables in a custom title are resolved the way the title
-     * tag resolves them.
+     * tag resolves them. A post with no SEO title of its own shows Missing
+     * above the title its page prints.
      *
      * @since 1.0.0
      *
@@ -192,7 +193,12 @@ class PostListTableColumns {
         if ( ! $post ) {
             return;
         }
-        echo esc_html( $this->values->title( $post ) );
+        if ( ! $this->values->title_missing( $post ) ) {
+            echo esc_html( $this->values->title( $post ) );
+            return;
+        }
+
+        $this->render_missing( $this->values->missing_title_lines( $post ) );
     }
 
     /**
@@ -222,8 +228,19 @@ class PostListTableColumns {
             return;
         }
 
-        $lines = $this->values->missing_description_lines( $post );
+        $this->render_missing( $this->values->missing_description_lines( $post ) );
+    }
 
+    /**
+     * Output the Missing line, then the fallback line when there is one.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $lines The Missing line and the optional fallback line.
+     *
+     * @return void
+     */
+    private function render_missing( array $lines ): void {
         echo '<span class="statute-seo-list-missing">' . esc_html( $lines[0] ) . '</span>';
         if ( isset( $lines[1] ) ) {
             echo '<br><span class="statute-seo-list-fallback">' . esc_html( $lines[1] ) . '</span>';

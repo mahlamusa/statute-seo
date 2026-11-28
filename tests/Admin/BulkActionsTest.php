@@ -376,30 +376,48 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
-     * The success notice counts the posts skipped for lack of an SEO audit.
+     * The success notice counts the posts skipped for lack of an SEO audit,
+     * naming the items by the listed post type's labels.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_success_notice_counts_posts_without_an_audit(): void {
+        global $typenow;
+        $typenow = 'licensio_article'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The listed post type of the screen under test.
         Functions\when( '_n' )->alias(
             static function ( $single, $plural, $number ) {
                 return 1 === $number ? $single : $plural;
             }
         );
-
-        $html = $this->render(
-            array(
-                'type'        => 'success',
-                'count'       => 3,
-                'not_audited' => 2,
+        Functions\expect( 'get_post_type_object' )->with( 'licensio_article' )->andReturn(
+            (object) array(
+                'labels' => (object) array(
+                    'singular_name' => 'Article',
+                    'name'          => 'Articles',
+                ),
             )
         );
 
+        $html    = $this->render(
+            array(
+                'type'        => 'success',
+                'count'       => 3,
+                'skipped'     => 1,
+                'too_long'    => 2,
+                'in_progress' => 1,
+                'not_audited' => 2,
+            )
+        );
+        $typenow = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset the screen under test.
+
         $this->assertStringContainsString( 'notice-success', $html );
-        $this->assertStringContainsString( '3 posts queued for SEO optimization.', $html );
-        $this->assertStringContainsString( '2 posts skipped: they have no SEO audit yet.', $html );
+        $this->assertStringContainsString( '3 Articles queued for SEO optimization.', $html );
+        $this->assertStringContainsString( '1 Article skipped: nothing to optimize.', $html );
+        $this->assertStringContainsString( '2 Articles skipped: too long to optimize with AI.', $html );
+        $this->assertStringContainsString( '1 Article skipped: an AI optimization is already running for it.', $html );
+        $this->assertStringContainsString( '2 Articles skipped: they have no SEO audit yet.', $html );
     }
 
     /**

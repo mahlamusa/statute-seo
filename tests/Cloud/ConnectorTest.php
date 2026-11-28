@@ -11,10 +11,12 @@ namespace StatuteSeo\Tests\Cloud;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use RuntimeException;
 use StatuteSeo\Cloud\CloudSiteUrl;
 use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
 use StatuteSeo\Utils\Encryption;
 use WP_Error;
@@ -76,6 +78,10 @@ class ConnectorTest extends TestCase {
     /**
      * Set up Brain\Monkey, in-memory options and a connected account.
      *
+     * The connected state is cached for the request, so it is cleared before
+     * each test; otherwise a test after a disconnect would see the account
+     * as disconnected.
+     *
      * @since 1.0.0
      *
      * @return void
@@ -84,6 +90,10 @@ class ConnectorTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         $this->requests = array();
+
+        $cache = new ReflectionProperty( CredentialStore::class, 'is_connected_cache' );
+        $cache->setAccessible( true );
+        $cache->setValue( null, null );
 
         Functions\when( '__' )->returnArg();
         Functions\when( 'wp_salt' )->justReturn( 'deterministic-test-salt' );

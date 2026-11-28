@@ -49,6 +49,37 @@ class PostSeoColumnValues {
     }
 
     /**
+     * Whether the post has no SEO title of its own.
+     *
+     * Missing means the SEO title meta is absent or empty. The page still
+     * prints a title, such as the post type title template.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post The post.
+     *
+     * @return bool True when no SEO title is set.
+     */
+    public function title_missing( WP_Post $post ): bool {
+        return '' === (string) get_post_meta( $post->ID, '_statute_seo_title', true );
+    }
+
+    /**
+     * What the SEO Title column shows for a post with no SEO title of its own.
+     *
+     * Missing, then the title the page prints, when it prints one.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post The post.
+     *
+     * @return string[] The Missing line, and the fallback line when there is a fallback.
+     */
+    public function missing_title_lines( WP_Post $post ): array {
+        return $this->missing_lines( $this->title( $post ) );
+    }
+
+    /**
      * The meta description the post's page outputs, cut to DESC_TRUNCATE characters.
      *
      * @since 1.0.0
@@ -94,12 +125,24 @@ class PostSeoColumnValues {
      * @return string[] The Missing line, and the fallback line when there is a fallback.
      */
     public function missing_description_lines( WP_Post $post ): array {
-        $lines       = array( __( 'Missing', 'statute-seo' ) );
-        $description = $this->description( $post );
+        return $this->missing_lines( $this->description( $post ) );
+    }
 
-        if ( '' !== $description ) {
-            /* translators: %s: the fallback meta description the page prints. */
-            $lines[] = sprintf( __( 'Fallback: %s', 'statute-seo' ), $description );
+    /**
+     * The Missing line, then the fallback line when the page prints a fallback.
+     *
+     * @since 1.0.0
+     *
+     * @param string $fallback The fallback value the page prints; empty when it prints none.
+     *
+     * @return string[] The Missing line, and the fallback line when there is a fallback.
+     */
+    private function missing_lines( string $fallback ): array {
+        $lines = array( __( 'Missing', 'statute-seo' ) );
+
+        if ( '' !== $fallback ) {
+            /* translators: %s: the fallback SEO title or meta description the page prints. */
+            $lines[] = sprintf( __( 'Fallback: %s', 'statute-seo' ), $fallback );
         }
 
         return $lines;

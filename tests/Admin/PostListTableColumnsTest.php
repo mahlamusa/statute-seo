@@ -269,4 +269,18 @@ class PostListTableColumnsTest extends TestCase {
             $this->cell( PostListTableColumns::COL_DESC )
         );
     }
+
+    /**
+     * Without an SEO title of its own the cell says Missing above the title the page prints.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_title_shows_missing_above_the_fallback(): void {
+        $this->assertSame(
+            '<span class="statute-seo-list-missing">Missing</span><br><span class="statute-seo-list-fallback">Fallback: Plan a Small Vegetable Garden | Green Thumb</span>',
+            $this->cell( PostListTableColumns::COL_TITLE )
+        );
+    }
 }

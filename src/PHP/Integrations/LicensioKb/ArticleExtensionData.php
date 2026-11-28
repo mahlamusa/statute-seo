@@ -136,7 +136,7 @@ final class ArticleExtensionData {
             case ArticleColumns::SCORE:
                 return $this->score( (int) $post->ID );
             case ArticleColumns::TITLE:
-                return array( 'text' => $this->values->title( $post ) );
+                return $this->title( $post );
             case ArticleColumns::DESC:
                 return $this->description( $post );
             case ArticleColumns::DETAILS:
@@ -152,6 +152,26 @@ final class ArticleExtensionData {
 
                 return array( 'text' => null === $links ? self::NONE : $links );
         }
+    }
+
+    /**
+     * The title cell: the SEO title, or Missing above the title the page prints.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post The article.
+     *
+     * @return array{text: string, missing: bool, lines?: string[]} The cell data.
+     */
+    private function title( WP_Post $post ): array {
+        if ( ! $this->values->title_missing( $post ) ) {
+            return array(
+                'text'    => $this->values->title( $post ),
+                'missing' => false,
+            );
+        }
+
+        return self::missing( $this->values->missing_title_lines( $post ) );
     }
 
     /**
@@ -171,8 +191,19 @@ final class ArticleExtensionData {
             );
         }
 
-        $lines = $this->values->missing_description_lines( $post );
+        return self::missing( $this->values->missing_description_lines( $post ) );
+    }
 
+    /**
+     * The data of a cell with no value of its own: Missing, then the fallback line.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $lines The Missing line and the optional fallback line.
+     *
+     * @return array{text: string, missing: bool, lines: string[]} The cell data.
+     */
+    private static function missing( array $lines ): array {
         return array(
             'text'    => implode( ' · ', $lines ),
             'missing' => true,

@@ -145,9 +145,21 @@ class OptimizePermissionsTest extends TestCase {
             }
         );
 
+        Functions\expect( 'get_post_type_object' )->with( 'page' )->andReturn(
+            (object) array(
+                'labels' => (object) array(
+                    'singular_name' => 'Page',
+                    'name'          => 'Pages',
+                ),
+            )
+        );
+        global $typenow;
+        $typenow = 'page'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The listed post type of the screen under test.
+
         ( new BulkActions() )->handle_bulk_action( 'edit.php', BulkActions::ACTION_OPTIMIZE, array( 5 ) );
+        $typenow = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset the screen under test.
 
         $this->assertSame( 'error', $stored['type'] );
-        $this->assertSame( 'You are not allowed to optimize posts with AI.', $stored['message'] );
+        $this->assertSame( 'You are not allowed to optimize Pages with AI.', $stored['message'] );
     }
 }

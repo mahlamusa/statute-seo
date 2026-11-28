@@ -3,6 +3,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Admin\ScoreChipRenderer;
 use StatuteSeo\Meta\RobotsDirectives;
+use StatuteSeo\Utils\TaxonomyLabels;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -83,11 +84,14 @@ class TermSettingsController {
     /**
      * Return SEO field values for a single term, plus display label and URL.
      *
+     * `type_label` is the singular label of the term's taxonomy, such as
+     * Category or Tag, which the drawer header names the term by.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `id` URL param.
      *
-     * @return WP_REST_Response
+     * @return WP_REST_Response The fields, label, type label, URL and score, or a 404 when the term does not exist.
      */
     public function get_settings( WP_REST_Request $request ): WP_REST_Response {
         $term_id = (int) $request->get_param( 'id' );
@@ -105,10 +109,11 @@ class TermSettingsController {
         $link = get_term_link( $term );
         return new WP_REST_Response(
             array(
-                'fields' => $fields,
-                'label'  => $term->name,
-                'url'    => is_string( $link ) ? $link : '',
-                'score'  => ( new ScoreChipRenderer() )->resolve_score( $term_id, 'term' ),
+                'fields'     => $fields,
+                'label'      => $term->name,
+                'type_label' => TaxonomyLabels::singular( $term->taxonomy ),
+                'url'        => is_string( $link ) ? $link : '',
+                'score'      => ( new ScoreChipRenderer() )->resolve_score( $term_id, 'term' ),
             ),
             200
         );

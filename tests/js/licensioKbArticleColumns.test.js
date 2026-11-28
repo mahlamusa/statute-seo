@@ -6,7 +6,7 @@
  * @since 1.0.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COLUMN_KEYS, HYDRATE_BATCH, articleColumns, missingDescription, scoreChip } from '@/js/integrations/articleColumns'
+import { COLUMN_KEYS, HYDRATE_BATCH, articleColumns, missingValue, scoreChip } from '@/js/integrations/articleColumns'
 import { EDIT_ACTION_KEY, articleRowActions } from '@/js/integrations/articleRowAction'
 
 /**
@@ -144,8 +144,18 @@ describe('articleColumns', () => {
         expect(el.querySelector('b')).toBeNull()
     })
 
+    it('shows Missing above the fallback for an article with no SEO title, as the Posts list does', () => {
+        const el = render(articleColumns(new EventTarget()), COLUMN_KEYS.title, row({
+            [COLUMN_KEYS.title]: { text: 'Missing · Fallback: <b>Guide</b> - Site', missing: true, lines: ['Missing', 'Fallback: <b>Guide</b> - Site'] },
+        }), context())
+
+        expect(el.querySelector('.statute-seo-list-missing').textContent).toBe('Missing')
+        expect(el.querySelector('.statute-seo-list-fallback').textContent).toBe('Fallback: <b>Guide</b> - Site')
+        expect(el.querySelector('b')).toBeNull()
+    })
+
     it('shows only Missing when the page prints no fallback', () => {
-        const fragment = missingDescription(['Missing'])
+        const fragment = missingValue(['Missing'])
 
         expect(fragment.childNodes).toHaveLength(1)
         expect(fragment.textContent).toBe('Missing')

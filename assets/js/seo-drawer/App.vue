@@ -174,7 +174,7 @@ const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
 
 const visibleTabs = computed(() => drawerTabs(store.activeObject?.type, canWrite))
 
-// Build the kicker line ("Article · #123", "Term · #5" etc.).
+// Build the kicker line ("Article · #123", "Category · #5" etc.).
 const objectKicker = computed(() => buildObjectKicker(
     store.activeObject?.type || '',
     store.activeObject?.id || '',

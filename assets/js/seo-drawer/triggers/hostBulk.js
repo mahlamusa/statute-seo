@@ -7,7 +7,7 @@
  * The screen dispatches a cancelable `statute-seo:bulk` event on the window
  * with `{ action, ids, labels, onQueued }`, where `labels` holds the
  * singular and plural labels of the screen's post type, such as Article and
- * Articles, which the audit notice names the items by. The drawer app takes it (cancels it) and
+ * Articles, which the audit and optimize notices name the items by. The drawer app takes it (cancels it) and
  * puts a promise on `detail.result`:
  *
  * - `optimize` opens the optimize scope modal, or the Connect dialog, and
@@ -60,15 +60,18 @@ export const AUDIT_BATCH = 100
  * The notice of a queued bulk optimize, as the Posts list shows it.
  *
  * Unlike the Posts list, the skipped counts show even when nothing was
- * queued, so the user learns why.
+ * queued, so the user learns why. Names the items by the screen's post type
+ * labels: the singular label for one item, the plural label otherwise.
  *
  * @since 1.0.0
  *
+ * @param {{singular: string, plural: string}} labels Labels of the screen's post type, such as Article and Articles.
  * @param {{queued: number, skipped: number, too_long: number, in_progress: number, not_audited: number}} result Bulk optimize response.
  * @returns {string} The notice; empty when there is nothing to report.
  */
-export function optimizeNotice(result) {
+export function optimizeNotice(labels, result) {
     const count = (key) => Number((result && result[key]) || 0)
+    const label = (number) => (1 === number ? labels.singular : labels.plural)
     const parts = []
     const queued = count('queued')
     const skipped = count('skipped')
@@ -76,16 +79,16 @@ export function optimizeNotice(result) {
     const inProgress = count('in_progress')
     const notAudited = count('not_audited')
 
-    /* translators: %d: number of posts queued */
-    if (queued > 0) parts.push(sprintf(_n('%d post queued for SEO optimization.', '%d posts queued for SEO optimization.', queued, 'statute-seo'), queued))
-    /* translators: %d: number of posts skipped */
-    if (skipped > 0) parts.push(sprintf(_n('%d post skipped: nothing to optimize.', '%d posts skipped: nothing to optimize.', skipped, 'statute-seo'), skipped))
-    /* translators: %d: number of posts skipped */
-    if (tooLong > 0) parts.push(sprintf(_n('%d post skipped: too long to optimize with AI.', '%d posts skipped: too long to optimize with AI.', tooLong, 'statute-seo'), tooLong))
-    /* translators: %d: number of posts skipped */
-    if (inProgress > 0) parts.push(sprintf(_n('%d post skipped: an AI optimization is already running for it.', '%d posts skipped: an AI optimization is already running for them.', inProgress, 'statute-seo'), inProgress))
-    /* translators: %d: number of posts skipped */
-    if (notAudited > 0) parts.push(sprintf(_n('%d post skipped: it has no SEO audit yet. An audit is now running in the background; optimize it again in a few minutes.', '%d posts skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes.', notAudited, 'statute-seo'), notAudited))
+    /* translators: 1: number of items queued, 2: post type label for that number, such as Posts or Article. */
+    if (queued > 0) parts.push(sprintf(_n('%1$d %2$s queued for SEO optimization.', '%1$d %2$s queued for SEO optimization.', queued, 'statute-seo'), queued, label(queued)))
+    /* translators: 1: number of items skipped, 2: post type label for that number, such as Posts or Article. */
+    if (skipped > 0) parts.push(sprintf(_n('%1$d %2$s skipped: nothing to optimize.', '%1$d %2$s skipped: nothing to optimize.', skipped, 'statute-seo'), skipped, label(skipped)))
+    /* translators: 1: number of items skipped for length, 2: post type label for that number, such as Posts or Article. */
+    if (tooLong > 0) parts.push(sprintf(_n('%1$d %2$s skipped: too long to optimize with AI.', '%1$d %2$s skipped: too long to optimize with AI.', tooLong, 'statute-seo'), tooLong, label(tooLong)))
+    /* translators: 1: number of items skipped because an AI optimization is still running for them, 2: post type label for that number, such as Posts or Article. */
+    if (inProgress > 0) parts.push(sprintf(_n('%1$d %2$s skipped: an AI optimization is already running for it.', '%1$d %2$s skipped: an AI optimization is already running for them.', inProgress, 'statute-seo'), inProgress, label(inProgress)))
+    /* translators: 1: number of items skipped because they have no SEO audit yet, 2: post type label for that number, such as Posts or Article. */
+    if (notAudited > 0) parts.push(sprintf(_n('%1$d %2$s skipped: it has no SEO audit yet. An audit is now running in the background; optimize it again in a few minutes.', '%1$d %2$s skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes.', notAudited, 'statute-seo'), notAudited, label(notAudited)))
 
     return parts.join(' ')
 }
@@ -101,11 +104,12 @@ export function optimizeNotice(result) {
  *
  * @param {number[]} ids      Selected posts.
  * @param {Function} onQueued Called once the optimize is queued.
+ * @param {{singular: string, plural: string}} labels Labels of the screen's post type, which the notice names the posts by.
  * @returns {Promise<void>} Resolves once the dialog is open.
  */
-async function optimize(ids, onQueued) {
+async function optimize(ids, onQueued, labels) {
     await openPostsOptimize(ids, (result) => {
-        const notice = optimizeNotice(result)
+        const notice = optimizeNotice(labels, result)
         if (notice) message.success(notice)
         if (Number((result && result.queued) || 0) > 0) window.dispatchEvent(new CustomEvent(BULK_STARTED_EVENT))
         onQueued()

@@ -90,7 +90,7 @@ describe('optimize', () => {
         const onQueued = vi.fn()
         api.bulkOptimizePosts.mockResolvedValue({ queued: 2, skipped: 1 })
 
-        await requestBulk('optimize', [4, 9, 12], POSTS, onQueued)
+        await requestBulk('optimize', [4, 9, 12], ARTICLES, onQueued)
 
         expect(useOptimizeScope().open).toBe(true)
         expect(useOptimizeScope().bulk).toBe(true)
@@ -100,7 +100,7 @@ describe('optimize', () => {
         await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
 
         expect(api.bulkOptimizePosts).toHaveBeenCalledWith([4, 9], ['content'], false)
-        expect(message.success).toHaveBeenCalledWith('2 posts queued for SEO optimization. 1 post skipped: nothing to optimize.')
+        expect(message.success).toHaveBeenCalledWith('2 Articles queued for SEO optimization. 1 Article skipped: nothing to optimize.')
         expect(onQueued).toHaveBeenCalledTimes(1)
     })
 
@@ -350,13 +350,22 @@ describe('auditNotice', () => {
 
 describe('optimizeNotice', () => {
     it('is empty when there is nothing to report', () => {
-        expect(optimizeNotice({ queued: 0 })).toBe('')
-        expect(optimizeNotice(null)).toBe('')
+        expect(optimizeNotice(POSTS, { queued: 0 })).toBe('')
+        expect(optimizeNotice(POSTS, null)).toBe('')
     })
 
     it('reports skipped posts even when none were queued', () => {
-        expect(optimizeNotice({ queued: 0, in_progress: 1, too_long: 2 })).toBe(
+        expect(optimizeNotice(POSTS, { queued: 0, in_progress: 1, too_long: 2 })).toBe(
             '2 posts skipped: too long to optimize with AI. 1 post skipped: an AI optimization is already running for it.'
+        )
+    })
+
+    it('names the items by the screen post type labels, singular for one', () => {
+        expect(optimizeNotice(ARTICLES, { queued: 3, skipped: 1, not_audited: 2 })).toBe(
+            '3 Articles queued for SEO optimization. 1 Article skipped: nothing to optimize. 2 Articles skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes.'
+        )
+        expect(optimizeNotice(ARTICLES, { queued: 1, too_long: 1 })).toBe(
+            '1 Article queued for SEO optimization. 1 Article skipped: too long to optimize with AI.'
         )
     })
 })
