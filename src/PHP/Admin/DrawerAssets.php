@@ -238,7 +238,15 @@ class DrawerAssets {
     }
 
     /**
-     * Return inline CSS for the post-list SEO Score chip and the SEO Desc missing state.
+     * Return inline CSS for the post-list SEO Score chip, the SEO Desc missing state and the SEO column widths.
+     *
+     * The score chip wraps its label under the score so it stays inside its
+     * column. On desktop, a list table that shows the SEO columns narrows
+     * Author, Categories, Tags and Date to make room for them. From 1200px
+     * wide the table sizes its columns to their content, so no column is
+     * narrower than its longest word and the SEO columns keep a minimum
+     * width. Narrower screens keep the fixed layout so the table never
+     * scrolls sideways, and phones keep the WordPress stacked rows.
      *
      * Kept inline because the chip markup is server-rendered in
      * {@see \StatuteSeo\Admin\PostListTableColumns::render_score()} and the
@@ -313,6 +321,44 @@ button.statute-seo-score-chip:focus-visible {
 .statute-seo-list-fallback {
     color: #646970;
     font-style: italic;
+}
+td.column-statute_seo_score .statute-seo-score-chip {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+}
+@media screen and (min-width: 783px) {
+    .wp-list-table.fixed .column-statute_seo_score {
+        width: 6.5em;
+    }
+    .wp-list-table.fixed:has(th.column-statute_seo_score:not(.hidden)) .column-author {
+        width: 8%;
+    }
+    .wp-list-table.fixed:has(th.column-statute_seo_score:not(.hidden)) .column-categories,
+    .wp-list-table.fixed:has(th.column-statute_seo_score:not(.hidden)) .column-tags,
+    .wp-list-table.fixed:has(th.column-statute_seo_score:not(.hidden)) .column-date {
+        width: 9%;
+    }
+}
+@media screen and (min-width: 1200px) {
+    .wp-list-table.fixed:has(th.column-statute_seo_score:not(.hidden)) {
+        table-layout: auto;
+    }
+    .wp-list-table.fixed:has(th.column-statute_seo_score:not(.hidden)) .column-title {
+        width: 18%;
+    }
+    .wp-list-table.fixed .column-statute_seo_details {
+        width: 7em;
+    }
+    .wp-list-table.fixed .column-statute_seo_title {
+        width: 8em;
+    }
+    .wp-list-table.fixed .column-statute_seo_desc {
+        width: 10em;
+    }
+    .wp-list-table.fixed .column-statute_seo_links {
+        width: 4.5em;
+    }
 }
 CSS;
     }
