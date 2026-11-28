@@ -8,8 +8,8 @@
  * The bulk bar stays busy until the dialog is open or the audits are queued,
  * never while the user is still in a dialog. The bulk progress banner
  * refreshes the rows of a bulk run's articles as their new values arrive.
- * The request carries the article labels, so the audit notice says
- * Articles rather than posts.
+ * The request carries the article labels, so the audit and optimize
+ * notices say Articles rather than posts.
  *
  * @since 1.0.0
  */

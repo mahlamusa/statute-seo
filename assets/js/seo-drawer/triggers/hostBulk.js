@@ -7,8 +7,8 @@
  * The screen dispatches a cancelable `statute-seo:bulk` event on the window
  * with `{ action, ids, labels, onQueued }`, where `labels` holds the
  * singular and plural labels of the screen's post type, such as Article and
- * Articles, which the audit and optimize notices name the items by. The drawer app takes it (cancels it) and
- * puts a promise on `detail.result`:
+ * Articles, which the audit and optimize notices name the items by. The
+ * drawer app takes it (cancels it) and puts a promise on `detail.result`:
  *
  * - `optimize` opens the optimize scope modal, or the Connect dialog, and
  *   resolves once it is open; the confirmed optimize is queued through REST
