@@ -166,7 +166,7 @@ export function detailsBlock(lines) {
 }
 
 /**
- * Build the SEO Desc of an article with no meta description of its own.
+ * Build the SEO Title or SEO Desc of an article with no value of its own.
  *
  * The Missing line, then the fallback line when the page prints one, styled
  * as the Posts list styles them.
@@ -176,7 +176,7 @@ export function detailsBlock(lines) {
  * @param {string[]} lines The Missing line and the optional fallback line.
  * @returns {DocumentFragment} The cell content.
  */
-export function missingDescription(lines) {
+export function missingValue(lines) {
     const fragment = document.createDocumentFragment()
     fragment.appendChild(element('span', 'statute-seo-list-missing', String(lines[0] ?? '')))
     if (undefined !== lines[1]) {
@@ -354,6 +354,24 @@ export function articleColumns(target = window) {
         },
     })
 
+    /**
+     * A handler that shows the cell's text, or Missing above the fallback when the article has no value of its own.
+     *
+     * @param {string} key The column key.
+     * @returns {{render: function}} The handler.
+     */
+    const missingAwareColumn = (key) => ({
+        render(el, row, ctx) {
+            wire(ctx)
+            const data = cell(row, key)
+            if (data.missing && Array.isArray(data.lines)) {
+                el.appendChild(missingValue(data.lines))
+            } else {
+                el.textContent = String(data.text ?? '')
+            }
+        },
+    })
+
     return {
         [COLUMN_KEYS.score]: {
             render(el, row, ctx) {
@@ -372,18 +390,8 @@ export function articleColumns(target = window) {
                     : awaitScore(row.id, (summary) => el.replaceChildren(scoreChip(row.id, summaryCell(summary), target)))
             },
         },
-        [COLUMN_KEYS.title]: textColumn(COLUMN_KEYS.title),
-        [COLUMN_KEYS.desc]: {
-            render(el, row, ctx) {
-                wire(ctx)
-                const data = cell(row, COLUMN_KEYS.desc)
-                if (data.missing && Array.isArray(data.lines)) {
-                    el.appendChild(missingDescription(data.lines))
-                } else {
-                    el.textContent = String(data.text ?? '')
-                }
-            },
-        },
+        [COLUMN_KEYS.title]: missingAwareColumn(COLUMN_KEYS.title),
+        [COLUMN_KEYS.desc]: missingAwareColumn(COLUMN_KEYS.desc),
         [COLUMN_KEYS.details]: {
             render(el, row, ctx) {
                 wire(ctx)

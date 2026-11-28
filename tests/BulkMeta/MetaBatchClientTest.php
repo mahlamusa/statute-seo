@@ -81,6 +81,23 @@ class MetaBatchClientTest extends TestCase {
             }
         );
         Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'get_post_type_object' )->alias(
+            static function ( $type ) {
+                $labels = array(
+                    'post'             => array( 'Post', 'Posts' ),
+                    'licensio_article' => array( 'Article', 'Articles' ),
+                );
+
+                return isset( $labels[ $type ] )
+                    ? (object) array(
+                        'labels' => (object) array(
+                            'singular_name' => $labels[ $type ][0],
+                            'name'          => $labels[ $type ][1],
+                        ),
+                    )
+                    : null;
+            }
+        );
         Functions\when( 'sanitize_key' )->returnArg();
         Functions\when( 'post_type_exists' )->alias(
             static function ( $type ): bool {
@@ -400,7 +417,7 @@ class MetaBatchClientTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
-        $this->assertStringContainsString( 'no SEO audit yet', $result->get_error_message() );
+        $this->assertStringContainsString( 'the selected Post has no SEO audit yet', $result->get_error_message() );
     }
 
     /**
@@ -567,7 +584,54 @@ class MetaBatchClientTest extends TestCase {
         $this->assertSame( 0, $first['in_progress'] );
         $this->assertInstanceOf( WP_Error::class, $second );
         $this->assertSame( 'no_valid_posts', $second->get_error_code() );
-        $this->assertStringContainsString( 'being written', $second->get_error_message() );
+        $this->assertStringContainsString( 'the selected Posts already have titles and descriptions being written', $second->get_error_message() );
+    }
+
+    /**
+     * The messages name the selected posts by their post type label, and Posts when the selection mixes post types.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_messages_name_the_selected_post_type(): void {
+        $this->stub_queueable_posts();
+        $types = array(
+            1 => 'licensio_article',
+            2 => 'licensio_article',
+            3 => 'page',
+        );
+        Functions\when( 'get_post' )->alias(
+            static function ( $id ) use ( $types ) {
+                return new WP_Post(
+                    (object) array(
+                        'ID'           => $id,
+                        'post_type'    => $types[ $id ],
+                        'post_title'   => 'Post ' . $id,
+                        'post_content' => 'Some text for post ' . $id . '.',
+                    )
+                );
+            }
+        );
+        $fields     = array(
+            '_statute_seo_title'            => 'Set title',
+            '_statute_seo_meta_description' => 'Set description.',
+        );
+        $this->meta = array(
+            1 => $fields,
+            2 => $fields,
+            3 => $fields,
+        );
+        $api        = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldNotReceive( 'post_batch_job' );
+        $service = new BulkMetaService( $api );
+
+        $articles = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
+        $mixed    = $service->queue( array( 1, 3 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 'Nothing to generate: the selected Articles already have the chosen fields, have no text to work from, or are password protected.', $articles->get_error_message() );
+        $this->assertStringContainsString( 'the selected Posts already have the chosen fields', $mixed->get_error_message() );
     }
 
     /**
@@ -627,6 +691,7 @@ class MetaBatchClientTest extends TestCase {
         $this->assertSame( 1, $calls, 'Only one batch is submitted and charged.' );
         $this->assertInstanceOf( WP_Error::class, $second );
         $this->assertSame( 'bulk_meta_busy', $second->get_error_code() );
+        $this->assertSame( 'These Posts are already being queued. Wait a moment, then check the progress or the review list.', $second->get_error_message() );
         $this->assertSame( 409, $second->get_error_data()['status'] );
         $this->assertSame( array(), $this->db->rows, 'The lock is released once the batch is recorded.' );
     }

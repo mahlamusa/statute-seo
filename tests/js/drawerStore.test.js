@@ -78,9 +78,17 @@ describe('drawer store refresh', () => {
         expect(store.objectTypeLabel).toBe('Article')
 
         fetchObject.mockResolvedValueOnce({ fields: {} })
-        await store.openFor(3, 'term')
+        await store.openFor(3, 'user')
 
         expect(store.objectTypeLabel).toBe('')
+    })
+
+    it('keeps the taxonomy label of an opened term', async () => {
+        fetchObject.mockResolvedValueOnce({ fields: {}, type_label: 'Category' })
+        const store = useDrawerStore()
+        await store.openFor(3, 'term')
+
+        expect(store.objectTypeLabel).toBe('Category')
     })
 
     it('offers no categories when the response has none', async () => {

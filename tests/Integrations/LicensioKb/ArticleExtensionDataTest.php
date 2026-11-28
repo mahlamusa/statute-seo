@@ -125,7 +125,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      */
     public function test_leaves_the_data_alone_when_no_seo_column_is_shown(): void {
         $data = array( 1 => array( 'acme/x' => array( 'text' => 'x' ) ) );
-        $this->values->shouldNotReceive( 'title', 'description', 'details', 'links', 'score' );
+        $this->values->shouldNotReceive( 'title', 'title_missing', 'description', 'details', 'links', 'score' );
 
         $this->assertSame( $data, $this->fill( $data, $this->posts( 1, 2 ), array( 'acme/x' ) ) );
         $this->assertSame( array(), $this->meta_reads );
@@ -139,6 +139,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      * @return void
      */
     public function test_reads_the_page_meta_once(): void {
+        $this->values->shouldReceive( 'title_missing' )->times( 20 )->andReturn( false );
         $this->values->shouldReceive( 'title' )->times( 20 )->andReturn( 'T' );
 
         $this->fill( array(), $this->posts( ...range( 1, 20 ) ), array( ArticleColumns::TITLE ) );
@@ -155,6 +156,7 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
      */
     public function test_fills_only_the_shown_columns(): void {
         $posts = $this->posts( 1, 2 );
+        $this->values->shouldReceive( 'title_missing' )->twice()->andReturn( false );
         $this->values->shouldReceive( 'title' )->twice()->andReturnUsing(
             static function ( WP_Post $post ): string {
                 return 'Title ' . $post->ID;
@@ -176,7 +178,10 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
             array(
                 1 => array(
                     'acme/x'                => array( 'text' => 'x' ),
-                    ArticleColumns::TITLE   => array( 'text' => 'Title 1' ),
+                    ArticleColumns::TITLE   => array(
+                        'text'    => 'Title 1',
+                        'missing' => false,
+                    ),
                     ArticleColumns::DETAILS => array(
                         'lines' => array( '72', 'Keyword: kb', 'Schema: Article' ),
                         'score' => 72,
@@ -184,7 +189,10 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
                     ),
                 ),
                 2 => array(
-                    ArticleColumns::TITLE   => array( 'text' => 'Title 2' ),
+                    ArticleColumns::TITLE   => array(
+                        'text'    => 'Title 2',
+                        'missing' => false,
+                    ),
                     ArticleColumns::DETAILS => array(
                         'lines' => array( 'N/A', 'Keyword: Not Set', 'Schema: None' ),
                         'score' => null,
@@ -307,6 +315,30 @@ class ArticleExtensionDataTest extends LicensioKbTestCase {
                 'lines'   => array( 'Missing', 'Fallback: Coming soon.' ),
             ),
             $data[1][ ArticleColumns::DESC ]
+        );
+    }
+
+    /**
+     * An article without an SEO title of its own says Missing above the title the page prints, as the Posts list does.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_title_cell(): void {
+        $this->values->shouldReceive( 'title_missing' )->andReturn( true );
+        $this->values->shouldReceive( 'missing_title_lines' )->andReturn( array( 'Missing', 'Fallback: Guide - Site' ) );
+        $this->values->shouldNotReceive( 'title' );
+
+        $data = $this->fill( array(), $this->posts( 1 ), array( ArticleColumns::TITLE ) );
+
+        $this->assertSame(
+            array(
+                'text'    => 'Missing · Fallback: Guide - Site',
+                'missing' => true,
+                'lines'   => array( 'Missing', 'Fallback: Guide - Site' ),
+            ),
+            $data[1][ ArticleColumns::TITLE ]
         );
     }
 }

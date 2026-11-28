@@ -178,4 +178,39 @@ class PostSeoColumnValuesTest extends TestCase {
         $this->stub_meta( array( '_statute_seo_meta_description' => 'Set by hand.' ) );
         $this->assertFalse( $values->description_missing( $post ) );
     }
+
+    /**
+     * A title is missing when its meta is absent or empty.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_title_missing(): void {
+        $post     = new WP_Post();
+        $post->ID = 7;
+        $values   = new PostSeoColumnValues();
+
+        $this->stub_meta( array() );
+        $this->assertTrue( $values->title_missing( $post ) );
+
+        $this->stub_meta( array( '_statute_seo_title' => 'Set by hand' ) );
+        $this->assertFalse( $values->title_missing( $post ) );
+    }
+
+    /**
+     * A missing title shows Missing above the title the page prints, and only Missing when the page prints none.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_title_lines(): void {
+        $post   = new WP_Post();
+        $values = Mockery::mock( PostSeoColumnValues::class )->makePartial();
+        $values->shouldReceive( 'title' )->with( $post )->andReturn( 'Guide - Site', '' );
+
+        $this->assertSame( array( 'Missing', 'Fallback: Guide - Site' ), $values->missing_title_lines( $post ) );
+        $this->assertSame( array( 'Missing' ), $values->missing_title_lines( $post ) );
+    }
 }

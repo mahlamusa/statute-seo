@@ -13,6 +13,7 @@ use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\MetaBatchClient;
 use StatuteSeo\Cloud\OptionLock;
 use StatuteSeo\Plugin;
+use StatuteSeo\Utils\PostTypeLabels;
 use WP_Error;
 use WP_Post;
 
@@ -120,9 +121,15 @@ class BulkMetaService {
         $lock_name = self::LOCK_PREFIX . md5( (string) wp_json_encode( array( $user_id, self::selection( $post_ids ), $fields, $mode ) ) );
         $lock      = OptionLock::acquire( $lock_name, self::LOCK_STALE_AFTER );
         if ( null === $lock ) {
+            $count = count( self::selection( $post_ids ) );
+
             return new WP_Error(
                 'bulk_meta_busy',
-                __( 'These posts are already being queued. Wait a moment, then check the progress or the review list.', 'statute-seo' ),
+                sprintf(
+                    /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                    _n( 'This %s is already being queued. Wait a moment, then check the progress or the review list.', 'These %s are already being queued. Wait a moment, then check the progress or the review list.', $count, 'statute-seo' ),
+                    self::selection_label( $post_ids )
+                ),
                 array( 'status' => 409 )
             );
         }
@@ -172,23 +179,37 @@ class BulkMetaService {
         $not_audited = count( $this->selector->not_audited() );
 
         if ( empty( $posts ) ) {
+            $count = count( $candidates );
+            $label = self::selection_label( $candidates );
             if ( $not_audited > 0 ) {
                 return new WP_Error(
                     'no_valid_posts',
-                    __( 'Nothing to generate yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', 'statute-seo' ),
+                    sprintf(
+                        /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                        _n( 'Nothing to generate yet: the selected %s has no SEO audit yet. An audit is now running for it in the background; try again in a few minutes.', 'Nothing to generate yet: the selected %s have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', $count, 'statute-seo' ),
+                        $label
+                    ),
                     array( 'status' => 400 )
                 );
             }
             if ( $in_progress > 0 ) {
                 return new WP_Error(
                     'no_valid_posts',
-                    __( 'Nothing to generate: the selected posts already have titles and descriptions being written, or already have the chosen fields.', 'statute-seo' ),
+                    sprintf(
+                        /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                        _n( 'Nothing to generate: the selected %s already has its title and description being written, or already has the chosen fields.', 'Nothing to generate: the selected %s already have titles and descriptions being written, or already have the chosen fields.', $count, 'statute-seo' ),
+                        $label
+                    ),
                     array( 'status' => 400 )
                 );
             }
             return new WP_Error(
                 'no_valid_posts',
-                __( 'Nothing to generate: the selected posts already have the chosen fields, have no text to work from, or are password protected.', 'statute-seo' ),
+                sprintf(
+                    /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                    _n( 'Nothing to generate: the selected %s already has the chosen fields, has no text to work from, or is password protected.', 'Nothing to generate: the selected %s already have the chosen fields, have no text to work from, or are password protected.', $count, 'statute-seo' ),
+                    $label
+                ),
                 array( 'status' => 400 )
             );
         }
@@ -223,5 +244,31 @@ class BulkMetaService {
         $ids = array_values( array_unique( array_map( 'intval', $post_ids ) ) );
         sort( $ids );
         return $ids;
+    }
+
+    /**
+     * The post type label the messages name the selected posts by.
+     *
+     * The selected posts' own post type label, singular for one post and
+     * plural otherwise, so a selection of articles says Articles. A selection
+     * that mixes post types is named Posts.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Candidate post IDs.
+     *
+     * @return string The label.
+     */
+    private static function selection_label( array $post_ids ): string {
+        $ids   = self::selection( $post_ids );
+        $types = array();
+        foreach ( $ids as $post_id ) {
+            $post = get_post( $post_id );
+            if ( $post instanceof WP_Post ) {
+                $types[ $post->post_type ] = true;
+            }
+        }
+
+        return PostTypeLabels::for_count( 1 === count( $types ) ? (string) key( $types ) : '', count( $ids ) );
     }
 }

@@ -253,7 +253,11 @@ class BulkActions {
                 self::OPTIMIZE_NOTICE_PREFIX . $user_id,
                 array(
                     'type'    => 'error',
-                    'message' => __( 'You are not allowed to optimize posts with AI.', 'statute-seo' ),
+                    'message' => sprintf(
+                        /* translators: %s: plural label of the listed post type, such as Posts or Articles. */
+                        __( 'You are not allowed to optimize %s with AI.', 'statute-seo' ),
+                        PostTypeLabels::plural( $this->listed_post_type() )
+                    ),
                 ),
                 5 * MINUTE_IN_SECONDS
             );
@@ -379,15 +383,17 @@ class BulkActions {
     /**
      * Display admin notice after bulk action processing.
      *
-     * The audit notice names the listed items by their post type's labels,
-     * so the Pages list says Pages and the Articles list says Articles.
+     * The audit and optimize notices name the listed items by their post
+     * type's labels, so the Pages list says Pages and the Articles list says
+     * Articles.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function show_admin_notice(): void {
-        $this->show_optimize_notice();
+        $post_type = $this->listed_post_type();
+        $this->show_optimize_notice( $post_type );
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display flag set by handle_audit_action() on the redirect URL we control; absint() below caps untrusted input. No state change.
         if ( ! isset( $_GET['statute_seo_audited'] ) ) {
@@ -397,9 +403,6 @@ class BulkActions {
         $count = absint( $_GET['statute_seo_audited'] );
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- See above; value is sanitized via absint() and escaped via esc_html() at render.
         $skipped = isset( $_GET['statute_seo_audit_skipped'] ) ? absint( $_GET['statute_seo_audit_skipped'] ) : 0;
-
-        global $typenow;
-        $post_type = (string) $typenow;
 
         $parts = array();
         if ( $count > 0 ) {
@@ -443,17 +446,33 @@ class BulkActions {
     }
 
     /**
+     * The post type of the list the bulk action runs on.
+     *
+     * @since 1.0.0
+     *
+     * @return string The post type name; empty when no list is shown.
+     */
+    private function listed_post_type(): string {
+        global $typenow;
+
+        return (string) $typenow;
+    }
+
+    /**
      * Render the post-redirect "Optimize SEO" notice, if one is pending.
      *
      * Reads and clears the per-user transient set by {@see self::handle_optimize()}.
      * Shows the queued and skipped counts or the error returned by the cloud / service.
      * Connection, credit and plan errors open the matching dialog instead.
+     * The counts name the items by the listed post type's labels.
      *
      * @since 1.0.0
      *
+     * @param string $post_type Listed post type.
+     *
      * @return void
      */
-    private function show_optimize_notice(): void {
+    private function show_optimize_notice( string $post_type ): void {
         $user_id = get_current_user_id();
         $notice  = get_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id );
         if ( ! is_array( $notice ) ) {
@@ -475,40 +494,45 @@ class BulkActions {
             return;
         }
         $message = sprintf(
-            /* translators: %d: number of posts queued */
-            _n( '%d post queued for SEO optimization.', '%d posts queued for SEO optimization.', $count, 'statute-seo' ),
-            $count
+            /* translators: 1: number of items queued, 2: post type label for that number, such as Posts or Article. */
+            _n( '%1$d %2$s queued for SEO optimization.', '%1$d %2$s queued for SEO optimization.', $count, 'statute-seo' ),
+            $count,
+            PostTypeLabels::for_count( $post_type, $count )
         );
         $skipped = (int) ( $notice['skipped'] ?? 0 );
         if ( $skipped > 0 ) {
             $message .= ' ' . sprintf(
-                /* translators: %d: number of posts skipped */
-                _n( '%d post skipped: nothing to optimize.', '%d posts skipped: nothing to optimize.', $skipped, 'statute-seo' ),
-                $skipped
+                /* translators: 1: number of items skipped, 2: post type label for that number, such as Posts or Article. */
+                _n( '%1$d %2$s skipped: nothing to optimize.', '%1$d %2$s skipped: nothing to optimize.', $skipped, 'statute-seo' ),
+                $skipped,
+                PostTypeLabels::for_count( $post_type, $skipped )
             );
         }
         $too_long = (int) ( $notice['too_long'] ?? 0 );
         if ( $too_long > 0 ) {
             $message .= ' ' . sprintf(
-                /* translators: %d: number of posts skipped for length */
-                _n( '%d post skipped: too long to optimize with AI.', '%d posts skipped: too long to optimize with AI.', $too_long, 'statute-seo' ),
-                $too_long
+                /* translators: 1: number of items skipped for length, 2: post type label for that number, such as Posts or Article. */
+                _n( '%1$d %2$s skipped: too long to optimize with AI.', '%1$d %2$s skipped: too long to optimize with AI.', $too_long, 'statute-seo' ),
+                $too_long,
+                PostTypeLabels::for_count( $post_type, $too_long )
             );
         }
         $in_progress = (int) ( $notice['in_progress'] ?? 0 );
         if ( $in_progress > 0 ) {
             $message .= ' ' . sprintf(
-                /* translators: %d: number of posts skipped because an AI optimization is still running for them */
-                _n( '%d post skipped: an AI optimization is already running for it.', '%d posts skipped: an AI optimization is already running for them.', $in_progress, 'statute-seo' ),
-                $in_progress
+                /* translators: 1: number of items skipped because an AI optimization is still running for them, 2: post type label for that number, such as Posts or Article. */
+                _n( '%1$d %2$s skipped: an AI optimization is already running for it.', '%1$d %2$s skipped: an AI optimization is already running for them.', $in_progress, 'statute-seo' ),
+                $in_progress,
+                PostTypeLabels::for_count( $post_type, $in_progress )
             );
         }
         $not_audited = (int) ( $notice['not_audited'] ?? 0 );
         if ( $not_audited > 0 ) {
             $message .= ' ' . sprintf(
-                /* translators: %d: number of posts skipped because they have no SEO audit yet */
-                _n( '%d post skipped: it has no SEO audit yet. An audit is now running in the background; optimize it again in a few minutes.', '%d posts skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes.', $not_audited, 'statute-seo' ),
-                $not_audited
+                /* translators: 1: number of items skipped because they have no SEO audit yet, 2: post type label for that number, such as Posts or Article. */
+                _n( '%1$d %2$s skipped: it has no SEO audit yet. An audit is now running in the background; optimize it again in a few minutes.', '%1$d %2$s skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes.', $not_audited, 'statute-seo' ),
+                $not_audited,
+                PostTypeLabels::for_count( $post_type, $not_audited )
             );
         }
         $this->render_notice( 'success', $message );

@@ -12,12 +12,17 @@ describe('objectKicker', () => {
         expect(objectKicker('post', 9, 'Page')).toBe('Page · #9')
     })
 
-    it('shows only the ID while the post type label loads', () => {
+    it('shows only the ID while the post type or taxonomy label loads', () => {
         expect(objectKicker('post', 14, '')).toBe('#14')
+        expect(objectKicker('term', 5, '')).toBe('#5')
     })
 
-    it('names terms and users by their object type', () => {
-        expect(objectKicker('term', 5, '')).toBe('Term · #5')
+    it('names a term by its taxonomy label, such as Category or Tag', () => {
+        expect(objectKicker('term', 5, 'Category')).toBe('Category · #5')
+        expect(objectKicker('term', 8, 'Tag')).toBe('Tag · #8')
+    })
+
+    it('names users by their object type', () => {
         expect(objectKicker('user', 2, '')).toBe('User · #2')
     })
 })

@@ -58,7 +58,17 @@ class TermSettingsControllerTest extends TestCase {
             }
         );
 
-        Functions\when( 'get_term' )->justReturn( (object) array( 'name' => 'News' ) );
+        Functions\when( 'get_term' )->justReturn(
+            (object) array(
+                'name'     => 'News',
+                'taxonomy' => 'category',
+            )
+        );
+        Functions\when( 'get_taxonomy' )->alias(
+            static function ( $taxonomy ) {
+                return 'category' === $taxonomy ? (object) array( 'labels' => (object) array( 'singular_name' => 'Category' ) ) : false;
+            }
+        );
         Functions\when( 'is_wp_error' )->justReturn( false );
         Functions\when( 'get_term_link' )->justReturn( 'https://example.test/news/' );
     }
@@ -166,5 +176,29 @@ class TermSettingsControllerTest extends TestCase {
         ( new TermSettingsController() )->save_settings( $this->save_request( array( '_statute_seo_title' => $title ) ) );
 
         $this->assertSame( $title, $this->meta['_statute_seo_title'] );
+    }
+
+    /**
+     * The drawer names the term by its taxonomy's singular label, and Term for a taxonomy that is not registered.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_returns_the_taxonomy_singular_label(): void {
+        Functions\when( '__' )->returnArg();
+        $request = new WP_REST_Request();
+        $request->set_param( 'id', 5 );
+        $controller = new TermSettingsController();
+
+        $this->assertSame( 'Category', $controller->get_settings( $request )->get_data()['type_label'] );
+
+        Functions\when( 'get_term' )->justReturn(
+            (object) array(
+                'name'     => 'Old',
+                'taxonomy' => 'gone',
+            )
+        );
+        $this->assertSame( 'Term', $controller->get_settings( $request )->get_data()['type_label'] );
     }
 }
