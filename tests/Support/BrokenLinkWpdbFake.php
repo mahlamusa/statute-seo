@@ -43,6 +43,15 @@ class BrokenLinkWpdbFake {
     public $queries = array();
 
     /**
+     * Rows written through insert().
+     *
+     * @since 1.0.0
+     *
+     * @var array[]
+     */
+    public $inserts = array();
+
+    /**
      * Join the query and its arguments so tests can inspect them.
      *
      * @since 1.0.0
@@ -99,6 +108,23 @@ class BrokenLinkWpdbFake {
      */
     public function query( $query ) {
         $this->queries[] = $query;
+        return 1;
+    }
+
+    /**
+     * Record an inserted row.
+     *
+     * @since 1.0.0
+     *
+     * @param string $table  Table name.
+     * @param array  $data   Row data.
+     * @param array  $format Column formats.
+     *
+     * @return int Rows inserted.
+     */
+    public function insert( $table, $data, $format = null ) {
+        unset( $table, $format );
+        $this->inserts[] = $data;
         return 1;
     }
 }

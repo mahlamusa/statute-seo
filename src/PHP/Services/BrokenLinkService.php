@@ -20,7 +20,8 @@ defined( 'ABSPATH' ) || exit;
  * Reads/writes the {prefix}statute_seo_broken_links table. Reuses
  * {@see LinkExtractor::extract()} for content parsing and site transients
  * for URL-level result caching so the same external URL linked from
- * multiple posts is only HEADed once per cache window.
+ * multiple posts is only HEADed once per cache window. Only working results
+ * are reused; a broken result is always checked again.
  *
  * @since 1.0.0
  */
@@ -276,9 +277,12 @@ class BrokenLinkService {
     /**
      * Check a list of URLs with per-domain rate limiting and result caching.
      *
-     * URLs already present in the URL-level transient cache are returned
-     * without an outbound request. Requests to the same domain are spaced at
-     * least {@see self::PER_DOMAIN_DELAY} seconds apart to be a polite client.
+     * URLs whose cached result is a success are returned without an outbound
+     * request. A cached failure is checked again, because the page may have
+     * gone live since: a link to a scheduled post would otherwise stay
+     * broken for the whole cache window. Requests to the same domain are
+     * spaced at least {@see self::PER_DOMAIN_DELAY} seconds apart to be a
+     * polite client.
      *
      * @since 1.0.0
      *
@@ -292,7 +296,7 @@ class BrokenLinkService {
 
         foreach ( $urls as $url ) {
             $cached = $this->get_cached_result( $url );
-            if ( null !== $cached ) {
+            if ( null !== $cached && ! empty( $cached['ok'] ) ) {
                 $results[ $url ] = $cached;
                 continue;
             }

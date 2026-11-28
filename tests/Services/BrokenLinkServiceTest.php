@@ -111,6 +111,45 @@ class BrokenLinkServiceTest extends TestCase {
     }
 
     /**
+     * A service whose only extracted link is the test URL and which skips caching.
+     *
+     * @since 1.0.0
+     *
+     * @return BrokenLinkService Service under test.
+     */
+    private function service_for_test_url(): BrokenLinkService {
+        return new class() extends BrokenLinkService {
+            /**
+             * Return the test URL as the post's only link.
+             *
+             * @since 1.0.0
+             *
+             * @param int $post_id Post ID.
+             *
+             * @return string[] URLs.
+             */
+            public function extract_links( int $post_id ): array {
+                unset( $post_id );
+                return array( BrokenLinkServiceTest::URL );
+            }
+
+            /**
+             * Skip caching; Settings is not loaded in unit tests.
+             *
+             * @since 1.0.0
+             *
+             * @param string $url    URL.
+             * @param array  $result Result.
+             *
+             * @return void
+             */
+            protected function cache_result( string $url, array $result ): void {
+                unset( $url, $result );
+            }
+        };
+    }
+
+    /**
      * HEAD 404 then GET 200 is not broken.
      *
      * @since 1.0.0
@@ -227,35 +266,7 @@ class BrokenLinkServiceTest extends TestCase {
         );
         $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
 
-        $service = new class() extends BrokenLinkService {
-            /**
-             * Return the test URL as the post's only link.
-             *
-             * @since 1.0.0
-             *
-             * @param int $post_id Post ID.
-             *
-             * @return string[] URLs.
-             */
-            public function extract_links( int $post_id ): array {
-                unset( $post_id );
-                return array( BrokenLinkServiceTest::URL );
-            }
-
-            /**
-             * Skip caching; Settings is not loaded in unit tests.
-             *
-             * @since 1.0.0
-             *
-             * @param string $url    URL.
-             * @param array  $result Result.
-             *
-             * @return void
-             */
-            protected function cache_result( string $url, array $result ): void {
-                unset( $url, $result );
-            }
-        };
+        $service = $this->service_for_test_url();
 
         $summary = $service->check_post( 7 );
 
@@ -264,6 +275,58 @@ class BrokenLinkServiceTest extends TestCase {
         $this->assertCount( 1, $wpdb->queries );
         $this->assertStringContainsString( 'DELETE FROM', $wpdb->queries[0] );
         $this->assertStringContainsString( '42', $wpdb->queries[0] );
+    }
+
+    /**
+     * A cached 404 from before the linked page went live is checked again
+     * instead of being recorded as a broken link.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_check_post_rechecks_a_cached_failure(): void {
+        $this->stub_codes( 200, null );
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+        Functions\when( 'current_time' )->justReturn( '2026-11-28 21:18:35' );
+        Functions\expect( 'get_site_transient' )->once()->with( 'statute_seo_link_status_' . md5( self::URL ) )->andReturn(
+            array(
+                'ok'            => false,
+                'status_code'   => 404,
+                'error_message' => null,
+            )
+        );
+
+        $wpdb            = new BrokenLinkWpdbFake();
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+
+        $summary = $this->service_for_test_url()->check_post( 7 );
+
+        $this->assertSame( 1, $summary['checked'] );
+        $this->assertSame( 0, $summary['broken'] );
+        $this->assertSame( array(), $wpdb->inserts );
+    }
+
+    /**
+     * A cached working result is reused without a request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_check_links_reuses_a_cached_success(): void {
+        Functions\expect( 'wp_safe_remote_head' )->never();
+        Functions\expect( 'get_site_transient' )->once()->andReturn(
+            array(
+                'ok'            => true,
+                'status_code'   => 200,
+                'error_message' => null,
+            )
+        );
+
+        $results = $this->service_for_test_url()->check_links( array( self::URL ) );
+
+        $this->assertTrue( $results[ self::URL ]['ok'] );
     }
 
     /**
