@@ -1480,7 +1480,7 @@ class Settings {
                 ),
                 'cache_days'      => array(
                     'label'   => __( 'URL result cache (days)', 'statute-seo' ),
-                    'help'    => __( 'How long a URL\'s last check is reused before being rechecked, regardless of which post links to it.', 'statute-seo' ),
+                    'help'    => __( 'How long a working URL\'s last check is reused before being rechecked, regardless of which post links to it. A broken URL is checked again every time.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 7,
                 ),
