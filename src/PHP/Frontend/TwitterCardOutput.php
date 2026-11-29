@@ -122,7 +122,8 @@ class TwitterCardOutput {
             // A static front page shares its post image, like any other page.
             $front_page_id = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
             if ( $front_page_id > 0 ) {
-                $tags['twitter:image'] = SocialImageSource::twitter_image_url( $front_page_id );
+                $tags['twitter:image']     = SocialImageSource::twitter_image_url( $front_page_id );
+                $tags['twitter:image:alt'] = SocialImageSource::twitter_image_alt( $front_page_id );
             }
         } elseif ( is_singular() ) {
             $post_id = get_queried_object_id();
@@ -134,7 +135,8 @@ class TwitterCardOutput {
                 $tags['twitter:title']       = $this->get_twitter_title( $post_id );
                 $tags['twitter:description'] = $this->get_twitter_description( $post_id );
             }
-            $tags['twitter:image'] = SocialImageSource::twitter_image_url( $post_id );
+            $tags['twitter:image']     = SocialImageSource::twitter_image_url( $post_id );
+            $tags['twitter:image:alt'] = SocialImageSource::twitter_image_alt( $post_id );
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
 

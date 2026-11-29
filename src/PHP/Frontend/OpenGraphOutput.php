@@ -319,18 +319,18 @@ class OpenGraphOutput {
     /**
      * Per-request memoisation cache for `get_og_image()`.
      *
-     * @var array<int, array{url:string,width:string,height:string}>
+     * @var array<int, array{url:string,width:string,height:string,alt:string}>
      */
     private static $og_image_cache = array();
 
     /**
-     * Open Graph image tags (URL and dimensions) for a post.
+     * Open Graph image tags (URL, dimensions and alt text) for a post.
      *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, string> og:image, og:image:width and og:image:height when known.
+     * @return array<string, string> og:image, and og:image:width, og:image:height and og:image:alt when known.
      */
     private function get_og_image_tags( int $post_id ): array {
         $image_data = $this->get_og_image( $post_id );
@@ -345,6 +345,9 @@ class OpenGraphOutput {
         if ( ! empty( $image_data['height'] ) ) {
             $tags['og:image:height'] = $image_data['height'];
         }
+        if ( '' !== $image_data['alt'] ) {
+            $tags['og:image:alt'] = $image_data['alt'];
+        }
         return $tags;
     }
 
@@ -353,12 +356,13 @@ class OpenGraphOutput {
      * Fallback: facebook_image -> featured image -> Web Story poster -> knowledge base
      * article content image and category image -> default image -> site icon.
      * Keep the post-image part of this order in step with SocialImageSource::og_image_url().
+     * Alt text is known only for a Media Library image.
      *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
-     * @return array{url: string, width: string, height: string}
+     * @return array{url: string, width: string, height: string, alt: string}
      */
     private function get_og_image( $post_id ) {
         $post_id = (int) $post_id;
@@ -370,6 +374,7 @@ class OpenGraphOutput {
             'url'    => '',
             'width'  => '',
             'height' => '',
+            'alt'    => '',
         );
 
         // 1. Facebook-specific image.
@@ -380,6 +385,7 @@ class OpenGraphOutput {
             $result['url'] = $fb_image;
             if ( $fb_image_id ) {
                 $this->set_image_dimensions( $result, (int) $fb_image_id );
+                $result['alt'] = SocialImageSource::attachment_alt( (int) $fb_image_id );
             }
             self::$og_image_cache[ $post_id ] = $result;
             return $result;
@@ -392,6 +398,7 @@ class OpenGraphOutput {
             if ( $image_url ) {
                 $result['url'] = $image_url;
                 $this->set_image_dimensions( $result, (int) $thumbnail_id );
+                $result['alt']                    = SocialImageSource::attachment_alt( (int) $thumbnail_id );
                 self::$og_image_cache[ $post_id ] = $result;
                 return $result;
             }
@@ -432,6 +439,7 @@ class OpenGraphOutput {
             if ( $icon_url ) {
                 $result['url'] = $icon_url;
                 $this->set_image_dimensions( $result, (int) $site_icon_id );
+                $result['alt']                    = SocialImageSource::attachment_alt( (int) $site_icon_id );
                 self::$og_image_cache[ $post_id ] = $result;
                 return $result;
             }
