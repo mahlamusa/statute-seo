@@ -13,7 +13,8 @@ use StatuteSeo\Settings;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Single source of the Open Graph and Twitter Card image URL of a post.
+ * Single source of the Open Graph and Twitter Card image URL of a post, and
+ * of its alt text when the image is in the Media Library.
  *
  * Used by the Twitter Card output and by the `og_image_present` and
  * `twitter_card_present` audit criteria so the audit passes exactly when the
@@ -94,6 +95,70 @@ final class SocialImageSource {
             }
         }
         return self::og_image_url( $post_id );
+    }
+
+    /**
+     * Alt text of the Open Graph image that og_image_url() picks.
+     *
+     * Only a Media Library image has alt text: a pasted address, a Web Story
+     * poster or a knowledge base image gives an empty string.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string Alt text, or an empty string.
+     */
+    public static function og_image_alt( int $post_id ): string {
+        $facebook = get_post_meta( $post_id, '_statute_seo_facebook_image', true );
+        if ( is_string( $facebook ) && '' !== $facebook ) {
+            return self::attachment_alt( (int) get_post_meta( $post_id, '_statute_seo_facebook_image_id', true ) );
+        }
+
+        $thumbnail_id = (int) get_post_thumbnail_id( $post_id );
+        if ( $thumbnail_id > 0 && wp_get_attachment_url( $thumbnail_id ) ) {
+            return self::attachment_alt( $thumbnail_id );
+        }
+
+        return '';
+    }
+
+    /**
+     * Alt text of the Twitter Card image that twitter_image_url() picks.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string Alt text, or an empty string.
+     */
+    public static function twitter_image_alt( int $post_id ): string {
+        if ( ! self::twitter_uses_facebook( $post_id ) ) {
+            $twitter = get_post_meta( $post_id, '_statute_seo_twitter_image', true );
+            if ( is_string( $twitter ) && '' !== $twitter ) {
+                return self::attachment_alt( (int) get_post_meta( $post_id, '_statute_seo_twitter_image_id', true ) );
+            }
+        }
+        return self::og_image_alt( $post_id );
+    }
+
+    /**
+     * Alt text of a Media Library image.
+     *
+     * @since 1.0.0
+     *
+     * @param int $attachment_id Attachment ID.
+     *
+     * @return string Alt text without tags, or an empty string.
+     */
+    public static function attachment_alt( int $attachment_id ): string {
+        if ( $attachment_id <= 0 ) {
+            return '';
+        }
+
+        $alt = get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+
+        return is_string( $alt ) ? trim( wp_strip_all_tags( $alt ) ) : '';
     }
 
     /**

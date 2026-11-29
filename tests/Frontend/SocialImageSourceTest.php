@@ -190,4 +190,45 @@ class SocialImageSourceTest extends TestCase {
         $this->assertSame( '', SocialImageSource::og_image_url( 5 ) );
         $this->assertSame( 'pass', ( new OgImagePresent() )->evaluate( $post, $ctx )->status );
     }
+
+    /**
+     * The alt text follows the image that is picked, and only Media Library images have one.
+     *
+     * @return void
+     */
+    public function test_image_alt_follows_the_picked_image(): void {
+        $alts = array(
+            12 => 'Raised beds in a back garden',
+            30 => '<b>Share card</b> for the post ',
+            40 => 'X card',
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $id, $key ) use ( $alts ) {
+                if ( '_wp_attachment_image_alt' === $key ) {
+                    return $alts[ $id ] ?? '';
+                }
+                return $this->meta[ $key ] ?? '';
+            }
+        );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+
+        $this->assertSame( '', SocialImageSource::og_image_alt( 5 ) );
+
+        $this->thumbnail = 12;
+        $this->assertSame( 'Raised beds in a back garden', SocialImageSource::og_image_alt( 5 ) );
+        $this->assertSame( 'Raised beds in a back garden', SocialImageSource::twitter_image_alt( 5 ) );
+
+        $this->meta['_statute_seo_facebook_image'] = 'https://example.test/pasted.jpg';
+        $this->assertSame( '', SocialImageSource::og_image_alt( 5 ) );
+
+        $this->meta['_statute_seo_facebook_image_id'] = '30';
+        $this->assertSame( 'Share card for the post', SocialImageSource::og_image_alt( 5 ) );
+
+        $this->meta['_statute_seo_twitter_image']    = 'https://example.test/tw.jpg';
+        $this->meta['_statute_seo_twitter_image_id'] = '40';
+        $this->assertSame( 'X card', SocialImageSource::twitter_image_alt( 5 ) );
+
+        $this->meta['_statute_seo_twitter_use_facebook'] = 'on';
+        $this->assertSame( 'Share card for the post', SocialImageSource::twitter_image_alt( 5 ) );
+    }
 }

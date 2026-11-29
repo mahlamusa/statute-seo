@@ -190,6 +190,85 @@ class OpenGraphOutputTest extends TestCase {
     }
 
     /**
+     * A featured image prints its alt text as og:image:alt; a pasted image prints none.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_featured_image_prints_its_alt_text(): void {
+        $this->stub_settings( array() );
+
+        $post              = new WP_Post();
+        $post->ID          = 42;
+        $post->post_type   = 'page';
+        $post->post_author = 1;
+
+        Functions\when( 'is_front_page' )->justReturn( false );
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $id, $key ) {
+                return 12 === $id && '_wp_attachment_image_alt' === $key ? 'Raised beds in a back garden' : '';
+            }
+        );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'get_the_title' )->justReturn( 'Hello' );
+        Functions\when( 'wp_get_canonical_url' )->justReturn( 'https://example.com/hello/' );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 12 );
+        Functions\when( 'wp_get_attachment_url' )->justReturn( 'https://example.com/uploads/12.jpg' );
+        Functions\when( 'wp_get_attachment_metadata' )->justReturn(
+            array(
+                'width'  => 1200,
+                'height' => 630,
+            )
+        );
+
+        $tags = $this->build_tags();
+
+        $this->assertSame( 'https://example.com/uploads/12.jpg', $tags['og:image'] );
+        $this->assertSame( 'Raised beds in a back garden', $tags['og:image:alt'] );
+    }
+
+    /**
+     * A pasted OG image has no alt text, so og:image:alt is left out.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_pasted_image_has_no_alt_text(): void {
+        $this->stub_settings( array() );
+
+        $post              = new WP_Post();
+        $post->ID          = 42;
+        $post->post_type   = 'page';
+        $post->post_author = 1;
+
+        Functions\when( 'is_front_page' )->justReturn( false );
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $id, $key ) {
+                return '_statute_seo_facebook_image' === $key ? 'https://cdn.example.net/card.png' : '';
+            }
+        );
+        Functions\when( 'get_the_title' )->justReturn( 'Hello' );
+        Functions\when( 'wp_get_canonical_url' )->justReturn( 'https://example.com/hello/' );
+
+        $tags = $this->build_tags();
+
+        $this->assertSame( 'https://cdn.example.net/card.png', $tags['og:image'] );
+        $this->assertArrayNotHasKey( 'og:image:alt', $tags );
+    }
+
+    /**
      * A term's SEO title and description resolve their variables in the Open Graph tags.
      *
      * @runInSeparateProcess
