@@ -51,7 +51,7 @@ Click **Additional details** below the main fields to add:
 | **Business description** | One or two sentences about what you do. |
 | **Logo ID** | The Media Library ID of your logo image. Open the image in **Media > Library** and copy the number after `post=` in the page address. It is added to the structured data as the business logo. |
 | **Website URL** | Leave empty to use your site address. |
-| **Latitude** and **Longitude** | Your position in decimal degrees, for example `51.5072` and `-0.1276`. In Google Maps, right-click your location to copy them. |
+| **Latitude** and **Longitude** | Your position in decimal degrees, with at least 5 decimal places as Google asks, for example `51.507351` and `-0.127758`. In Google Maps, right-click your location and click the numbers at the top of the menu to copy them. |
 | **Opening hours** | One entry per line, in schema.org format, for example `Mo-Fr 09:00-17:00`. |
 | **Social profile URLs** | One profile URL per line (Facebook, Instagram, LinkedIn and so on). They are added as `sameAs` links. |
 
