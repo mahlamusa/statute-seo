@@ -15,7 +15,7 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 
 | Tool | What it does | Where you find it | Credits | Min plan |
 |---|---|---|---|---|
-| [AI optimize](02-optimize-a-post.md) | Fixes the SEO checks a post fails; revert any time | Drawer **AI** tab | 1 + 1 per check fixed, up to 10 | |
+| [AI optimize](02-optimize-a-post.md) | Fixes the SEO checks a post fails; revert any time | Drawer **AI** tab | 1 + 1 per check it sends a fix for, up to 10 | |
 | [Bulk optimize](03-bulk-optimize.md) | Optimise up to 50 posts | Posts list **Optimize SEO** bulk action; Dashboard **Optimize low-score posts** | Same, per post | |
 | [Titles and descriptions](04-ai-titles-and-descriptions.md) | Title and meta description options for a post | Drawer **General** tab **Generate with AI**; drawer **AI** tab **Content AI** | 1 | |
 | [Bulk titles and descriptions](05-bulk-titles-and-descriptions.md) | Titles and descriptions for up to 50 posts, with review | Posts list bulk action; AI page tool; Dashboard **Write descriptions** | 1 per post | |

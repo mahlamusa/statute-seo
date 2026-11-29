@@ -21,7 +21,7 @@ Costs below were current when this page was written. The table on your AI page a
 
 | Action | Credits | Needs plan |
 |---|---|---|
-| Optimize a post | 1 + 1 per check fixed, up to 10 | |
+| Optimize a post | 1 + 1 per check it sends a fix for, up to 10 | |
 | Title and description suggestions | 1 | |
 | Keyword suggestions | 1 | |
 | Readability analysis | 2 | |

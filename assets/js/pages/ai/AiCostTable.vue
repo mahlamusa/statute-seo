@@ -54,12 +54,12 @@ const rows = computed(() => costRows(cloud))
  * @since 1.0.0
  *
  * @param {Object} row Row from costRows().
- * @returns {string} For example "2", "Free", "1 per 10 keywords", "1 per 10 keywords a day", "1 per 1,000 words" or "1 + 1 per check fixed, up to 10".
+ * @returns {string} For example "2", "Free", "1 per 10 keywords", "1 per 10 keywords a day", "1 per 1,000 words" or "1 + 1 per check it sends a fix for, up to 10".
  */
 function formatCost(row) {
     if (row.kind === 'optimize') {
-        /* translators: 1: base credits, 2: credits per SEO check fixed, 3: most credits one post can cost */
-        return sprintf( __( '%1$d + %2$d per check fixed, up to %3$d', 'statute-seo' ), row.base, row.perMetric, row.max )
+        /* translators: 1: base credits, 2: credits per SEO check the AI sends a fix for, 3: most credits one post can cost */
+        return sprintf( __( '%1$d + %2$d per check it sends a fix for, up to %3$d', 'statute-seo' ), row.base, row.perMetric, row.max )
     }
     if (row.kind === 'rank_check') {
         /* translators: 1: credits per batch of tracked keywords, 2: keywords in a batch */
