@@ -1238,13 +1238,13 @@ class Settings {
                 ),
                 'geo_latitude'     => array(
                     'label'   => __( 'Latitude', 'statute-seo' ),
-                    'help'    => __( 'The decimal latitude of your business location, used in geo schema markup for map integrations.', 'statute-seo' ),
+                    'help'    => __( 'The decimal latitude of your business location, used in geo schema markup for map integrations. Keep at least 5 decimal places, as Google asks. In Google Maps, right-click your location to copy it.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'geo_longitude'    => array(
                     'label'   => __( 'Longitude', 'statute-seo' ),
-                    'help'    => __( 'The decimal longitude of your business location, used in geo schema markup for map integrations.', 'statute-seo' ),
+                    'help'    => __( 'The decimal longitude of your business location, used in geo schema markup for map integrations. Keep at least 5 decimal places, as Google asks. In Google Maps, right-click your location to copy it.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),

@@ -85,8 +85,8 @@ const FIELD_PLACEHOLDERS = {
   telephone:                  '+1 555 123 4567',
   email:                      'hello@example.com',
   website:                    'https://example.com',
-  geo_latitude:               '37.7749',
-  geo_longitude:              '-122.4194',
+  geo_latitude:               '37.774929',
+  geo_longitude:              '-122.419416',
   opening_hours:              'Mo-Fr 09:00-17:00',
   same_as:                    'https://facebook.com/example',
   // woocommerce
@@ -981,6 +981,7 @@ onUnmounted(() => {
                           :placeholder="fieldPlaceholder('geo_longitude', schema.local_seo.fields.geo_longitude)"
                         />
                       </div>
+                      <small class="field__hint local-seo__row2-hint">{{ __( 'Keep at least 5 decimal places, as Google asks. In Google Maps, right-click your location to copy it.', 'statute-seo' ) }}</small>
                     </div>
                     <Field
                       v-if="schema.local_seo.fields.opening_hours"
@@ -1380,6 +1381,11 @@ onUnmounted(() => {
   gap: 14px;
   padding: 14px 0;
   border-bottom: 1px dashed var(--line);
+}
+
+.local-seo__row2-hint {
+  grid-column: 1 / -1;
+  margin-top: -6px;
 }
 
 .local-seo__col {
