@@ -166,7 +166,7 @@ export function humanizeAction(action) {
  *
  * Each row carries the raw numbers; the page formats them. `kind` is
  * `flat` (one price per run), `per_ten` (price per 10 keywords),
- * `optimize` (base + per check fixed, capped at max), `rank_check`
+ * `optimize` (base + per check it sends a fix for, capped at max), `rank_check`
  * (credits per batch of `perKeywords` tracked keywords, every day) or
  * `per_words` (`cost` credits per `perWords` words written).
  *
