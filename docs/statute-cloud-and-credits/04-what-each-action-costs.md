@@ -70,7 +70,7 @@ The **What each action costs** table on the AI page lists these prices for your 
 
 ## How some costs are worked out
 
-- **Optimize** charges 1 credit, plus 1 for each failing check the AI actually fixes, with a ceiling of 10 per post. The scope dialog shows an "Estimated cost: up to N credits" before you start. Checks it could not fix are not charged.
+- **Optimize** charges 1 credit, plus 1 for each failing check the AI delivers a fix for, with a ceiling of 10 per post. The scope dialog shows an "Estimated cost: up to N credits" before you start. A check is charged when its fix reaches your site, even if the check is still a warning or still fails when the post is audited again; for example, a post expanded towards 600 words can still be short. Fixes Statute Cloud drops before sending, and checks the AI did not attempt, are not charged.
 - **Bulk titles and descriptions** charges per post, and the dialog shows the estimated total before you click **Generate**.
 - **Image alt text** charges per image. Images that already have alt text are skipped and cost nothing.
 - **Rank tracking** is charged daily for the keywords you track: 1 credit for every 10 keywords (or part of 10).

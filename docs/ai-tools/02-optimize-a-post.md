@@ -39,7 +39,7 @@ updated: 2026-11-14
 
    ![The Optimize this post dialog with SEO meta only selected](../_media/ai-tools--optimize-a-post--02-scope-modal.png)
 
-4. Check **Estimated cost: up to N credits** at the bottom. The cost is 1 credit plus 1 for each check fixed, capped at 10.
+4. Check **Estimated cost: up to N credits** at the bottom. The cost is 1 credit plus 1 for each check the AI delivers a fix for, capped at 10. A delivered fix is charged even if the check is still a warning afterwards.
 5. Click **Optimize**. The button shows **Optimizing…**.
 6. When the result arrives, the editor reloads with the changes. A revision is saved first, so nothing is lost.
 

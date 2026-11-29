@@ -11,7 +11,7 @@ screenshots: [ai-tools--bulk-optimize--01-scope-modal.png, ai-tools--bulk-optimi
 updated: 2026-11-14
 ---
 
-Bulk optimisation runs [AI Optimize](02-optimize-a-post.md) on many posts in one go. Each post is charged the same way as a single run: 1 credit plus 1 per check fixed, up to 10 per post.
+Bulk optimisation runs [AI Optimize](02-optimize-a-post.md) on many posts in one go. Each post is charged the same way as a single run: 1 credit plus 1 for each check the AI delivers a fix for, up to 10 per post.
 
 ## From the Posts list
 
