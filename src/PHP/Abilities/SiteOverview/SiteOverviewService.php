@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Abilities\SiteOverview;
 
+use StatuteSeo\Abilities\PostSeo\PostSeoAbilityService;
 use StatuteSeo\Services\DashboardStats;
 use StatuteSeo\Services\SeoFilterQuery;
 
@@ -19,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * `find-posts` filter that lists its posts.
  *
  * Reads {@see DashboardStats}, as the Dashboard does. The action items
- * follow the Dashboard's order and severity.
+ * follow the Dashboard's order (the filter key order) and severity.
  *
  * @since 1.0.0
  */
@@ -42,6 +43,20 @@ class SiteOverviewService {
      * @var string[]
      */
     public const SEVERITIES = array( 'critical', 'warning', 'info' );
+
+    /**
+     * Severity of the action item of each Dashboard filter, as the Dashboard shows it.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private const SEVERITY = array(
+        'missing_focus_keyword' => 'critical',
+        'missing_meta'          => 'warning',
+        'low_score'             => 'warning',
+        'not_optimised'         => 'info',
+    );
 
     /**
      * Dashboard numbers.
@@ -117,21 +132,15 @@ class SiteOverviewService {
      * @return array<int, array{issue: string, severity: string, count: int, find_posts: array<string, mixed>}> Items.
      */
     private static function action_items( array $issues ): array {
-        $items = array(
-            array( 'missing_focus_keyword', 'critical', array( 'missing_focus_keyword' => true ) ),
-            array( 'missing_description', 'warning', array( 'missing_description' => true ) ),
-            array( 'low_score', 'warning', array( 'score_max' => SeoFilterQuery::LOW_SCORE - 1 ) ),
-            array( 'missing_title', 'info', array( 'missing_title' => true ) ),
-        );
-
         $out = array();
-        foreach ( $items as list( $issue, $severity, $filter ) ) {
+        foreach ( SeoFilterQuery::KEYS as $filter ) {
+            $issue = self::issue_name( $filter );
             if ( $issues[ $issue ] > 0 ) {
                 $out[] = array(
                     'issue'      => $issue,
-                    'severity'   => $severity,
+                    'severity'   => self::SEVERITY[ $filter ],
                     'count'      => $issues[ $issue ],
-                    'find_posts' => $filter,
+                    'find_posts' => 'low_score' === $filter ? array( 'score_max' => SeoFilterQuery::LOW_SCORE - 1 ) : array( $issue => true ),
                 );
             }
         }
@@ -146,14 +155,11 @@ class SiteOverviewService {
      *
      * @param string $filter Filter key from {@see SeoFilterQuery::KEYS}.
      *
-     * @return string Issue name, matching the `find-posts` flag.
+     * @return string Issue name, the `find-posts` flag of the filter where it has one.
      */
     private static function issue_name( string $filter ): string {
-        $names = array(
-            'missing_meta'  => 'missing_description',
-            'not_optimised' => 'missing_title',
-        );
+        $flag = array_search( $filter, PostSeoAbilityService::SEO_FILTER_FLAGS, true );
 
-        return $names[ $filter ] ?? $filter;
+        return false === $flag ? $filter : $flag;
     }
 }

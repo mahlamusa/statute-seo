@@ -12,6 +12,7 @@ use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\PostAudit;
 use StatuteSeo\Services\PostSeoFields;
 use StatuteSeo\Services\PostSeoQuery;
+use StatuteSeo\Services\SeoFilterQuery;
 use WP_Post;
 use WP_Query;
 
@@ -37,6 +38,20 @@ class PostSeoAbilityService {
      * @var string[]
      */
     public const STATUSES = array( 'publish', 'draft', 'pending', 'private', 'future' );
+
+    /**
+     * The `find()` flags that apply an SEO list filter, by flag name, with
+     * the {@see SeoFilterQuery} key each applies.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    public const SEO_FILTER_FLAGS = array(
+        'missing_focus_keyword' => 'missing_focus_keyword',
+        'missing_description'   => 'missing_meta',
+        'missing_title'         => 'not_optimised',
+    );
 
     /**
      * Post SEO fields.
@@ -126,15 +141,7 @@ class PostSeoAbilityService {
                 'search'        => (string) ( $input['search'] ?? '' ),
                 'score_min'     => isset( $input['score_min'] ) ? (int) $input['score_min'] : null,
                 'score_max'     => isset( $input['score_max'] ) ? (int) $input['score_max'] : null,
-                'seo_filters'   => array_keys(
-                    array_filter(
-                        array(
-                            'not_optimised'         => self::flag( $input, 'missing_title' ),
-                            'missing_meta'          => self::flag( $input, 'missing_description' ),
-                            'missing_focus_keyword' => self::flag( $input, 'missing_focus_keyword' ),
-                        )
-                    )
-                ),
+                'seo_filters'   => self::seo_filters( $input ),
                 'noindex'       => self::flag( $input, 'noindex' ),
                 'failing_check' => (string) ( $input['failing_check'] ?? '' ),
                 'orderby'       => (string) ( $input['orderby'] ?? 'date' ),
@@ -237,6 +244,26 @@ class PostSeoAbilityService {
             'failing_checks' => array_column( $this->audit->failing_checks( $this->audit->stored( $post->ID ) ?? array() ), 'id' ),
             'can_edit'       => PostAccess::can_edit( $post->ID ),
         );
+    }
+
+    /**
+     * The SEO list filter keys of the flags set in the input.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $input Ability input.
+     *
+     * @return string[] {@see SeoFilterQuery} keys.
+     */
+    private static function seo_filters( array $input ): array {
+        $keys = array();
+        foreach ( self::SEO_FILTER_FLAGS as $flag => $key ) {
+            if ( self::flag( $input, $flag ) ) {
+                $keys[] = $key;
+            }
+        }
+
+        return $keys;
     }
 
     /**
