@@ -14,7 +14,6 @@ use StatuteSeo\Abilities\CloudAi\AiFixEstimates;
 use StatuteSeo\Abilities\CloudAi\AiFixJobStatus;
 use StatuteSeo\Abilities\CloudAi\AiFixService;
 use StatuteSeo\Abilities\CloudAi\CreditBalance;
-use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\CloudRequirement;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\BulkMeta\BulkMetaFields;
@@ -26,8 +25,6 @@ use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\REST\CloudContextController;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Services\DrawerAccess;
-use WP_Error;
-use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,7 +40,11 @@ defined( 'ABSPATH' ) || exit;
  * `get-job-status`. Permissions are those of the matching screens: the
  * optimizer capability or `manage_options` for posts (BulkMetaController and
  * OptimizeController), `upload_files` for images (the Media Library bulk
- * action), and `edit_post` for each item when the run is queued. No module
+ * action), and `edit_post` for each item when the run is queued. An ID that
+ * does not exist is skipped at no cost like one the user cannot edit, so an
+ * answer never tells whether a post exists. The alt text estimate leaves out
+ * images that have alt text, which any user who can upload files already
+ * sees in the Media Library. No module
  * gates them: AI alt text runs whether or not the Image SEO module is on, as
  * in the Media Library.
  *
@@ -179,7 +180,7 @@ class CloudAiAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/generate-titles-descriptions',
             __( 'Generate SEO titles and descriptions', 'statute-seo' ),
-            __( 'Writes SEO titles and meta descriptions with Statute Cloud AI for up to 50 posts, in the background. An empty field is filled straight away; a field that already has a value gets suggestions that wait for a person to review them in Statute SEO, so nothing written by a person is replaced. mode empty only works on empty fields; mode failing also rewrites fields that fail their SEO checks (those go to review). Costs the per-post generate_meta price for each post that needs a field; the worst case, every post named, must fit max_credits. Posts you cannot edit, posts with nothing to fill and posts already being written are skipped at no cost. Returns a job_id for get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
+            __( 'Writes SEO titles and meta descriptions with Statute Cloud AI for up to 50 posts, in the background. An empty field is filled straight away; a field that already has a value gets suggestions that wait for a person to review them in Statute SEO, so nothing written by a person is replaced. mode empty only works on empty fields; mode failing also rewrites fields that fail their SEO checks (those go to review). Costs the per-post generate_meta price for each post that needs a field; the worst case, every post named, must fit max_credits. Posts that do not exist or that you cannot edit, posts with nothing to fill and posts already being written are skipped at no cost. Returns a job_id for get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_ids' ),
@@ -218,7 +219,6 @@ class CloudAiAbilities implements AbilityProvider {
             }
         ) )
             ->with_object_type( 'post' )
-            ->with_guard( array( self::class, 'posts_exist' ) )
             ->spends_credits( array( AiFixEstimates::class, 'titles_descriptions' ), AiFixEstimates::META_ACTION );
     }
 
@@ -235,7 +235,7 @@ class CloudAiAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/optimize-posts',
             __( 'Optimize posts with AI', 'statute-seo' ),
-            __( 'Fixes the failing SEO checks of up to 50 posts with Statute Cloud AI, in the background: it can rewrite the SEO title, meta description, focus keyword, body text, internal links and image alt text, depending on groups. Each post is optimized from its stored SEO audit; a post with no audit yet gets one and is left out of this run. The last optimization of a post can be reverted in the SEO drawer. Costs at most prices.optimize.max credits per post (see get-credit-balance), usually less; the worst case, the maximum for every post named, must fit max_credits. Posts you cannot edit, posts with nothing to fix and posts already being optimized are skipped at no cost. Returns a job_id for get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
+            __( 'Fixes the failing SEO checks of up to 50 posts with Statute Cloud AI, in the background: it can rewrite the SEO title, meta description, focus keyword, body text, internal links and image alt text, depending on groups. Each post is optimized from its stored SEO audit; a post with no audit yet gets one and is left out of this run. The last optimization of a post can be reverted in the SEO drawer. Costs at most prices.optimize.max credits per post (see get-credit-balance), usually less; the worst case, the maximum for every post named, must fit max_credits. Posts that do not exist or that you cannot edit, posts with nothing to fix and posts already being optimized are skipped at no cost. Returns a job_id for get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_ids' ),
@@ -274,7 +274,6 @@ class CloudAiAbilities implements AbilityProvider {
             }
         ) )
             ->with_object_type( 'post' )
-            ->with_guard( array( self::class, 'posts_exist' ) )
             ->spends_credits( array( AiFixEstimates::class, 'optimize' ), AiFixEstimates::OPTIMIZE_ACTION );
     }
 
@@ -291,7 +290,7 @@ class CloudAiAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/generate-alt-text',
             __( 'Generate image alt text', 'statute-seo' ),
-            __( 'Writes alt text with Statute Cloud AI for up to 50 Media Library images that have none, in the background. Images that already have alt text are skipped at no cost, so alt text a person wrote is never replaced. Costs the image_alt price for each image without alt text; that must fit max_credits. job_id is null when no image was sent. When Statute Cloud stops the run part way, the images already sent are still written and error says why the rest were not sent.', 'statute-seo' ),
+            __( 'Writes alt text with Statute Cloud AI for up to 50 Media Library images that have none, in the background. Images that already have alt text are skipped at no cost, so alt text a person wrote is never replaced, as are IDs that do not exist, are not images or that you cannot edit. Costs the image_alt price for each image without alt text; that must fit max_credits. job_id is null when no image was sent. When Statute Cloud stops the run part way, the images already sent are still written and error says why the rest were not sent.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'attachment_ids' ),
@@ -308,7 +307,7 @@ class CloudAiAbilities implements AbilityProvider {
                 array(
                     'has_alt'     => __( 'Images that already had alt text, skipped at no cost.', 'statute-seo' ),
                     'in_progress' => __( 'Images whose alt text is already being written.', 'statute-seo' ),
-                    'unsupported' => __( 'Files that are not JPEG, PNG or WebP images up to 4 MB, or that you cannot edit.', 'statute-seo' ),
+                    'unsupported' => __( 'IDs that do not exist, are not JPEG, PNG or WebP images up to 4 MB, or that you cannot edit.', 'statute-seo' ),
                     'failed'      => __( 'Images Statute Cloud could not take.', 'statute-seo' ),
                     'out_of_time' => __( 'Images not sent because the run ran out of time; send them again.', 'statute-seo' ),
                 ),
@@ -326,47 +325,7 @@ class CloudAiAbilities implements AbilityProvider {
             }
         ) )
             ->with_object_type( 'post' )
-            ->with_guard( array( self::class, 'images_exist' ) )
             ->spends_credits( array( AiFixEstimates::class, 'alt_text' ), AiFixEstimates::ALT_TEXT_ACTION );
-    }
-
-    /**
-     * Guard: every post named exists.
-     *
-     * @since 1.0.0
-     *
-     * @param array<string, mixed> $input Input with `post_ids`.
-     *
-     * @return WP_Error|null `not_found` when one is missing, else null.
-     */
-    public static function posts_exist( array $input ): ?WP_Error {
-        foreach ( AiFixEstimates::ids( $input['post_ids'] ?? array() ) as $id ) {
-            $post = get_post( $id );
-            if ( ! $post instanceof WP_Post || 'attachment' === $post->post_type ) {
-                return AbilityError::create( 'not_found' );
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Guard: every attachment named exists and is an image.
-     *
-     * @since 1.0.0
-     *
-     * @param array<string, mixed> $input Input with `attachment_ids`.
-     *
-     * @return WP_Error|null `not_found` when one is missing or not an image, else null.
-     */
-    public static function images_exist( array $input ): ?WP_Error {
-        foreach ( AiFixEstimates::ids( $input['attachment_ids'] ?? array() ) as $id ) {
-            if ( 'attachment' !== get_post_type( $id ) || ! wp_attachment_is_image( $id ) ) {
-                return AbilityError::create( 'not_found' );
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -436,7 +395,7 @@ class CloudAiAbilities implements AbilityProvider {
      * @return string Description.
      */
     private static function skipped_description(): string {
-        return __( 'Posts skipped at no cost: you cannot edit them, they are password protected or they have nothing to fix.', 'statute-seo' );
+        return __( 'Posts skipped at no cost: they do not exist or you cannot edit them, they are password protected or they have nothing to fix.', 'statute-seo' );
     }
 
     /**

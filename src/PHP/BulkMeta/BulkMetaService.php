@@ -280,7 +280,8 @@ class BulkMetaService {
      *
      * The selected posts' own post type label, singular for one post and
      * plural otherwise, so a selection of articles says Articles. A selection
-     * that mixes post types is named Posts.
+     * that mixes post types is named Posts. Only posts the user can edit
+     * name their type; a selection with none is named Posts.
      *
      * @since 1.0.0
      *
@@ -293,7 +294,8 @@ class BulkMetaService {
         $types = array();
         foreach ( $ids as $post_id ) {
             $post = get_post( $post_id );
-            if ( $post instanceof WP_Post ) {
+            // Only editable posts name the type, so a message never tells what an uneditable or missing ID is.
+            if ( $post instanceof WP_Post && current_user_can( 'edit_post', $post_id ) ) {
                 $types[ $post->post_type ] = true;
             }
         }

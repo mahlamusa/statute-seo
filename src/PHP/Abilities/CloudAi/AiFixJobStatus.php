@@ -26,8 +26,8 @@ defined( 'ABSPATH' ) || exit;
  * disconnects from Statute Cloud, while the job ID lives 7 days. An alt text run has no batch:
  * its job keeps the images without alt text the call named, and each image
  * counts as done once it has alt text and as running while its Statute Cloud
- * job runs. An image the run did not send (one the user cannot edit, or out
- * of time) counts as done without alt text.
+ * job runs. An image the run did not send (one that does not exist or that
+ * the user cannot edit, or out of time) counts as done without alt text.
  *
  * @since 1.0.0
  */

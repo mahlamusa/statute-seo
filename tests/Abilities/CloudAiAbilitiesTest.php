@@ -76,7 +76,11 @@ class CloudAiAbilitiesTest extends AbilitiesTestCase {
         );
         Functions\when( 'get_post_type' )->alias(
             static function ( $id ) {
-                return (int) $id >= 500 && (int) $id <= 900 ? 'attachment' : 'post';
+                if ( (int) $id > 900 ) {
+                    return false;
+                }
+
+                return (int) $id >= 500 ? 'attachment' : 'post';
             }
         );
         Functions\when( 'wp_attachment_is_image' )->alias(
@@ -390,43 +394,31 @@ class CloudAiAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * A missing post, or an attachment that is not an image, is refused before the credit check.
+     * A missing ID is priced and passed on like one the user cannot edit: no not_found tells whether it exists.
+     *
+     * The services skip it at no cost, as they skip posts and images the user cannot edit.
      *
      * @return void
      */
-    public function test_missing_objects_refused(): void {
-        $this->fixes->shouldNotReceive( 'titles_descriptions', 'alt_text' );
-
-        $post = $this->call(
-            'generate-titles-descriptions',
-            array(
-                'post_ids'    => array( 1, 999 ),
-                'max_credits' => 50,
-            ),
-            null
+    public function test_missing_ids_are_not_revealed(): void {
+        $titles = array(
+            'post_ids'    => array( 1, 999 ),
+            'max_credits' => 50,
         );
-        $this->assertSame( 'not_found', $post->get_error_code() );
-
-        $image = $this->call(
-            'generate-alt-text',
-            array(
-                'attachment_ids' => array( 500, 850 ),
-                'max_credits'    => 50,
-            ),
-            $this->priced()
+        $images = array(
+            'attachment_ids' => array( 500, 850, 3, 999 ),
+            'max_credits'    => 50,
         );
-        $this->assertSame( 'not_found', $image->get_error_code() );
 
-        $not_attachment = $this->call(
-            'generate-alt-text',
-            array(
-                'attachment_ids' => array( 3 ),
-                'max_credits'    => 50,
-            ),
-            $this->priced()
-        );
-        $this->assertSame( 'not_found', $not_attachment->get_error_code() );
-        $this->assertCount( 0, $this->db->rows );
+        $this->assertSame( 2, $this->call( 'generate-titles-descriptions', $titles + array( 'dry_run' => true ), $this->priced() )['estimate'] );
+        $this->assertSame( 20, $this->call( 'optimize-posts', array( 'dry_run' => true ) + $titles, $this->priced() )['estimate'] );
+        $this->assertSame( 4, $this->call( 'generate-alt-text', $images + array( 'dry_run' => true ), $this->priced() )['estimate'] );
+
+        $this->fixes->shouldReceive( 'titles_descriptions' )->once()->with( $titles )->andReturn( AbilityOutcome::of( array( 'job_id' => 'job-1' ) ) );
+        $this->fixes->shouldReceive( 'alt_text' )->once()->with( $images )->andReturn( AbilityOutcome::of( array( 'job_id' => 'job-2' ) ) );
+
+        $this->assertSame( array( 'job_id' => 'job-1' ), $this->call( 'generate-titles-descriptions', $titles, $this->priced() ) );
+        $this->assertSame( array( 'job_id' => 'job-2' ), $this->call( 'generate-alt-text', $images, $this->priced() ) );
     }
 
     /**
