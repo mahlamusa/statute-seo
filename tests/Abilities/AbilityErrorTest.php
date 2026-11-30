@@ -62,6 +62,29 @@ class AbilityErrorTest extends AbilitiesTestCase {
     }
 
     /**
+     * The data is repeated at the end of the message, because MCP clients see only the message.
+     *
+     * @return void
+     */
+    public function test_message_carries_the_data(): void {
+        $budget = AbilityError::create(
+            'credit_budget_exceeded',
+            array(
+                'estimate'    => 200,
+                'max_credits' => 150,
+                'balance'     => null,
+            )
+        );
+        $this->assertStringEndsWith( ' (estimate: 200; max_credits: 150; balance: unknown)', $budget->get_error_message() );
+
+        $keys = AbilityError::create( 'forbidden_setting', array( 'keys' => array( 'abilities.max_credits_per_call', 'content_ai.generate_on_publish' ) ) );
+        $this->assertStringEndsWith( ' (keys: abilities.max_credits_per_call, content_ai.generate_on_publish)', $keys->get_error_message() );
+
+        $this->assertStringEndsWith( 'try again in a few minutes. (connect_url: https://example.test/wp-admin/)', AbilityError::create( 'not_connected', array( 'connect_url' => 'https://example.test/wp-admin/' ) )->get_error_message() );
+        $this->assertStringEndsWith( 'not found.', AbilityError::create( 'not_found' )->get_error_message() );
+    }
+
+    /**
      * A code outside the table is a programming error.
      *
      * @return void

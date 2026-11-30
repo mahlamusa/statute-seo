@@ -23,8 +23,8 @@ defined( 'ABSPATH' ) || exit;
  * with its job type, the ID of the underlying work (a batch ID, an Action
  * Scheduler action, an audit run or a writing job) and the user, and returns
  * the UUID. Its definition adds the resolver of its type with
- * {@see \StatuteSeo\Abilities\AbilityDefinition::with_job_type()};
- * {@see \StatuteSeo\Abilities\AbilityRegistrar} hands every resolver of the
+ * the definition method `with_job_type()`;
+ * the ability registrar hands every resolver of the
  * registered definitions to this registry.
  *
  * A resolver gets the job record (`job_id`, `type`, `ref`, `user_id`,

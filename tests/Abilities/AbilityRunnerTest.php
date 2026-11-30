@@ -15,6 +15,7 @@ use StatuteSeo\Abilities\Log\AbilityLogRepository;
 use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\CloudRequirement;
 use StatuteSeo\Abilities\Support\CreditGuard;
+use RuntimeException;
 use UnexpectedValueException;
 use WP_Error;
 
@@ -238,6 +239,35 @@ class AbilityRunnerTest extends AbilitiesTestCase {
 
         $this->assertTrue( $this->runner()->permit( $definition, array( 'allowed' => 1 ) ) );
         $this->assertFalse( $this->runner()->permit( $definition, null ) );
+    }
+
+    /**
+     * A write callback that throws is logged as an exception error, and the exception goes on.
+     *
+     * @return void
+     */
+    public function test_throwing_write_is_logged(): void {
+        $definition = new AbilityDefinition(
+            'statute-seo/throws',
+            'Throws',
+            'Throws.',
+            array( 'type' => 'object' ),
+            array(),
+            AbilityDefinition::WRITE,
+            '__return_true',
+            static function (): AbilityOutcome {
+                throw new RuntimeException( 'Boom.' );
+            }
+        );
+
+        try {
+            $this->runner()->run( $definition, array() );
+            $this->fail( 'The exception was swallowed.' );
+        } catch ( RuntimeException $e ) {
+            $this->assertSame( 'Boom.', $e->getMessage() );
+        }
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
+        $this->assertSame( 'exception', $this->db->rows[1]['error_code'] );
     }
 
     /**

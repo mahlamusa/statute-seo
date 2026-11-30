@@ -82,6 +82,17 @@ class AbilityDefinitionTest extends AbilitiesTestCase {
      */
     public function test_input_schema_refuses_extra_properties(): void {
         $this->assertFalse( self::definition()->input_schema()['additionalProperties'] );
+        $this->assertSame( array(), self::definition()->input_schema()['default'] );
+        $this->assertArrayNotHasKey(
+            'default',
+            self::definition(
+                'statute-seo/test',
+                array(
+                    'type'     => 'object',
+                    'required' => array( 'id' ),
+                )
+            )->input_schema()
+        );
         $this->assertTrue(
             self::definition(
                 'statute-seo/test',
@@ -114,6 +125,7 @@ class AbilityDefinitionTest extends AbilitiesTestCase {
         );
 
         $schema = $spend->input_schema();
+        $this->assertArrayNotHasKey( 'default', $schema );
         $this->assertSame( array( 'post_ids', 'max_credits' ), $schema['required'] );
         $this->assertSame( 'integer', $schema['properties']['max_credits']['type'] );
         $this->assertSame( 0, $schema['properties']['max_credits']['minimum'] );

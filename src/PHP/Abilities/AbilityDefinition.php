@@ -397,8 +397,9 @@ final class AbilityDefinition {
      * The input schema as registered.
      *
      * Unknown properties are refused unless the definition allows them. An
-     * ability that spends credits also takes `max_credits` (required) and
-     * `dry_run`.
+     * input with no required property defaults to an empty object, so the
+     * ability can be called without input. An ability that spends credits
+     * also takes `max_credits` (required) and `dry_run`.
      *
      * @since 1.0.0
      *
@@ -407,7 +408,8 @@ final class AbilityDefinition {
     public function input_schema(): array {
         $schema = $this->input_schema + array( 'additionalProperties' => false );
         if ( ! $this->spends() ) {
-            return $schema;
+            // WordPress validates a call made without input as null, which an object schema refuses.
+            return empty( $schema['required'] ) ? $schema + array( 'default' => array() ) : $schema;
         }
 
         $schema['properties'] = ( $schema['properties'] ?? array() ) + array(

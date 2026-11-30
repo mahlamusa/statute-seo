@@ -19,7 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * Every Statute SEO ability reports a failure through one of the codes
  * below, with a translated message written so an AI agent can relay it to a
  * person, the data the code documents and an HTTP status for the REST run
- * route. Used by the credit guard, the Statute Cloud check, the job status
+ * route. The data is also written out at the end of the message, because
+ * MCP clients receive only the message. Used by the credit guard, the Statute Cloud check, the job status
  * ability and every feature ability (post SEO, site health and audits,
  * redirects and indexing, settings, the AI tools and search data).
  *
@@ -82,7 +83,36 @@ final class AbilityError {
             throw new InvalidArgumentException( sprintf( 'Unknown ability error code %s.', $code ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Developer message, never shown.
         }
 
-        return new WP_Error( $code, self::message( $code ), array( 'status' => self::STATUS[ $code ] ) + $data );
+        return new WP_Error( $code, self::message( $code ) . self::details( $data ), array( 'status' => self::STATUS[ $code ] ) + $data );
+    }
+
+    /**
+     * The data written out for the end of the message.
+     *
+     * MCP clients get only the message of an error, not its data, so the
+     * values an agent needs (the estimate, the connect URL, the plan) are
+     * repeated in the message as `(key: value, ...)`.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $data Data the code documents.
+     *
+     * @return string Details with a leading space, or an empty string without data.
+     */
+    private static function details( array $data ): string {
+        $parts = array();
+        foreach ( $data as $key => $value ) {
+            if ( is_array( $value ) ) {
+                $value = implode( ', ', array_map( 'strval', $value ) );
+            } elseif ( null === $value ) {
+                $value = __( 'unknown', 'statute-seo' );
+            } elseif ( is_bool( $value ) ) {
+                $value = $value ? 'true' : 'false';
+            }
+            $parts[] = $key . ': ' . $value;
+        }
+
+        return $parts ? ' (' . implode( '; ', $parts ) . ')' : '';
     }
 
     /**

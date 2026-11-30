@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Reads and writes the AI agent log table.
  *
- * {@see \StatuteSeo\Abilities\AbilityRunner} records one row per run of an
+ * The ability runner records one row per run of an
  * ability that writes, on success or failure. The Logs > AI agent tab lists
  * rows newest first through {@see self::search()}, the daily prune deletes
  * old rows through {@see self::delete_older_than()}, and the personal data
