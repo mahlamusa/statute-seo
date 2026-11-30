@@ -120,7 +120,8 @@ final class AbilityOutcome {
      *
      * The log row is written when the call returns and is never updated, so
      * a start ability whose job is charged later records what was charged by
-     * the time it returns, usually 0.
+     * the time it returns, usually 0. The log keeps the credit guard's
+     * estimate next to it, so the tab can show the most the run could charge.
      *
      * @since 1.0.0
      *

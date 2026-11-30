@@ -136,6 +136,10 @@ class AbilityLogPrivacyExporter {
                         'name'  => __( 'Job ID', 'statute-seo' ),
                         'value' => $row['job_id'],
                     ),
+                    array(
+                        'name'  => __( 'Credit estimate', 'statute-seo' ),
+                        'value' => null === $row['credit_estimate'] ? '' : (string) $row['credit_estimate'],
+                    ),
                 ),
             );
         }

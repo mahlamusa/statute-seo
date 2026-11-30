@@ -12,6 +12,10 @@ import AgentAccessCeiling from './modules/AgentAccessCeiling.vue'
 
 // ── State ────────────────────────────────────────────────────────────────────
 
+// The AI Agent Access card links to Status & Tools > Logs > AI agent for users who may open it.
+const canViewLogs = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canViewLogs)
+const AGENT_LOG_URL = 'admin.php?page=statute-seo-status-tools&tab=logs#logs/agent'
+
 const modules = ref([])
 const migrationPlugins = ref([])
 const loading = ref(true)
@@ -254,6 +258,14 @@ onMounted(loadAll)
 
               <!-- AI Agent Access: the site ceiling on credits per agent call. -->
               <AgentAccessCeiling v-if="mod.slug === 'ai-agent-access' && mod.enabled" />
+              <a
+                v-if="mod.slug === 'ai-agent-access' && canViewLogs"
+                :href="AGENT_LOG_URL"
+                class="btn btn--ghost btn--sm"
+                style="padding: 4px 0; align-self: flex-start;"
+              >
+                {{ __( 'View agent log', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
+              </a>
 
               <!-- Foot: Settings or docs + active state. -->
               <div class="module__foot">

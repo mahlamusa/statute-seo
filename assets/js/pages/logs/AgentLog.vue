@@ -2,7 +2,7 @@
     <section class="card agent-log">
         <div class="eyebrow">{{ __( 'AI agent log', 'statute-seo' ) }}</div>
         <p class="dim agent-log__lead">
-            {{ __( 'Every change an AI agent made through the WordPress Abilities API, newest first: who, which ability, on what, the credits charged and the result. Reads and refused calls are not listed. Entries are kept for 90 days.', 'statute-seo' ) }}
+            {{ __( 'Every change an AI agent made through the WordPress Abilities API, newest first: who, which ability, on what, the credits charged (or, for runs billed as they finish, the most the run could charge) and the result. Reads and refused calls are not listed. Entries are kept for 90 days.', 'statute-seo' ) }}
         </p>
 
         <form class="agent-log__filters" @submit.prevent="load(1)">
@@ -48,12 +48,22 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="item in items" :key="item.id">
+                    <tr v-for="item in rows" :key="item.id">
                         <td class="agent-log__date">{{ item.date }}</td>
                         <td>{{ item.user_name || '—' }}</td>
                         <td class="mono">{{ abilityLabel(item.ability) }}</td>
-                        <td class="dim">{{ objectsLabel(item.object_type, item.object_ids) || '—' }}</td>
-                        <td class="agent-log__num mono">{{ item.credits }}</td>
+                        <td class="dim">
+                            <template v-if="item.objects">
+                                {{ item.objects.label }}
+                                <template v-for="(object, index) in item.objects.items" :key="object.id">
+                                    <a v-if="object.url" :href="object.url">{{ object.id }}</a><span v-else>{{ object.id }}</span><template v-if="index < item.objects.items.length - 1">, </template>
+                                </template>
+                                <template v-if="item.objects.more">{{ ' ' + item.objects.more }}</template>
+                            </template>
+                            <span v-else-if="item.job_id" class="mono" :title="item.job_id">{{ jobLabel(item.job_id) }}</span>
+                            <template v-else>—</template>
+                        </td>
+                        <td class="agent-log__num mono">{{ creditsLabel(item.credits, item.credit_estimate) }}</td>
                         <td>
                             <Pill :tone="resultTone(item.result)">{{ resultLabel(item.result) }}</Pill>
                             <div v-if="item.error_code" class="dim agent-log__small mono">{{ item.error_code }}</div>
@@ -79,14 +89,16 @@
  * Statute SEO - AI agent tab of Status & Tools > Logs.
  *
  * Lists the runs of Statute SEO abilities that write, made by AI agents,
- * 20 a page, filterable by user and ability.
+ * 20 a page, filterable by user and ability. Posts the viewer may edit
+ * link to their edit screen, and a run with a job and no objects shows
+ * its short job ID.
  *
  * @since 1.0.0
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Pill from '@/js/components/ui/Pill.vue'
-import { abilityLabel, agentLogFilters, listAgentLog, objectsLabel, resultLabel, resultTone } from './agentLog'
+import { abilityLabel, agentLogFilters, creditsLabel, jobLabel, listAgentLog, objectsSummary, resultLabel, resultTone } from './agentLog'
 
 const filters = reactive({ user_id: 0, ability: '' })
 const options = reactive({ users: [], abilities: [] })
@@ -100,6 +112,7 @@ const error = ref('')
 let requestId = 0
 
 const filtered = computed(() => filters.user_id > 0 || filters.ability !== '')
+const rows = computed(() => items.value.map((item) => ({ ...item, objects: objectsSummary(item.object_type, item.object_ids, item.edit_links) })))
 
 /**
  * Load a page of rows with the current filters.
@@ -174,6 +187,7 @@ onMounted(async () => {
 }
 .agent-log__num {
     text-align: right;
+    white-space: nowrap;
 }
 .agent-log__pager {
     justify-content: space-between;

@@ -149,7 +149,7 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 | `{prefix}statute_seo_ai_runs` | The history of Content AI runs: what the AI wrote, for whom, with how many words and credits. A run's `cloud_run_id` is unique per user (NULL when Statute Cloud gave none). Pruned daily by the `statute_seo_ai_history_prune` action to the `content_ai` `history_retention` setting. |
 | `{prefix}statute_seo_ai_conversations` | Content AI chats in the SEO drawer, each belonging to one user and one post. Pruned daily with the runs: a chat whose `updated_at` is older than the `history_retention` setting is deleted. |
 | `{prefix}statute_seo_ai_messages` | The messages of those chats: each question and AI reply. Messages older than the `history_retention` setting are deleted daily. |
-| `{prefix}statute_seo_ability_log` | The AI agent log: one row per run of a Statute SEO ability that writes (time, user, ability, object type and IDs, credits, result, error code, job ID). Reads and refused calls are not logged. Pruned daily by the `statute_seo_ability_log_prune` action after 90 days. |
+| `{prefix}statute_seo_ability_log` | The AI agent log: one row per run of a Statute SEO ability that writes (time, user, ability, object type and IDs, credits charged, the credit guard estimate for runs that spend credits, result, error code, job ID). Reads and refused calls are not logged. Pruned daily by the `statute_seo_ability_log_prune` action after 90 days. |
 
 ## Post types
 

@@ -97,6 +97,7 @@ class AbilityRunnerTest extends AbilitiesTestCase {
         $this->assertSame( 'post', $row['object_type'] );
         $this->assertCount( 500, json_decode( $row['object_ids'], true ) );
         $this->assertSame( 4, $row['credits'] );
+        $this->assertNull( $row['credit_estimate'] );
         $this->assertSame( 'success', $row['result'] );
         $this->assertNull( $row['error_code'] );
         $this->assertSame( 'job-1', $row['job_id'] );
@@ -454,6 +455,26 @@ class AbilityRunnerTest extends AbilitiesTestCase {
 
         $this->assertSame( 1, $this->calls );
         $this->assertSame( 12, $this->db->rows[1]['credits'] );
+        $this->assertSame( 20, $this->db->rows[1]['credit_estimate'] );
+    }
+
+    /**
+     * A paid run that fails logs no estimate, like it logs no credits.
+     *
+     * @return void
+     */
+    public function test_failed_paid_run_logs_no_estimate(): void {
+        $definition = $this->fixture( AbilityDefinition::WRITE, AbilityError::create( 'not_found' ) )->spends_credits(
+            static function (): int {
+                return 20;
+            },
+            ''
+        );
+
+        $this->runner()->run( $definition, array( 'max_credits' => 30 ) );
+
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
+        $this->assertNull( $this->db->rows[1]['credit_estimate'] );
     }
 
     /**
