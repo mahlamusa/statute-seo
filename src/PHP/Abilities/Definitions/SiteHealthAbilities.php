@@ -245,25 +245,21 @@ class SiteHealthAbilities implements AbilityProvider {
                 static function ( array $job ) use ( $service ): array {
                     $post_ids = json_decode( $job['ref'], true );
                     $progress = $service->progress( is_array( $post_ids ) ? $post_ids : array(), $job['created_at'] );
-
-                    if ( $progress['done'] < $progress['total'] ) {
-                        return array(
-                            'status'   => 0 === $progress['done'] ? 'queued' : 'running',
-                            'progress' => array(
-                                'done'  => $progress['done'],
-                                'total' => $progress['total'],
-                            ),
-                        );
-                    }
-
-                    return array(
+                    $status   = array(
                         'status'   => 'complete',
                         'progress' => array(
                             'done'  => $progress['done'],
                             'total' => $progress['total'],
                         ),
-                        'result'   => array( 'posts' => $progress['scores'] ),
                     );
+
+                    if ( $progress['done'] < $progress['total'] ) {
+                        $status['status'] = 0 === $progress['done'] ? 'queued' : 'running';
+                    } else {
+                        $status['result'] = array( 'posts' => $progress['scores'] );
+                    }
+
+                    return $status;
                 }
             );
     }
