@@ -27,8 +27,10 @@ defined( 'ABSPATH' ) || exit;
  *    not logged; a dry run answers the estimate without running anything.
  * 3. The definition's execute callback, which calls the services.
  * 4. One agent log row for an ability that is not read-only, on success or
- *    failure. A callback that throws, or returns something else than an
- *    outcome or an error, is answered and logged as an `exception` error.
+ *    failure. An execute callback that throws, or returns something else
+ *    than an outcome or an error, is answered and logged as an `exception`
+ *    error. A guard, estimator or permission callback that throws is answered
+ *    with the same error and not logged, as nothing ran.
  * 5. The output of the {@see AbilityOutcome}, which WordPress checks against
  *    the output schema.
  *
@@ -80,34 +82,38 @@ class AbilityRunner {
     public function run( AbilityDefinition $definition, $input ) {
         $input = is_array( $input ) ? $input : array();
 
-        foreach ( $definition->guards() as $guard ) {
-            $refusal = $guard( $input );
-            if ( $refusal instanceof WP_Error ) {
-                return $refusal;
+        // WordPress 6.9 does not catch what an ability callback throws, so it is answered as an error here.
+        try {
+            foreach ( $definition->guards() as $guard ) {
+                $refusal = $guard( $input );
+                if ( $refusal instanceof WP_Error ) {
+                    return $refusal;
+                }
             }
-        }
 
-        if ( $definition->spends() ) {
-            $decision = $this->credits->check( $definition, $input );
-            if ( is_wp_error( $decision ) ) {
-                return $decision;
+            if ( $definition->spends() ) {
+                $decision = $this->credits->check( $definition, $input );
+                if ( is_wp_error( $decision ) ) {
+                    return $decision;
+                }
+                if ( $decision['dry_run'] ) {
+                    return array(
+                        'dry_run'     => true,
+                        'estimate'    => $decision['estimate'],
+                        'max_credits' => $decision['max_credits'],
+                        'ceiling'     => $decision['ceiling'],
+                        'balance'     => $decision['balance'],
+                    );
+                }
             }
-            if ( $decision['dry_run'] ) {
-                return array(
-                    'dry_run'     => true,
-                    'estimate'    => $decision['estimate'],
-                    'max_credits' => $decision['max_credits'],
-                    'ceiling'     => $decision['ceiling'],
-                    'balance'     => $decision['balance'],
-                );
-            }
+        } catch ( Throwable $exception ) {
+            return self::exception_error( $exception );
         }
 
         try {
             $outcome = ( $definition->execute() )( $input );
         } catch ( Throwable $exception ) {
-            // WordPress 6.9 does not catch what an execute callback throws, so it is answered as an error here.
-            $outcome = new WP_Error( 'exception', esc_html( $exception->getMessage() ), array( 'status' => 500 ) );
+            $outcome = self::exception_error( $exception );
         }
         if ( ! $outcome instanceof AbilityOutcome && ! $outcome instanceof WP_Error ) {
             $outcome = new WP_Error( 'exception', sprintf( 'The execute callback of %s must return an AbilityOutcome or a WP_Error.', $definition->name() ), array( 'status' => 500 ) );
@@ -131,9 +137,26 @@ class AbilityRunner {
      * @return bool|WP_Error Whether the current user may run the ability.
      */
     public function permit( AbilityDefinition $definition, $input ) {
-        $allowed = ( $definition->permission() )( is_array( $input ) ? $input : array() );
+        try {
+            $allowed = ( $definition->permission() )( is_array( $input ) ? $input : array() );
+        } catch ( Throwable $exception ) {
+            return self::exception_error( $exception );
+        }
 
         return $allowed instanceof WP_Error ? $allowed : true === $allowed;
+    }
+
+    /**
+     * The error a callback that throws is answered with.
+     *
+     * @since 1.0.0
+     *
+     * @param Throwable $exception What the callback threw.
+     *
+     * @return WP_Error `exception` error with the escaped message.
+     */
+    private static function exception_error( Throwable $exception ): WP_Error {
+        return new WP_Error( 'exception', esc_html( $exception->getMessage() ), array( 'status' => 500 ) );
     }
 
     /**

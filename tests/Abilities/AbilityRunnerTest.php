@@ -293,4 +293,36 @@ class AbilityRunnerTest extends AbilitiesTestCase {
         $this->assertSame( 'exception', $result->get_error_code() );
         $this->assertSame( array(), $this->db->rows );
     }
+
+    /**
+     * A guard or permission callback that throws is answered as an exception error and nothing is logged.
+     *
+     * @return void
+     */
+    public function test_throwing_guard_and_permission_are_errors(): void {
+        $throw      = static function () {
+            throw new RuntimeException( 'Guard boom.' );
+        };
+        $definition = ( new AbilityDefinition(
+            'statute-seo/guarded',
+            'Guarded',
+            'Guarded.',
+            array( 'type' => 'object' ),
+            array(),
+            AbilityDefinition::WRITE,
+            $throw,
+            static function (): AbilityOutcome {
+                return AbilityOutcome::of( array() );
+            }
+        ) )->with_guard( $throw );
+
+        $result = $this->runner()->run( $definition, array() );
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'exception', $result->get_error_code() );
+        $this->assertSame( array(), $this->db->rows );
+
+        $denied = $this->runner()->permit( $definition, array() );
+        $this->assertInstanceOf( WP_Error::class, $denied );
+        $this->assertSame( 'Guard boom.', $denied->get_error_message() );
+    }
 }
