@@ -199,7 +199,7 @@ final class PostSeoFieldMap {
             return (bool) $value;
         }
         if ( 'list' === $type ) {
-            // Focus keywords saved by older screens may be one comma separated string.
+            // Focus keywords imported from another SEO plugin may be one comma separated string.
             $list = is_array( $value ) ? $value : explode( ',', is_string( $value ) ? $value : '' );
 
             return array_values(

@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use StatuteSeo\Audit\CriterionResult;
 use StatuteSeo\Services\PostSeoQuery;
 use StatuteSeo\Services\SeoFilterQuery;
 use StatuteSeo\Tests\Support\PostAccessFixture;
@@ -111,6 +112,9 @@ class PostSeoQueryTest extends TestCase {
     /**
      * The failing check pattern matches a check that fails or warns, and nothing else.
      *
+     * The audit is built from real check results, so a change to their stored
+     * shape breaks this test instead of the filter.
+     *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      *
@@ -127,20 +131,8 @@ class PostSeoQueryTest extends TestCase {
                     'score'    => 50,
                     'criteria' => array(
                         'basic_seo' => array(
-                            array(
-                                'id'      => 'seo_title_length',
-                                'label'   => $label,
-                                'status'  => $status,
-                                'message' => $label,
-                                'weight'  => 5,
-                            ),
-                            array(
-                                'id'      => 'meta_description_length',
-                                'label'   => 'Description',
-                                'status'  => 'fail',
-                                'message' => 'Description',
-                                'weight'  => 5,
-                            ),
+                            ( new CriterionResult( 'seo_title_length', 'basic_seo', $status, $label, 5 ) )->to_array(),
+                            ( new CriterionResult( 'meta_description_length', 'basic_seo', 'fail', 'Description', 5 ) )->to_array(),
                         ),
                     ),
                 )
