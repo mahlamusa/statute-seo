@@ -87,6 +87,7 @@ abstract class AbilitiesTestCase extends TestCase {
         Functions\stubs(
             array(
                 '__'             => null,
+                'esc_html'       => null,
                 'esc_url_raw'    => null,
                 'wp_json_encode' => 'json_encode',
             )

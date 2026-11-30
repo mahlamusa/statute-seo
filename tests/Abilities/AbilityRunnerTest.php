@@ -16,7 +16,6 @@ use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\CloudRequirement;
 use StatuteSeo\Abilities\Support\CreditGuard;
 use RuntimeException;
-use UnexpectedValueException;
 use WP_Error;
 
 /**
@@ -242,7 +241,7 @@ class AbilityRunnerTest extends AbilitiesTestCase {
     }
 
     /**
-     * A write callback that throws is logged as an exception error, and the exception goes on.
+     * A write callback that throws is answered and logged as an exception error.
      *
      * @return void
      */
@@ -260,22 +259,21 @@ class AbilityRunnerTest extends AbilitiesTestCase {
             }
         );
 
-        try {
-            $this->runner()->run( $definition, array() );
-            $this->fail( 'The exception was swallowed.' );
-        } catch ( RuntimeException $e ) {
-            $this->assertSame( 'Boom.', $e->getMessage() );
-        }
+        $result = $this->runner()->run( $definition, array() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'exception', $result->get_error_code() );
+        $this->assertSame( 'Boom.', $result->get_error_message() );
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
         $this->assertSame( 'exception', $this->db->rows[1]['error_code'] );
     }
 
     /**
-     * A callback that answers something else than an outcome or an error is a programming error.
+     * A callback that answers something else than an outcome or an error is answered as an exception error.
      *
      * @return void
      */
-    public function test_bad_callback_return_throws(): void {
+    public function test_bad_callback_return_is_an_error(): void {
         $definition = new AbilityDefinition(
             'statute-seo/bad',
             'Bad',
@@ -289,8 +287,10 @@ class AbilityRunnerTest extends AbilitiesTestCase {
             }
         );
 
-        $this->expectException( UnexpectedValueException::class );
+        $result = $this->runner()->run( $definition, array() );
 
-        $this->runner()->run( $definition, array() );
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'exception', $result->get_error_code() );
+        $this->assertSame( array(), $this->db->rows );
     }
 }

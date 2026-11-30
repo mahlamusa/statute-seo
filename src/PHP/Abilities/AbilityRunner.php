@@ -11,7 +11,6 @@ namespace StatuteSeo\Abilities;
 use StatuteSeo\Abilities\Log\AbilityLogRepository;
 use StatuteSeo\Abilities\Support\CreditGuard;
 use Throwable;
-use UnexpectedValueException;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -28,8 +27,8 @@ defined( 'ABSPATH' ) || exit;
  *    not logged; a dry run answers the estimate without running anything.
  * 3. The definition's execute callback, which calls the services.
  * 4. One agent log row for an ability that is not read-only, on success or
- *    failure. A callback that throws is logged as an `exception` error and
- *    the exception goes on to WordPress, which answers it as an error.
+ *    failure. A callback that throws, or returns something else than an
+ *    outcome or an error, is answered and logged as an `exception` error.
  * 5. The output of the {@see AbilityOutcome}, which WordPress checks against
  *    the output schema.
  *
@@ -77,8 +76,6 @@ class AbilityRunner {
      * @param mixed             $input      Input WordPress validated against the input schema.
      *
      * @return array<string|int, mixed>|WP_Error Output, or the error.
-     * @throws UnexpectedValueException When the execute callback returns something else than an outcome or an error.
-     * @throws Throwable When the execute callback throws; the run is logged first.
      */
     public function run( AbilityDefinition $definition, $input ) {
         $input = is_array( $input ) ? $input : array();
@@ -109,13 +106,11 @@ class AbilityRunner {
         try {
             $outcome = ( $definition->execute() )( $input );
         } catch ( Throwable $exception ) {
-            if ( ! $definition->is_readonly() ) {
-                $this->record( $definition, new WP_Error( 'exception', $exception->getMessage() ) );
-            }
-            throw $exception;
+            // WordPress 6.9 does not catch what an execute callback throws, so it is answered as an error here.
+            $outcome = new WP_Error( 'exception', esc_html( $exception->getMessage() ), array( 'status' => 500 ) );
         }
         if ( ! $outcome instanceof AbilityOutcome && ! $outcome instanceof WP_Error ) {
-            throw new UnexpectedValueException( sprintf( 'The execute callback of %s must return an AbilityOutcome or a WP_Error.', $definition->name() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Developer message; WordPress turns it into an error.
+            $outcome = new WP_Error( 'exception', sprintf( 'The execute callback of %s must return an AbilityOutcome or a WP_Error.', $definition->name() ), array( 'status' => 500 ) );
         }
 
         if ( ! $definition->is_readonly() ) {
