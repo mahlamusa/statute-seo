@@ -30,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
  * When the work is already running (for example a site audit another user
  * started), the start ability calls {@see self::create()} again with the same
  * type and ref for the current user and returns that new job ID. Both IDs
- * resolve to the same work, and each user can read only their own.
+ * resolve to the same work, and each follows the read rule below.
  *
  * A resolver gets the job record (`job_id`, `type`, `ref`, `user_id`,
  * `created_at`) and returns `status` (`queued`, `running`, `complete`,

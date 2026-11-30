@@ -35,7 +35,9 @@ defined( 'ABSPATH' ) || exit;
  *   false or a `WP_Error`. Use the same check as the REST route.
  * - The execute callback receives the input array and returns an
  *   {@see AbilityOutcome} or a `WP_Error` (build it with
- *   {@see Support\AbilityError}).
+ *   {@see Support\AbilityError}). On WordPress before 7.1 a read-only
+ *   ability run over the REST route gets its input from the query string,
+ *   so integers and booleans arrive as strings: cast them before use.
  *
  * Optional parts are added with the `with_*`, `for_module` and
  * `spends_credits` methods, each returning a changed copy:
@@ -44,6 +46,9 @@ defined( 'ABSPATH' ) || exit;
  * - {@see self::with_object_type()}: the object type the agent log records.
  * - {@see self::with_guard()}: a check run before the credit guard, such as
  *   a confirmation or forbidden-setting check; a refusal is not logged.
+ *   Checks that the objects in the input exist and have the right type
+ *   belong here too, so a call naming a missing object is refused before
+ *   any credit check and is not logged as a run.
  * - {@see self::spends_credits()}: the worst-case credit estimator and the
  *   Statute Cloud action of its plan gate. `max_credits` and `dry_run` are
  *   then added to the input schema and the dry run answer to the output
