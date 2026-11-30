@@ -142,6 +142,8 @@ class AiFixJobStatusTest extends AbilitiesTestCase {
 
         $this->assertInstanceOf( WP_Error::class, $status );
         $this->assertSame( 'job_not_found', $status->get_error_code() );
+        $this->assertStringContainsString( '12 hours', $status->get_error_message() );
+        $this->assertSame( 404, $status->get_error_data()['status'] );
     }
 
     /**

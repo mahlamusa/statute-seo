@@ -8,7 +8,6 @@
 
 namespace StatuteSeo\Abilities\CloudAi;
 
-use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Cloud\Jobs\ImageAltHandler;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\ImageAlt\ImageAltService;
@@ -22,9 +21,13 @@ defined( 'ABSPATH' ) || exit;
  * Optimize and alt text jobs.
  *
  * A bulk batch is read from {@see BulkProgress}, the same progress the Posts
- * list banner shows, for the user who started it. An alt text run has no
- * batch: its job keeps the images it sent, and each image counts as done
- * once it has alt text and as running while its Statute Cloud job runs.
+ * list banner shows, for the user who started it; that progress is dropped
+ * once the batch outlives its pending jobs (about 12 hours) or the site
+ * reconnects, while the job ID lives 7 days. An alt text run has no batch:
+ * its job keeps the images without alt text the call named, and each image
+ * counts as done once it has alt text and as running while its Statute Cloud
+ * job runs. An image the run did not send (one the user cannot edit, or out
+ * of time) counts as done without alt text.
  *
  * @since 1.0.0
  */
@@ -88,7 +91,7 @@ class AiFixJobStatus {
      *
      * @param array{job_id: string, type: string, ref: string, user_id: int, created_at: int} $job Job record; `ref` is the batch ID.
      *
-     * @return array{status: string, progress: array{done: int, total: int}, result: array<string, mixed>}|WP_Error Status, or `job_not_found` once the batch is no longer tracked.
+     * @return array{status: string, progress: array{done: int, total: int}, result: array<string, mixed>}|WP_Error Status, or `job_not_found` saying the progress is no longer kept once the batch is not tracked.
      */
     public function batch( array $job ) {
         foreach ( $this->progress->statuses( $job['user_id'] ) as $batch ) {
@@ -120,7 +123,12 @@ class AiFixJobStatus {
             );
         }
 
-        return AbilityError::create( 'job_not_found' );
+        // The job ID lives 7 days, the batch progress only as long as its pending jobs.
+        return new WP_Error(
+            'job_not_found',
+            __( 'The progress of this run is no longer kept: it is kept for about 12 hours after the run starts, and is cleared when the site reconnects to Statute Cloud. Check the posts themselves for the result.', 'statute-seo' ),
+            array( 'status' => 404 )
+        );
     }
 
     /**
@@ -128,7 +136,7 @@ class AiFixJobStatus {
      *
      * @since 1.0.0
      *
-     * @param array{job_id: string, type: string, ref: string, user_id: int, created_at: int} $job Job record; `ref` lists the attachment IDs sent, comma separated.
+     * @param array{job_id: string, type: string, ref: string, user_id: int, created_at: int} $job Job record; `ref` lists the attachment IDs without alt text the call named, comma separated.
      *
      * @return array{status: string, progress: array{done: int, total: int}, result: array{written: int, without_alt: int}} Status.
      */
