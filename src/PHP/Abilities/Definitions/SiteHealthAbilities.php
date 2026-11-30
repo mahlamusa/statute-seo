@@ -26,7 +26,6 @@ use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\PostLinks;
 use StatuteSeo\Services\SiteHealthAccess;
 use StatuteSeo\Settings;
-use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -461,7 +460,7 @@ class SiteHealthAbilities implements AbilityProvider {
             ),
             AbilityDefinition::READ,
             static function ( array $input ): bool {
-                return DrawerAccess::can_optimize() && PostAccess::can_read( (int) ( $input['post_id'] ?? 0 ) );
+                return DrawerAccess::can_read_post( (int) ( $input['post_id'] ?? 0 ) );
             },
             static function ( array $input ) use ( $links ): AbilityOutcome {
                 $post_id = (int) $input['post_id'];
@@ -470,7 +469,7 @@ class SiteHealthAbilities implements AbilityProvider {
             }
         ) )
             ->for_module( 'link-counter' )
-            ->with_guard( array( self::class, 'post_exists' ) );
+            ->with_guard( array( PostSeoAbilities::class, 'post_exists' ) );
     }
 
     /**
@@ -520,23 +519,7 @@ class SiteHealthAbilities implements AbilityProvider {
                     )
                 );
             }
-        ) )->with_guard( array( self::class, 'post_exists' ) );
-    }
-
-    /**
-     * Guard: the post in the input exists.
-     *
-     * The permission checks already refuse a missing post; this keeps the
-     * execute callbacks from ever getting one.
-     *
-     * @since 1.0.0
-     *
-     * @param array<string, mixed> $input Input with post_id.
-     *
-     * @return WP_Error|null `not_found`, or null to go on.
-     */
-    public static function post_exists( array $input ): ?WP_Error {
-        return get_post( (int) ( $input['post_id'] ?? 0 ) ) ? null : AbilityError::create( 'not_found' );
+        ) )->with_guard( array( PostSeoAbilities::class, 'post_exists' ) );
     }
 
     /**
