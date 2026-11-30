@@ -144,7 +144,7 @@ class AiFixService {
         $post_ids = AiFixEstimates::ids( $input['post_ids'] ?? array() );
         $groups   = OptimizeMetrics::sanitize_groups( $input['groups'] ?? OptimizeMetrics::group_keys() );
 
-        $result = $this->optimize->queue( $post_ids, $user_id, $groups, rest_sanitize_boolean( $input['featured_image'] ?? false ) );
+        $result = $this->optimize->queue( $post_ids, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
         if ( is_wp_error( $result ) ) {
             return $this->cloud_error( $result );
         }
@@ -182,7 +182,7 @@ class AiFixService {
         $ids     = AiFixEstimates::ids( $input['attachment_ids'] ?? array() );
         $missing = AiFixEstimates::without_alt( $ids );
 
-        $result = $this->alt_text->queue( $missing, $user_id, rest_sanitize_boolean( $input['update_content'] ?? false ) );
+        $result = $this->alt_text->queue( $missing, $user_id, rest_sanitize_boolean( (string) ( $input['update_content'] ?? '' ) ) );
         $error  = $result['error'];
         if ( $error instanceof WP_Error && 0 === $result['queued'] ) {
             return $this->cloud_error( $error );
