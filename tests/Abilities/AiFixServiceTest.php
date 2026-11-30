@@ -295,7 +295,8 @@ class AiFixServiceTest extends AbilitiesTestCase {
         $this->assertInstanceOf( AbilityOutcome::class, $outcome );
         $this->assertSame( 'partial', $outcome->result() );
         $this->assertNotNull( $outcome->output()['job_id'] );
-        $this->assertStringContainsString( 'balance', $outcome->output()['error'] );
+        $this->assertStringContainsString( 'enough Statute Cloud credits', $outcome->output()['error'] );
+        $this->assertStringNotContainsString( 'nothing was run or charged', $outcome->output()['error'] );
     }
 
     /**
@@ -327,7 +328,7 @@ class AiFixServiceTest extends AbilitiesTestCase {
     }
 
     /**
-     * Statute Cloud refusals become ability errors; other errors keep their code with a status.
+     * Statute Cloud refusals become ability errors; other errors keep only their mapped code and message with a status.
      *
      * @return void
      */
@@ -342,7 +343,16 @@ class AiFixServiceTest extends AbilitiesTestCase {
                     'credit_balance' => 3,
                 )
             ),
-            new WP_Error( 'no_valid_posts', 'Nothing to generate' )
+            new WP_Error( 'no_valid_posts', 'Nothing to generate' ),
+            new WP_Error(
+                'api_error',
+                'Raw cloud text',
+                array(
+                    'status'         => 423,
+                    'code'           => 'site_locked',
+                    'credit_balance' => 9,
+                )
+            )
         );
         $service = $this->service( null );
         $input   = array( 'post_ids' => array( 4 ) );
@@ -358,6 +368,11 @@ class AiFixServiceTest extends AbilitiesTestCase {
         $nothing = $service->titles_descriptions( $input );
         $this->assertSame( 'no_valid_posts', $nothing->get_error_code() );
         $this->assertSame( 400, $nothing->get_error_data()['status'] );
+
+        $locked = $service->titles_descriptions( $input );
+        $this->assertSame( 'site_locked', $locked->get_error_code() );
+        $this->assertStringNotContainsString( 'Raw cloud text', $locked->get_error_message() );
+        $this->assertSame( array( 'status' => 423 ), $locked->get_error_data() );
         $this->assertSame( array(), $this->options );
     }
 

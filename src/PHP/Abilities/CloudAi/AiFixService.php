@@ -167,7 +167,9 @@ class AiFixService {
      * Only the images without alt text, the ones the credit guard priced,
      * are handed to the service. A cloud error that stops the run after some
      * images were queued is reported in `error` next to the job, since those
-     * images are already charged and are being written.
+     * images are already charged and are being written; it carries the
+     * message the Media Library shows, not the ability error, whose message
+     * says nothing was charged.
      *
      * @since 1.0.0
      *
@@ -194,7 +196,8 @@ class AiFixService {
             'unsupported' => $result['unsupported'],
             'failed'      => $result['failed'],
             'out_of_time' => $result['out_of_time'],
-            'error'       => $error instanceof WP_Error ? $this->cloud_error( $error )->get_error_message() : null,
+            // The mapped message, as the ability error would say nothing was charged.
+            'error'       => $error instanceof WP_Error ? CloudErrorMapper::map( $error )['message'] : null,
         );
 
         return $this->outcome( $job_id, $counts, $ids, $result['queued'] < count( $missing ) );
@@ -222,13 +225,18 @@ class AiFixService {
     }
 
     /**
-     * The ability error of a Statute Cloud refusal, or the service error as it is.
+     * The ability error of a Statute Cloud refusal, or the mapped service error.
+     *
+     * Any other error keeps the code and message {@see CloudErrorMapper}
+     * gives it (so a locked site or organization reads as in the screens)
+     * and drops the rest of the cloud answer.
      *
      * @since 1.0.0
      *
      * @param WP_Error $error Error from a service.
      *
-     * @return WP_Error `not_connected`, `insufficient_credits` or `plan_required`, else the error with an HTTP status.
+     * @return WP_Error `not_connected`, `insufficient_credits` or `plan_required`, else the mapped code and
+     *                  message with an HTTP status and no other data.
      */
     private function cloud_error( WP_Error $error ): WP_Error {
         $mapped = CloudErrorMapper::map( $error );
@@ -249,13 +257,15 @@ class AiFixService {
             case CloudErrorMapper::PLAN_REQUIRED:
                 return AbilityError::create( 'plan_required', array( 'plan' => $mapped['required_plan'] ) );
             default:
-                $data = $error->get_error_data();
-                if ( is_array( $data ) && isset( $data['status'] ) ) {
-                    return $error;
+                // Only the code, message and status reach the agent, as in the REST answer of the screens.
+                $data   = $error->get_error_data();
+                $status = $mapped['status'];
+                if ( ! is_array( $data ) || ! isset( $data['status'] ) ) {
+                    // A service error without a status refuses the input, such as posts with nothing to fix.
+                    $status = 500 === $status ? 400 : $status;
                 }
 
-                // A service error without a status refuses the input, such as posts with nothing to fix.
-                return new WP_Error( $error->get_error_code(), $error->get_error_message(), array( 'status' => 500 === $mapped['status'] ? 400 : $mapped['status'] ) );
+                return new WP_Error( $mapped['code'], $mapped['message'], array( 'status' => $status ) );
         }
     }
 }
