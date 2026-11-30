@@ -210,6 +210,58 @@ class AbilityRunnerTest extends AbilitiesTestCase {
     }
 
     /**
+     * The string and integer forms of a true dry_run, with max_credits as a string.
+     *
+     * @return array<string, array{0: mixed}> Value sent.
+     */
+    public static function string_dry_runs(): array {
+        return array(
+            'string true' => array( 'true' ),
+            'string 1'    => array( '1' ),
+            'integer 1'   => array( 1 ),
+        );
+    }
+
+    /**
+     * A dry run sent as a string or integer answers the estimate and never runs the callback.
+     *
+     * @dataProvider string_dry_runs
+     *
+     * @param mixed $dry_run Value sent.
+     *
+     * @return void
+     */
+    public function test_string_dry_run_is_not_a_run( $dry_run ): void {
+        $definition = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array() ) )->spends_credits(
+            static function (): int {
+                return 20;
+            },
+            ''
+        );
+
+        $output = $this->runner()->run(
+            $definition,
+            array(
+                'max_credits' => '30',
+                'dry_run'     => $dry_run,
+            )
+        );
+
+        $this->assertSame(
+            array(
+                'dry_run'     => true,
+                'estimate'    => 20,
+                'max_credits' => 30,
+                'ceiling'     => 50,
+                'balance'     => 500,
+            ),
+            $output
+        );
+        $this->assertSame( 0, $this->calls );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
      * A paid run within the limits runs and logs the credits charged.
      *
      * @return void

@@ -87,14 +87,35 @@ class CreditGuardTest extends AbilitiesTestCase {
     }
 
     /**
-     * A missing or negative max_credits is refused before the cloud is asked.
+     * A missing, negative or non-integer max_credits is refused before the cloud is asked.
      *
      * @return void
      */
     public function test_missing_max_credits_is_invalid_input(): void {
         $this->assertRefused( $this->check( $this->account(), $this->input( array() ) ), 'invalid_input' );
-        $this->assertRefused( $this->check( $this->account(), $this->input( array( 'max_credits' => -1 ) ) ), 'invalid_input' );
-        $this->assertRefused( $this->check( $this->account(), $this->input( array( 'max_credits' => '300' ) ) ), 'invalid_input' );
+        foreach ( array( -1, '-1', 'abc', '300abc', 5.5, '5.5', true, null, array( 300 ) ) as $max_credits ) {
+            $this->assertRefused( $this->check( $this->account(), $this->input( array( 'max_credits' => $max_credits ) ) ), 'invalid_input' );
+        }
+    }
+
+    /**
+     * A max_credits sent as an integer string is compared, and answered, as a number.
+     *
+     * @return void
+     */
+    public function test_numeric_string_max_credits_is_a_number(): void {
+        $this->options['statute_seo_settings']['abilities']['max_credits_per_call'] = 500;
+
+        $this->assertSame( 300, $this->check( $this->account(), $this->input( array( 'max_credits' => '300' ) ) )['max_credits'] );
+        $this->assertSame( 300, $this->check( $this->account(), $this->input( array( 'max_credits' => ' 300 ' ) ) )['max_credits'] );
+        $this->assertRefused(
+            $this->check( $this->account( 90 ), $this->input( array( 'max_credits' => '150' ) ) ),
+            'credit_budget_exceeded',
+            array(
+                'estimate'    => 200,
+                'max_credits' => 150,
+            )
+        );
     }
 
     /**
@@ -227,6 +248,72 @@ class CreditGuardTest extends AbilitiesTestCase {
             ),
             $decision
         );
+    }
+
+    /**
+     * The boolean-like forms of dry_run that WordPress validation accepts.
+     *
+     * @return array<string, array{0: mixed, 1: bool}> Value and whether it is a dry run.
+     */
+    public static function dry_run_forms(): array {
+        return array(
+            'string true'  => array( 'true', true ),
+            'string TRUE'  => array( 'TRUE', true ),
+            'string 1'     => array( '1', true ),
+            'integer 1'    => array( 1, true ),
+            'string false' => array( 'false', false ),
+            'string 0'     => array( '0', false ),
+            'integer 0'    => array( 0, false ),
+            'false'        => array( false, false ),
+        );
+    }
+
+    /**
+     * Every boolean-like dry_run is read as WordPress validates it, so a string true never charges.
+     *
+     * @dataProvider dry_run_forms
+     *
+     * @param mixed $dry_run  Value sent.
+     * @param bool  $expected Whether it is a dry run.
+     *
+     * @return void
+     */
+    public function test_dry_run_forms( $dry_run, bool $expected ): void {
+        $this->options['statute_seo_settings']['abilities']['max_credits_per_call'] = 500;
+
+        $decision = $this->check(
+            $this->account( 500 ),
+            $this->input(
+                array(
+                    'max_credits' => 300,
+                    'dry_run'     => $dry_run,
+                )
+            )
+        );
+
+        $this->assertSame( $expected, $decision['dry_run'] );
+    }
+
+    /**
+     * A string true dry run answers the estimate even when the balance is too low.
+     *
+     * @return void
+     */
+    public function test_string_dry_run_skips_the_balance_check(): void {
+        $this->options['statute_seo_settings']['abilities']['max_credits_per_call'] = 500;
+
+        $decision = $this->check(
+            $this->account( 5 ),
+            $this->input(
+                array(
+                    'max_credits' => 300,
+                    'dry_run'     => 'true',
+                )
+            )
+        );
+
+        $this->assertTrue( $decision['dry_run'] );
+        $this->assertSame( 200, $decision['estimate'] );
     }
 
     /**

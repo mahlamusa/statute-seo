@@ -97,6 +97,31 @@ abstract class AbilitiesTestCase extends TestCase {
                 return $thing instanceof WP_Error;
             }
         );
+        // The two REST helpers below copy WordPress core, so input is read as core validates it.
+        Functions\when( 'rest_sanitize_boolean' )->alias(
+            static function ( $value ): bool {
+                if ( is_string( $value ) && in_array( strtolower( $value ), array( 'false', '0' ), true ) ) {
+                    return false;
+                }
+
+                return (bool) $value;
+            }
+        );
+        Functions\when( 'rest_is_integer' )->alias(
+            static function ( $value ): bool {
+                if ( is_int( $value ) ) {
+                    return true;
+                }
+                if ( is_string( $value ) && preg_match( '/^\s*[+-]?[0-9]+\s*$/', $value ) ) {
+                    return true;
+                }
+                if ( ! is_numeric( $value ) ) {
+                    return false;
+                }
+
+                return floor( (float) $value ) === (float) $value;
+            }
+        );
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
                 return $this->options[ $name ] ?? $fallback;
