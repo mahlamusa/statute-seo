@@ -39,7 +39,7 @@ class JobAbilities implements AbilityProvider {
      */
     public function definitions( JobRegistry $jobs ): array {
         return array(
-            ( new AbilityDefinition(
+            new AbilityDefinition(
                 'statute-seo/get-job-status',
                 __( 'Get job status', 'statute-seo' ),
                 __( 'Reports the status of a long-running Statute SEO job, such as a site audit or a bulk optimization, from the job_id its start ability returned. Status is queued, running, complete, failed or cancelled; progress counts done and total items when known; result holds the final result once complete. Jobs can be read for 7 days, by the user who started them or an administrator.', 'statute-seo' ),
@@ -88,7 +88,7 @@ class JobAbilities implements AbilityProvider {
 
                     return is_wp_error( $status ) ? $status : AbilityOutcome::of( $status );
                 }
-            ) )->with_object_type( 'job' ),
+            ),
         );
     }
 }

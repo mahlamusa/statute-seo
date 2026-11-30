@@ -175,7 +175,7 @@ class JobRegistryTest extends AbilitiesTestCase {
     }
 
     /**
-     * The get-job-status ability is read-only, logged as a job, and answers the registry status.
+     * The get-job-status ability is read-only and answers the registry status.
      *
      * @return void
      */
@@ -187,7 +187,6 @@ class JobRegistryTest extends AbilitiesTestCase {
         $definition = $definitions[0];
         $this->assertSame( 'statute-seo/get-job-status', $definition->name() );
         $this->assertTrue( $definition->is_readonly() );
-        $this->assertSame( 'job', $definition->object_type() );
         $this->assertSame( '', $definition->module() );
         $this->assertSame( array( 'job_id' ), $definition->input_schema()['required'] );
         $this->assertFalse( $definition->input_schema()['additionalProperties'] );
