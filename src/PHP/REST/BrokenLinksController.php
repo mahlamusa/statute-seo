@@ -11,6 +11,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Services\BrokenLinkService;
+use StatuteSeo\Services\SiteHealthAccess;
 use StatuteSeo\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -137,12 +138,7 @@ class BrokenLinksController {
      * @return bool
      */
     public function check_link_permission( WP_REST_Request $request ): bool {
-        $link_id = (int) $request->get_param( 'link_id' );
-        $post_id = ( new BrokenLinkService() )->get_post_id_for_link( $link_id );
-        if ( $post_id <= 0 ) {
-            return false;
-        }
-        return current_user_can( 'edit_post', $post_id );
+        return SiteHealthAccess::can_recheck_link( (int) $request->get_param( 'link_id' ) );
     }
 
     /**
@@ -158,7 +154,7 @@ class BrokenLinksController {
      * @return bool
      */
     public function check_dashboard_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'statute_seo_site_auditor' ) || current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+        return SiteHealthAccess::can_view_broken_links();
     }
 
     /**

@@ -78,6 +78,13 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 | `generate-titles-descriptions` | Writes SEO titles and meta descriptions for up to 50 posts with AI, in the background. Empty fields are filled; a field that already has a value gets suggestions that wait for your review, as with the bulk action. Progress can be followed for about 12 hours. | At most the per-post price for each post named |
 | `optimize-posts` | Fixes the failing SEO checks of up to 50 posts with AI, in the background, like **Optimize with AI**. Progress can be followed for about 12 hours. | Up to the per-post maximum for each post named; usually less |
 | `generate-alt-text` | Writes alt text for up to 50 Media Library images that have none, in the background. Images that already have alt text are skipped and not charged. | The per-image price for each image without alt text |
+| `start-site-audit` | Starts the Site Auditor in the background and returns a job ID to follow with `get-job-status`. If an audit is already running, it follows that one instead of starting another. Needs **SEO Analysis**. | Free |
+| `get-site-audit` | Reads the latest Site Auditor report: health score, score distribution and the critical, warning and info issues with the posts, users or terms each affects, a page at a time. Needs **SEO Analysis**. | Free |
+| `start-bulk-audit` | Re-runs the SEO checks on up to 500 posts in the background and returns a job ID; the finished job lists each post's new score. Posts the user can't edit are listed as skipped. | Free |
+| `list-broken-links` | Lists the broken links found in post content, filtered by post or HTTP status, a page at a time. | Free |
+| `recheck-broken-links` | Checks up to 5 broken links again now, for example after fixing them. Links that work again leave the list. | Free |
+| `get-post-links` | Lists a post's internal and external links with their anchor text. Needs **Link Counter**. | Free |
+| `get-schema-preview` | Returns the JSON-LD structured data a post prints on its page. | Free |
 
 Abilities that belong to a module (for example the redirect abilities and **Redirections**) are offered only while that module is on.
 

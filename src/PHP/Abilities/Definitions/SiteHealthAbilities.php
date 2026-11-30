@@ -1,0 +1,693 @@
+<?php
+/**
+ * The site health and audit abilities.
+ *
+ * @package StatuteSeo\Abilities\Definitions
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Abilities\Definitions;
+
+use StatuteSeo\Abilities\AbilityDefinition;
+use StatuteSeo\Abilities\AbilityOutcome;
+use StatuteSeo\Abilities\AbilityProvider;
+use StatuteSeo\Abilities\Support\AbilityError;
+use StatuteSeo\Abilities\Support\JobRegistry;
+use StatuteSeo\Audit\SiteAuditEngine;
+use StatuteSeo\Audit\SiteAuditRuns;
+use StatuteSeo\Frontend\SchemaOutput;
+use StatuteSeo\Frontend\SchemaPreview;
+use StatuteSeo\Services\BrokenLinkQuery;
+use StatuteSeo\Services\BrokenLinkRechecker;
+use StatuteSeo\Services\BrokenLinkService;
+use StatuteSeo\Services\BulkAuditService;
+use StatuteSeo\Services\DrawerAccess;
+use StatuteSeo\Services\PostAccess;
+use StatuteSeo\Services\PostLinks;
+use StatuteSeo\Services\SiteHealthAccess;
+use StatuteSeo\Settings;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Describes the abilities that run and read the Site Auditor, audit posts in
+ * bulk, list and recheck broken links, and read a post's links and JSON-LD.
+ *
+ * - `start-site-audit` and `get-site-audit`, gated by the SEO Analysis
+ *   module like the Site Auditor screen; start returns a `site_audit` job.
+ * - `start-bulk-audit`, which returns a `bulk_audit` job.
+ * - `list-broken-links` and `recheck-broken-links`.
+ * - `get-post-links`, gated by the Link Counter module like its REST route.
+ * - `get-schema-preview`.
+ *
+ * Each permission callback is the check of the matching REST route.
+ *
+ * @since 1.0.0
+ */
+class SiteHealthAbilities implements AbilityProvider {
+
+    /**
+     * Most posts one bulk audit call may queue.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_BULK_POSTS = 500;
+
+    /**
+     * Most links one recheck call may recheck. Each recheck waits for the
+     * linked site, up to 10 seconds.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_RECHECK_LINKS = 5;
+
+    /**
+     * The abilities.
+     *
+     * @since 1.0.0
+     *
+     * @param JobRegistry $jobs Job registry.
+     *
+     * @return AbilityDefinition[] Definitions.
+     */
+    public function definitions( JobRegistry $jobs ): array {
+        $runs = new SiteAuditRuns( new SiteAuditEngine() );
+
+        return array(
+            $this->start_site_audit( $jobs, $runs ),
+            $this->get_site_audit( $runs ),
+            $this->start_bulk_audit( $jobs ),
+            $this->list_broken_links(),
+            $this->recheck_broken_links(),
+            $this->get_post_links(),
+            $this->get_schema_preview(),
+        );
+    }
+
+    /**
+     * `start-site-audit`.
+     *
+     * @since 1.0.0
+     *
+     * @param JobRegistry   $jobs Job registry.
+     * @param SiteAuditRuns $runs Site audit runs.
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function start_site_audit( JobRegistry $jobs, SiteAuditRuns $runs ): AbilityDefinition {
+        return ( new AbilityDefinition(
+            'statute-seo/start-site-audit',
+            __( 'Start site audit', 'statute-seo' ),
+            __( 'Starts the Statute SEO Site Auditor, which scores every published post and checks site-wide SEO issues in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result holds the same report as statute-seo/get-site-audit. If an audit is already running, no new one starts and the job_id follows the running audit (already_running is true).', 'statute-seo' ),
+            array( 'type' => 'object' ),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'job_id', 'started_at', 'already_running' ),
+                'properties' => array(
+                    'job_id'          => array( 'type' => 'string' ),
+                    'started_at'      => array(
+                        'type'   => 'string',
+                        'format' => 'date-time',
+                    ),
+                    'already_running' => array( 'type' => 'boolean' ),
+                ),
+            ),
+            AbilityDefinition::WRITE,
+            array( SiteHealthAccess::class, 'can_audit_site' ),
+            static function () use ( $jobs, $runs ) {
+                $run = $runs->start();
+                if ( null === $run ) {
+                    return AbilityError::create( 'not_found' );
+                }
+
+                $job_id = $jobs->create( 'site_audit', $run['started_at'], get_current_user_id() );
+
+                return AbilityOutcome::of( array( 'job_id' => $job_id ) + $run )->with_job_id( $job_id );
+            }
+        ) )
+            ->for_module( 'seo-analysis' )
+            ->with_object_type( 'job' )
+            ->with_job_type(
+                'site_audit',
+                static function ( array $job ) use ( $runs ): array {
+                    return $runs->run_status( $job['ref'] );
+                }
+            );
+    }
+
+    /**
+     * `get-site-audit`.
+     *
+     * @since 1.0.0
+     *
+     * @param SiteAuditRuns $runs Site audit runs.
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function get_site_audit( SiteAuditRuns $runs ): AbilityDefinition {
+        return ( new AbilityDefinition(
+            'statute-seo/get-site-audit',
+            __( 'Get site audit', 'statute-seo' ),
+            __( 'Returns the latest Statute SEO Site Auditor report: the site health score (0 to 100), the average post score, the post score distribution, and the site issues by severity (critical, warning, info). Each issue lists the posts, users or terms it affects, one page at a time: page and per_page apply to the affected items of every issue, and total_items gives their number. state says whether an audit is idle, running, complete or cancelled; the report is empty until the first audit completes. Start an audit with statute-seo/start-site-audit.', 'statute-seo' ),
+            array(
+                'type'       => 'object',
+                'properties' => array(
+                    'severity' => array(
+                        'type'        => 'string',
+                        'enum'        => SiteAuditRuns::SEVERITIES,
+                        'description' => __( 'Only issues of this severity. Leave out for all.', 'statute-seo' ),
+                    ),
+                ) + self::paging( SiteAuditRuns::PER_PAGE, __( 'Affected items listed per issue.', 'statute-seo' ) ),
+            ),
+            self::site_audit_schema(),
+            AbilityDefinition::READ,
+            array( SiteHealthAccess::class, 'can_audit_site' ),
+            static function ( array $input ) use ( $runs ): AbilityOutcome {
+                return AbilityOutcome::of(
+                    $runs->report(
+                        (string) ( $input['severity'] ?? '' ),
+                        (int) ( $input['page'] ?? 1 ),
+                        (int) ( $input['per_page'] ?? SiteAuditRuns::PER_PAGE )
+                    )
+                );
+            }
+        ) )->for_module( 'seo-analysis' );
+    }
+
+    /**
+     * `start-bulk-audit`.
+     *
+     * @since 1.0.0
+     *
+     * @param JobRegistry $jobs Job registry.
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function start_bulk_audit( JobRegistry $jobs ): AbilityDefinition {
+        $service = new BulkAuditService();
+
+        return ( new AbilityDefinition(
+            'statute-seo/start-bulk-audit',
+            __( 'Start bulk SEO audit', 'statute-seo' ),
+            __( 'Queues a fresh Statute SEO audit of up to 500 posts, which re-runs the SEO checks and stores each post\'s score in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result lists each post\'s new score. Posts you cannot edit, IDs that match no post (both not_editable) and posts of a type Statute SEO does not track (not_tracked) are listed in skipped and not audited.', 'statute-seo' ),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'post_ids' ),
+                'properties' => array(
+                    'post_ids' => array(
+                        'type'        => 'array',
+                        'minItems'    => 1,
+                        'maxItems'    => self::MAX_BULK_POSTS,
+                        'items'       => array(
+                            'type'    => 'integer',
+                            'minimum' => 1,
+                        ),
+                        'description' => __( 'IDs of the posts to audit, at most 500.', 'statute-seo' ),
+                    ),
+                ),
+            ),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'job_id', 'queued', 'skipped' ),
+                'properties' => array(
+                    'job_id'  => array( 'type' => 'string' ),
+                    'queued'  => array(
+                        'type'  => 'array',
+                        'items' => array( 'type' => 'integer' ),
+                    ),
+                    'skipped' => self::skipped_schema( 'post_id', array( 'not_editable', 'not_tracked' ) ),
+                ),
+            ),
+            AbilityDefinition::WRITE,
+            static function ( array $input ): bool {
+                return BulkAuditService::can_queue_any( (array) ( $input['post_ids'] ?? array() ) );
+            },
+            static function ( array $input ) use ( $jobs, $service ): AbilityOutcome {
+                $result = $service->queue_tracked( (array) $input['post_ids'] );
+                $job_id = $jobs->create( 'bulk_audit', (string) wp_json_encode( $result['queued'] ), get_current_user_id() );
+
+                $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $result )
+                    ->with_object_ids( $result['queued'] )
+                    ->with_job_id( $job_id );
+
+                return $result['skipped'] ? $outcome->partial() : $outcome;
+            }
+        ) )
+            ->with_object_type( 'post' )
+            ->with_job_type(
+                'bulk_audit',
+                static function ( array $job ) use ( $service ): array {
+                    $post_ids = json_decode( $job['ref'], true );
+                    $progress = $service->progress( is_array( $post_ids ) ? $post_ids : array(), $job['created_at'] );
+
+                    if ( $progress['done'] < $progress['total'] ) {
+                        return array(
+                            'status'   => 0 === $progress['done'] ? 'queued' : 'running',
+                            'progress' => array(
+                                'done'  => $progress['done'],
+                                'total' => $progress['total'],
+                            ),
+                        );
+                    }
+
+                    return array(
+                        'status'   => 'complete',
+                        'progress' => array(
+                            'done'  => $progress['done'],
+                            'total' => $progress['total'],
+                        ),
+                        'result'   => array( 'posts' => $progress['scores'] ),
+                    );
+                }
+            );
+    }
+
+    /**
+     * `list-broken-links`.
+     *
+     * @since 1.0.0
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function list_broken_links(): AbilityDefinition {
+        $query = new BrokenLinkQuery();
+
+        return new AbilityDefinition(
+            'statute-seo/list-broken-links',
+            __( 'List broken links', 'statute-seo' ),
+            __( 'Lists the broken links Statute SEO found in post content, most recently checked first, with the post they are in, the HTTP status they answered (null when the link gave no answer, such as a timeout or DNS error) and the error. Filter by post_id or status_code (0 for links that gave no answer). enabled is false when broken link detection is switched off in the settings, so the list is not kept up to date. Recheck links after fixing them with statute-seo/recheck-broken-links.', 'statute-seo' ),
+            array(
+                'type'       => 'object',
+                'properties' => array(
+                    'post_id'     => array(
+                        'type'        => 'integer',
+                        'minimum'     => 1,
+                        'description' => __( 'Only links found in this post.', 'statute-seo' ),
+                    ),
+                    'status_code' => array(
+                        'type'        => 'integer',
+                        'minimum'     => 0,
+                        'maximum'     => 599,
+                        'description' => __( 'Only links that answered this HTTP status, such as 404, or 0 for links that gave no answer.', 'statute-seo' ),
+                    ),
+                ) + self::paging( 20, __( 'Links per page.', 'statute-seo' ) ),
+            ),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'enabled', 'total', 'page', 'per_page', 'links' ),
+                'properties' => array(
+                    'enabled'  => array( 'type' => 'boolean' ),
+                    'total'    => array( 'type' => 'integer' ),
+                    'page'     => array( 'type' => 'integer' ),
+                    'per_page' => array( 'type' => 'integer' ),
+                    'links'    => array(
+                        'type'  => 'array',
+                        'items' => array(
+                            'type'       => 'object',
+                            'properties' => array(
+                                'id'             => array( 'type' => 'integer' ),
+                                'post_id'        => array( 'type' => 'integer' ),
+                                'url'            => array( 'type' => 'string' ),
+                                'status_code'    => array( 'type' => array( 'integer', 'null' ) ),
+                                'error_message'  => array( 'type' => array( 'string', 'null' ) ),
+                                'first_detected' => array( 'type' => 'string' ),
+                                'last_checked'   => array( 'type' => 'string' ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            AbilityDefinition::READ,
+            array( SiteHealthAccess::class, 'can_view_broken_links' ),
+            static function ( array $input ) use ( $query ): AbilityOutcome {
+                $page     = (int) ( $input['page'] ?? 1 );
+                $per_page = (int) ( $input['per_page'] ?? 20 );
+                $result   = $query->page(
+                    (int) ( $input['post_id'] ?? 0 ),
+                    isset( $input['status_code'] ) ? (int) $input['status_code'] : null,
+                    $page,
+                    $per_page
+                );
+
+                return AbilityOutcome::of(
+                    array(
+                        'enabled'  => (bool) Settings::get( 'broken_links', 'enabled', true ),
+                        'total'    => $result['total'],
+                        'page'     => $page,
+                        'per_page' => $per_page,
+                        'links'    => $result['links'],
+                    )
+                );
+            }
+        );
+    }
+
+    /**
+     * `recheck-broken-links`.
+     *
+     * @since 1.0.0
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function recheck_broken_links(): AbilityDefinition {
+        $rechecker = new BrokenLinkRechecker( new BrokenLinkService() );
+
+        return ( new AbilityDefinition(
+            'statute-seo/recheck-broken-links',
+            __( 'Recheck broken links', 'statute-seo' ),
+            __( 'Checks up to 5 broken links again now, by the id statute-seo/list-broken-links returned, for example after fixing them. A link that works again is resolved and removed from the list. Each check can wait up to 10 seconds for the linked site. Links that do not exist, or whose post you cannot edit, are listed in skipped as not_found.', 'statute-seo' ),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'link_ids' ),
+                'properties' => array(
+                    'link_ids' => array(
+                        'type'        => 'array',
+                        'minItems'    => 1,
+                        'maxItems'    => self::MAX_RECHECK_LINKS,
+                        'items'       => array(
+                            'type'    => 'integer',
+                            'minimum' => 1,
+                        ),
+                        'description' => __( 'IDs of the broken links to recheck, at most 5.', 'statute-seo' ),
+                    ),
+                ),
+            ),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'rechecked', 'skipped' ),
+                'properties' => array(
+                    'rechecked' => array(
+                        'type'  => 'array',
+                        'items' => array(
+                            'type'       => 'object',
+                            'properties' => array(
+                                'link_id'       => array( 'type' => 'integer' ),
+                                'post_id'       => array( 'type' => 'integer' ),
+                                'url'           => array( 'type' => 'string' ),
+                                'status_code'   => array( 'type' => array( 'integer', 'null' ) ),
+                                'error_message' => array( 'type' => array( 'string', 'null' ) ),
+                                'resolved'      => array( 'type' => 'boolean' ),
+                            ),
+                        ),
+                    ),
+                    'skipped'   => self::skipped_schema( 'link_id', array( 'not_found' ) ),
+                ),
+            ),
+            AbilityDefinition::WRITE,
+            static function ( array $input ): bool {
+                foreach ( (array) ( $input['link_ids'] ?? array() ) as $link_id ) {
+                    if ( SiteHealthAccess::can_recheck_link( (int) $link_id ) ) {
+                        return true;
+                    }
+                }
+
+                return false;
+            },
+            static function ( array $input ) use ( $rechecker ): AbilityOutcome {
+                $result  = $rechecker->recheck( (array) $input['link_ids'] );
+                $outcome = AbilityOutcome::of( $result )->with_object_ids( array_values( array_unique( array_column( $result['rechecked'], 'post_id' ) ) ) );
+
+                return $result['skipped'] ? $outcome->partial() : $outcome;
+            }
+        ) )->with_object_type( 'post' );
+    }
+
+    /**
+     * `get-post-links`.
+     *
+     * @since 1.0.0
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function get_post_links(): AbilityDefinition {
+        $links = new PostLinks();
+        $link  = array(
+            'type'       => 'object',
+            'properties' => array(
+                'url'            => array( 'type' => 'string' ),
+                'type'           => array( 'type' => 'string' ),
+                'text'           => array( 'type' => 'string' ),
+                'target_post_id' => array( 'type' => array( 'integer', 'null' ) ),
+            ),
+        );
+        $group = array(
+            'type'       => 'object',
+            'required'   => array( 'count', 'urls' ),
+            'properties' => array(
+                'count' => array( 'type' => 'integer' ),
+                'urls'  => array(
+                    'type'  => 'array',
+                    'items' => $link,
+                ),
+            ),
+        );
+
+        return ( new AbilityDefinition(
+            'statute-seo/get-post-links',
+            __( 'Get post links', 'statute-seo' ),
+            __( 'Lists the links in a post\'s content, split into internal links (to this site, with the ID of the linked post when it is one) and external links, with their anchor text and counts.', 'statute-seo' ),
+            self::post_input(),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'post_id', 'internal', 'external', 'total' ),
+                'properties' => array(
+                    'post_id'  => array( 'type' => 'integer' ),
+                    'internal' => $group,
+                    'external' => $group,
+                    'total'    => array( 'type' => 'integer' ),
+                ),
+            ),
+            AbilityDefinition::READ,
+            static function ( array $input ): bool {
+                return DrawerAccess::can_optimize() && PostAccess::can_read( (int) ( $input['post_id'] ?? 0 ) );
+            },
+            static function ( array $input ) use ( $links ): AbilityOutcome {
+                $post_id = (int) $input['post_id'];
+
+                return AbilityOutcome::of( array( 'post_id' => $post_id ) + $links->of( get_post( $post_id ), true ) );
+            }
+        ) )
+            ->for_module( 'link-counter' )
+            ->with_guard( array( self::class, 'post_exists' ) );
+    }
+
+    /**
+     * `get-schema-preview`.
+     *
+     * @since 1.0.0
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function get_schema_preview(): AbilityDefinition {
+        $preview = new SchemaPreview( new SchemaOutput() );
+
+        return ( new AbilityDefinition(
+            'statute-seo/get-schema-preview',
+            __( 'Get schema preview', 'statute-seo' ),
+            __( 'Returns the JSON-LD structured data (schema.org) Statute SEO prints on a post\'s page: the @context and the @graph of entities, such as WebSite, Organization, WebPage, Article, BreadcrumbList and the schema type chosen for the post. Types that need a module, such as Rich Snippet, appear only while that module is on, as on the page.', 'statute-seo' ),
+            self::post_input(),
+            array(
+                'type'       => 'object',
+                'required'   => array( 'post_id', 'json_ld' ),
+                'properties' => array(
+                    'post_id' => array( 'type' => 'integer' ),
+                    'json_ld' => array(
+                        'type'       => 'object',
+                        'required'   => array( '@context', '@graph' ),
+                        'properties' => array(
+                            '@context' => array( 'type' => 'string' ),
+                            '@graph'   => array(
+                                'type'  => 'array',
+                                'items' => array( 'type' => 'object' ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            AbilityDefinition::READ,
+            static function ( array $input ): bool {
+                return PostAccess::can_edit( (int) ( $input['post_id'] ?? 0 ) );
+            },
+            static function ( array $input ) use ( $preview ): AbilityOutcome {
+                $post_id = (int) $input['post_id'];
+
+                return AbilityOutcome::of(
+                    array(
+                        'post_id' => $post_id,
+                        'json_ld' => $preview->of( get_post( $post_id ) ),
+                    )
+                );
+            }
+        ) )->with_guard( array( self::class, 'post_exists' ) );
+    }
+
+    /**
+     * Guard: the post in the input exists.
+     *
+     * The permission checks already refuse a missing post; this keeps the
+     * execute callbacks from ever getting one.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $input Input with post_id.
+     *
+     * @return WP_Error|null `not_found`, or null to go on.
+     */
+    public static function post_exists( array $input ): ?WP_Error {
+        return get_post( (int) ( $input['post_id'] ?? 0 ) ) ? null : AbilityError::create( 'not_found' );
+    }
+
+    /**
+     * Input schema of an ability about one post.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed> JSON Schema.
+     */
+    private static function post_input(): array {
+        return array(
+            'type'       => 'object',
+            'required'   => array( 'post_id' ),
+            'properties' => array(
+                'post_id' => array(
+                    'type'        => 'integer',
+                    'minimum'     => 1,
+                    'description' => __( 'ID of the post, page or other post type entry.', 'statute-seo' ),
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Input properties of a paginated list.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $per_page    Default page size.
+     * @param string $description Description of per_page.
+     *
+     * @return array<string, mixed> The page and per_page properties.
+     */
+    private static function paging( int $per_page, string $description ): array {
+        return array(
+            'page'     => array(
+                'type'        => 'integer',
+                'minimum'     => 1,
+                'default'     => 1,
+                'description' => __( 'Page number, from 1.', 'statute-seo' ),
+            ),
+            'per_page' => array(
+                'type'        => 'integer',
+                'minimum'     => 1,
+                'maximum'     => 100,
+                'default'     => $per_page,
+                'description' => $description,
+            ),
+        );
+    }
+
+    /**
+     * Output schema of the items a bulk call skipped.
+     *
+     * @since 1.0.0
+     *
+     * @param string   $id_key  Key of the item ID.
+     * @param string[] $reasons Reasons an item can be skipped for.
+     *
+     * @return array<string, mixed> JSON Schema.
+     */
+    private static function skipped_schema( string $id_key, array $reasons ): array {
+        return array(
+            'type'  => 'array',
+            'items' => array(
+                'type'       => 'object',
+                'required'   => array( $id_key, 'reason' ),
+                'properties' => array(
+                    $id_key  => array( 'type' => 'integer' ),
+                    'reason' => array(
+                        'type' => 'string',
+                        'enum' => $reasons,
+                    ),
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Output schema of the site audit report.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed> JSON Schema.
+     */
+    private static function site_audit_schema(): array {
+        $count = array( 'type' => 'integer' );
+
+        return array(
+            'type'       => 'object',
+            'required'   => array( 'state', 'health_score', 'avg_post_score', 'total_posts', 'distribution', 'started_at', 'completed_at', 'counts', 'page', 'per_page', 'issues' ),
+            'properties' => array(
+                'state'          => array( 'type' => 'string' ),
+                'health_score'   => array( 'type' => array( 'integer', 'null' ) ),
+                'avg_post_score' => array( 'type' => array( 'integer', 'null' ) ),
+                'total_posts'    => $count,
+                'distribution'   => array(
+                    'type'       => 'object',
+                    'properties' => array(
+                        'good' => $count,
+                        'ok'   => $count,
+                        'poor' => $count,
+                    ),
+                ),
+                'started_at'     => array( 'type' => array( 'string', 'null' ) ),
+                'completed_at'   => array( 'type' => array( 'string', 'null' ) ),
+                'counts'         => array(
+                    'type'       => 'object',
+                    'properties' => array(
+                        'critical' => $count,
+                        'warning'  => $count,
+                        'info'     => $count,
+                    ),
+                ),
+                'page'           => $count,
+                'per_page'       => $count,
+                'issues'         => array(
+                    'type'  => 'array',
+                    'items' => array(
+                        'type'       => 'object',
+                        'properties' => array(
+                            'severity'    => array(
+                                'type' => 'string',
+                                'enum' => SiteAuditRuns::SEVERITIES,
+                            ),
+                            'type'        => array( 'type' => 'string' ),
+                            'title'       => array( 'type' => 'string' ),
+                            'message'     => array( 'type' => 'string' ),
+                            'object_type' => array(
+                                'type' => 'string',
+                                'enum' => array( 'post', 'user', 'term', 'site' ),
+                            ),
+                            'total_items' => $count,
+                            'items'       => array(
+                                'type'  => 'array',
+                                'items' => array(
+                                    'type'       => 'object',
+                                    'properties' => array(
+                                        'id'     => $count,
+                                        'title'  => array( 'type' => 'string' ),
+                                        'detail' => array( 'type' => 'string' ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        );
+    }
+}

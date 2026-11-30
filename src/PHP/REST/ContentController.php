@@ -6,7 +6,7 @@ use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Audit\AuditEngine;
-use StatuteSeo\Services\LinkExtractor;
+use StatuteSeo\Services\PostLinks;
 use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Services\PostAudit;
@@ -305,33 +305,7 @@ class ContentController {
             );
         }
 
-        $link_data = LinkExtractor::extract( $post->post_content );
-
-        $internal_urls = array();
-        $external_urls = array();
-
-        foreach ( $link_data['links'] as $link ) {
-            if ( 'internal' === $link['type'] ) {
-                $internal_urls[] = $link;
-            } elseif ( 'external' === $link['type'] ) {
-                $external_urls[] = $link;
-            }
-        }
-
-        return new WP_REST_Response(
-            array(
-                'internal' => array(
-                    'count' => $link_data['internal_count'],
-                    'urls'  => $internal_urls,
-                ),
-                'external' => array(
-                    'count' => $link_data['external_count'],
-                    'urls'  => $external_urls,
-                ),
-                'total'    => $link_data['internal_count'] + $link_data['external_count'],
-            ),
-            200
-        );
+        return new WP_REST_Response( ( new PostLinks() )->of( $post, false ), 200 );
     }
 
     /**

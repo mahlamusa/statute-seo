@@ -49,6 +49,54 @@ if ( ! class_exists( 'WP_Query' ) ) {
         public $found_posts = 0;
 
         /**
+         * The current post.
+         *
+         * @var mixed
+         */
+        public $post = null;
+
+        /**
+         * Number of posts on this page.
+         *
+         * @var int
+         */
+        public $post_count = 0;
+
+        /**
+         * Query vars set by parse_query().
+         *
+         * @var array<string, mixed>
+         */
+        public $query_vars = array();
+
+        /**
+         * The queried object.
+         *
+         * @var mixed
+         */
+        public $queried_object = null;
+
+        /**
+         * ID of the queried object.
+         *
+         * @var int
+         */
+        public $queried_object_id = 0;
+
+        /**
+         * Record the query vars without querying.
+         *
+         * @since 1.0.0
+         *
+         * @param array<string, mixed> $query Query vars.
+         *
+         * @return void
+         */
+        public function parse_query( $query = '' ) {
+            $this->query_vars = (array) $query;
+        }
+
+        /**
          * Record the query arguments and, when a handler is set, load its result.
          *
          * @since 1.0.0
