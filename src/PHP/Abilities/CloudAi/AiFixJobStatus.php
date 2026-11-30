@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * A bulk batch is read from {@see BulkProgress}, the same progress the Posts
  * list banner shows, for the user who started it; that progress is dropped
  * once the batch outlives its pending jobs (about 12 hours) or the site
- * reconnects, while the job ID lives 7 days. An alt text run has no batch:
+ * disconnects from Statute Cloud, while the job ID lives 7 days. An alt text run has no batch:
  * its job keeps the images without alt text the call named, and each image
  * counts as done once it has alt text and as running while its Statute Cloud
  * job runs. An image the run did not send (one the user cannot edit, or out
@@ -126,7 +126,7 @@ class AiFixJobStatus {
         // The job ID lives 7 days, the batch progress only as long as its pending jobs.
         return new WP_Error(
             'job_not_found',
-            __( 'The progress of this run is no longer kept: it is kept for about 12 hours after the run starts, and is cleared when the site reconnects to Statute Cloud. Check the posts themselves for the result.', 'statute-seo' ),
+            __( 'The progress of this run is no longer kept: it is kept for about 12 hours after the run starts, and is cleared when the site disconnects from Statute Cloud. Check the posts themselves for the result.', 'statute-seo' ),
             array( 'status' => 404 )
         );
     }
