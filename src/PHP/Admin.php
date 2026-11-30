@@ -409,6 +409,8 @@ class Admin {
                 'canManageAi'          => current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' ),
                 // Users without the Overview get the AI tools they may use in a Tools tab.
                 'canOptimize'          => DrawerAccess::can_optimize(),
+                // The AI Agent Access card links to the AI agent log for users who may open Status & Tools > Logs.
+                'canViewLogs'          => current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' ),
             ),
             'trackedPostTypes' => $tracked,
             'listUrls'         => ListUrls::for_types( $tracked ),

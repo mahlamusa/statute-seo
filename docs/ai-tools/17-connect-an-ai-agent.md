@@ -115,7 +115,9 @@ Every change an agent makes is logged:
 1. Go to **Statute SEO > Status & Tools > Logs**.
 2. Click **AI agent**.
 
-The tab lists, newest first, the time, the user the agent signed in as, the ability, the posts or other items it changed, the credits charged and the result. Filter by user or ability. Reads and refused calls are not listed. Entries are deleted after 90 days.
+Or click **View agent log** on the **AI Agent Access** card on **Statute SEO > Modules**.
+
+The tab lists, newest first, the time, the user the agent signed in as, the ability, the posts or other items it changed, the credits charged and the result. Runs billed as they finish, such as AI fixes that run in the background, have charged nothing yet when the entry is saved: for them the tab shows **up to** the most the run could charge. Click a post ID to edit that post, when you may edit it. A run that started a background job and changed nothing yet shows its short job ID. Filter by user or ability. Reads and refused calls are not listed. Entries are deleted after 90 days.
 
 The log is stored on your site. It is included when you export or erase a user's personal data (**Tools > Export Personal Data** and **Tools > Erase Personal Data**), and it is removed when you delete Statute SEO with **Delete all data on uninstall** switched on.
 

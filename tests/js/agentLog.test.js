@@ -1,5 +1,5 @@
 /**
- * Tests for the AI agent log client, its display helpers and the module card ceiling helpers.
+ * Tests for the AI agent log client, its display helpers, the Logs sub-tab hash and the module card ceiling helpers.
  *
  * @since 1.0.0
  */
@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/js/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 const { default: api } = await import('@/js/api')
-const { abilityLabel, agentLogFilters, agentLogQuery, listAgentLog, objectsLabel, resultLabel, resultTone } = await import('@/js/pages/logs/agentLog')
+const { abilityLabel, agentLogFilters, agentLogQuery, creditsLabel, jobLabel, listAgentLog, objectTypeLabel, objectsSummary, resultLabel, resultTone } = await import('@/js/pages/logs/agentLog')
+const { DEFAULT_LOGS_TAB, logsTabFromHash, logsTabHash } = await import('@/js/pages/logs/logsTab')
 const { DEFAULT_CEILING, MAX_CEILING, loadCeiling, parseCeiling, saveCeiling } = await import('@/js/pages/modules/agentAccess')
 
 afterEach(() => vi.clearAllMocks())
@@ -42,11 +43,53 @@ describe('AI agent log display', () => {
         expect([resultTone('success'), resultTone('partial'), resultTone('error')]).toEqual(['green', 'gold', 'red'])
     })
 
-    it('summarises the objects', () => {
-        expect(objectsLabel('post', [12, 14])).toBe('post 12, 14')
-        expect(objectsLabel('post', [1, 2, 3, 4, 5, 6, 7])).toBe('post 1, 2, 3, 4, 5 and 2 more')
-        expect(objectsLabel('none', [1])).toBe('')
-        expect(objectsLabel('post', [])).toBe('')
+    it('labels object types, singular and plural', () => {
+        expect(objectTypeLabel('post', 1)).toBe('Post')
+        expect(objectTypeLabel('post', 2)).toBe('Posts')
+        expect([objectTypeLabel('term', 2), objectTypeLabel('user', 1), objectTypeLabel('redirect', 3), objectTypeLabel('setting', 1), objectTypeLabel('job', 1)])
+            .toEqual(['Terms', 'User', 'Redirects', 'Setting', 'Job'])
+        expect(objectTypeLabel('widget', 1)).toBe('widget')
+    })
+
+    it('summarises the objects with the edit links the server gave', () => {
+        expect(objectsSummary('post', [12, 14], [{ id: 12, url: 'https://example.test/edit-12' }])).toEqual({
+            label: 'Posts',
+            items: [{ id: 12, url: 'https://example.test/edit-12' }, { id: 14, url: '' }],
+            more: '',
+        })
+        const many = objectsSummary('post', [1, 2, 3, 4, 5, 6, 7])
+        expect(many.items.map((item) => item.id)).toEqual([1, 2, 3, 4, 5])
+        expect(many.more).toBe('and 2 more')
+        expect(objectsSummary('setting', ['title_separator'], undefined)).toEqual({ label: 'Setting', items: [{ id: 'title_separator', url: '' }], more: '' })
+        expect(objectsSummary('none', [1])).toBeNull()
+        expect(objectsSummary('post', [])).toBeNull()
+    })
+
+    it('shortens job IDs', () => {
+        expect(jobLabel('1f0c2a9b-7d1e-4c2a-9b7d-1e4c2a9b7d1e')).toBe('Job 1f0c2a9b')
+        expect(jobLabel('')).toBe('')
+        expect(jobLabel(null)).toBe('')
+    })
+
+    it('shows the most a run could charge while nothing is charged yet', () => {
+        expect(creditsLabel(0, 50)).toBe('up to 50')
+        expect(creditsLabel(12, 50)).toBe('12')
+        expect(creditsLabel(0, null)).toBe('0')
+        expect(creditsLabel(0, 0)).toBe('0')
+    })
+})
+
+describe('Logs sub-tab hash', () => {
+    it('reads the AI agent tab and falls back to Activity', () => {
+        expect(logsTabFromHash('#logs/agent')).toBe('agent')
+        expect(logsTabFromHash('')).toBe(DEFAULT_LOGS_TAB)
+        expect(logsTabFromHash('#logs/unknown')).toBe('activity')
+        expect(logsTabFromHash('#agent')).toBe('activity')
+    })
+
+    it('writes a hash for the AI agent tab only', () => {
+        expect(logsTabHash('agent')).toBe('#logs/agent')
+        expect(logsTabHash('activity')).toBe('')
     })
 })
 

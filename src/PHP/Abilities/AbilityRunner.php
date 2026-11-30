@@ -94,6 +94,7 @@ class AbilityRunner {
             return $input;
         }
 
+        $estimate = null;
         // WordPress 6.9 does not catch what an ability callback throws, so it is answered as an error here.
         try {
             foreach ( $definition->guards() as $guard ) {
@@ -117,6 +118,7 @@ class AbilityRunner {
                         'balance'     => $decision['balance'],
                     );
                 }
+                $estimate = $decision['estimate'];
             }
         } catch ( Throwable $exception ) {
             return self::exception_error( $exception );
@@ -132,7 +134,7 @@ class AbilityRunner {
         }
 
         if ( ! $definition->is_readonly() ) {
-            $this->record( $definition, $outcome );
+            $this->record( $definition, $outcome, $estimate );
         }
 
         return $outcome instanceof WP_Error ? $outcome : $outcome->output();
@@ -221,26 +223,30 @@ class AbilityRunner {
     /**
      * Record a run in the agent log.
      *
+     * A failed run records no credit estimate, as it records no credits.
+     *
      * @since 1.0.0
      *
      * @param AbilityDefinition       $definition Ability.
      * @param AbilityOutcome|WP_Error $outcome    What the run produced.
+     * @param int|null                $estimate   Credit guard estimate, or null for an ability that spends no credits.
      *
      * @return void
      */
-    private function record( AbilityDefinition $definition, $outcome ): void {
+    private function record( AbilityDefinition $definition, $outcome, ?int $estimate ): void {
         $failed = $outcome instanceof WP_Error;
 
         $this->log->record(
             array(
-                'user_id'     => get_current_user_id(),
-                'ability'     => $definition->name(),
-                'object_type' => $definition->object_type(),
-                'object_ids'  => $failed ? array() : $outcome->object_ids(),
-                'credits'     => $failed ? 0 : $outcome->credits(),
-                'result'      => $failed ? 'error' : $outcome->result(),
-                'error_code'  => $failed ? (string) $outcome->get_error_code() : '',
-                'job_id'      => $failed ? '' : $outcome->job_id(),
+                'user_id'         => get_current_user_id(),
+                'ability'         => $definition->name(),
+                'object_type'     => $definition->object_type(),
+                'object_ids'      => $failed ? array() : $outcome->object_ids(),
+                'credits'         => $failed ? 0 : $outcome->credits(),
+                'credit_estimate' => $failed ? null : $estimate,
+                'result'          => $failed ? 'error' : $outcome->result(),
+                'error_code'      => $failed ? (string) $outcome->get_error_code() : '',
+                'job_id'          => $failed ? '' : $outcome->job_id(),
             )
         );
     }

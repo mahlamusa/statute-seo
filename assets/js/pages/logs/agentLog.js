@@ -7,7 +7,7 @@
  *
  * @since 1.0.0
  */
-import { __, sprintf } from '@wordpress/i18n'
+import { __, _n, sprintf } from '@wordpress/i18n'
 import api from '@/js/api'
 
 /**
@@ -114,19 +114,89 @@ export function resultTone(result) {
 }
 
 /**
- * The objects a run touched, in a few words.
+ * Characters of a job ID the tab shows.
+ *
+ * @since 1.0.0
+ *
+ * @type {number}
+ */
+const SHORT_JOB_ID = 8
+
+/**
+ * The translated name of an object type, singular or plural.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} type Object type: post, term, user, redirect, setting or job.
+ * @param {number} count Number of objects.
+ * @returns {string} Label; an unknown type is returned as it is.
+ */
+export function objectTypeLabel(type, count) {
+    switch (type) {
+        case 'post': return _n( 'Post', 'Posts', count, 'statute-seo' )
+        case 'term': return _n( 'Term', 'Terms', count, 'statute-seo' )
+        case 'user': return _n( 'User', 'Users', count, 'statute-seo' )
+        case 'redirect': return _n( 'Redirect', 'Redirects', count, 'statute-seo' )
+        case 'setting': return _n( 'Setting', 'Settings', count, 'statute-seo' )
+        case 'job': return _n( 'Job', 'Jobs', count, 'statute-seo' )
+        default: return String(type || '')
+    }
+}
+
+/**
+ * The objects a run touched, as the tab lists them.
  *
  * @since 1.0.0
  *
  * @param {string} type Object type: post, term, user, redirect, setting, job or none.
  * @param {Array<number|string>} ids Object IDs, or setting keys.
- * @returns {string} For example `post 12, 14` or `post 1, 2, 3, 4, 5 and 7 more`; an empty string when there are none.
+ * @param {Array<{id: number, url: string}>} links Edit links the server gave for the posts the viewer may edit.
+ * @returns {{label: string, items: Array<{id: number|string, url: string}>, more: string}|null} The type label, the first IDs with their edit link (empty when there is none) and the count of the rest; null when there are no objects.
  */
-export function objectsLabel(type, ids) {
+export function objectsSummary(type, ids, links = []) {
     const list = Array.isArray(ids) ? ids : []
-    if (!list.length || !type || 'none' === type) return ''
-    const shown = list.slice(0, SHOWN_IDS).join(', ')
-    if (list.length <= SHOWN_IDS) return `${type} ${shown}`
-    /* translators: 1: object type and the first IDs, 2: number of other IDs. */
-    return sprintf( __( '%1$s and %2$d more', 'statute-seo' ), `${type} ${shown}`, list.length - SHOWN_IDS )
+    if (!list.length || !type || 'none' === type) return null
+    const urls = new Map((Array.isArray(links) ? links : []).map((link) => [String(link.id), link.url]))
+    const rest = list.length - SHOWN_IDS
+    return {
+        label: objectTypeLabel(type, list.length),
+        items: list.slice(0, SHOWN_IDS).map((id) => ({ id, url: urls.get(String(id)) || '' })),
+        /* translators: %d: number of other objects. */
+        more: rest > 0 ? sprintf( _n( 'and %d more', 'and %d more', rest, 'statute-seo' ), rest ) : '',
+    }
+}
+
+/**
+ * A job ID shortened for the table.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} jobId Job ID (a UUID).
+ * @returns {string} For example `Job 1f0c2a9b`; an empty string when there is no job.
+ */
+export function jobLabel(jobId) {
+    const id = String(jobId || '')
+    if (!id) return ''
+    /* translators: %s: the first characters of a job ID. */
+    return sprintf( __( 'Job %s', 'statute-seo' ), id.slice(0, SHORT_JOB_ID) )
+}
+
+/**
+ * The credits of a run as the tab shows them.
+ *
+ * Runs billed as they finish charge nothing by the time the log row is
+ * written, so for them the tab shows the most the run could charge.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} credits Credits charged.
+ * @param {number|null} estimate The credit guard's estimate, or null for a run that spends no credits.
+ * @returns {string} The credits, or `up to N` when nothing was charged yet and the estimate is above 0.
+ */
+export function creditsLabel(credits, estimate) {
+    const charged = Number(credits) || 0
+    const most = Number(estimate) || 0
+    if (charged > 0 || most <= 0) return String(charged)
+    /* translators: %d: the most credits the run could charge. */
+    return sprintf( __( 'up to %d', 'statute-seo' ), most )
 }

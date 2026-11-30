@@ -58,7 +58,7 @@ class AbilityLogRepository {
      *
      * @since 1.0.0
      *
-     * @param array{user_id: int, ability: string, object_type: string, object_ids: array<int, int|string>, credits: int, result: string, error_code: string, job_id: string} $run Run.
+     * @param array{user_id: int, ability: string, object_type: string, object_ids: array<int, int|string>, credits: int, credit_estimate: int|null, result: string, error_code: string, job_id: string} $run Run; `credit_estimate` is the credit guard's estimate, or null when the run spent no credits.
      *
      * @return bool Whether the row was saved.
      */
@@ -71,17 +71,18 @@ class AbilityLogRepository {
         $inserted = $wpdb->insert(
             Database::get_ability_log_table(),
             array(
-                'created_at'  => gmdate( 'Y-m-d H:i:s' ),
-                'user_id'     => max( 0, $run['user_id'] ),
-                'ability'     => substr( $run['ability'], 0, 100 ),
-                'object_type' => in_array( $run['object_type'], AbilityDefinition::OBJECT_TYPES, true ) ? $run['object_type'] : 'none',
-                'object_ids'  => (string) wp_json_encode( $ids ),
-                'credits'     => max( 0, $run['credits'] ),
-                'result'      => in_array( $run['result'], self::RESULTS, true ) ? $run['result'] : 'error',
-                'error_code'  => '' !== $run['error_code'] ? substr( $run['error_code'], 0, 50 ) : null,
-                'job_id'      => '' !== $run['job_id'] ? substr( $run['job_id'], 0, 36 ) : null,
+                'created_at'      => gmdate( 'Y-m-d H:i:s' ),
+                'user_id'         => max( 0, $run['user_id'] ),
+                'ability'         => substr( $run['ability'], 0, 100 ),
+                'object_type'     => in_array( $run['object_type'], AbilityDefinition::OBJECT_TYPES, true ) ? $run['object_type'] : 'none',
+                'object_ids'      => (string) wp_json_encode( $ids ),
+                'credits'         => max( 0, $run['credits'] ),
+                'credit_estimate' => null === $run['credit_estimate'] ? null : max( 0, $run['credit_estimate'] ),
+                'result'          => in_array( $run['result'], self::RESULTS, true ) ? $run['result'] : 'error',
+                'error_code'      => '' !== $run['error_code'] ? substr( $run['error_code'], 0, 50 ) : null,
+                'job_id'          => '' !== $run['job_id'] ? substr( $run['job_id'], 0, 36 ) : null,
             ),
-            array( '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
+            array( '%s', '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
         );
 
         return false !== $inserted;
@@ -226,22 +227,23 @@ class AbilityLogRepository {
      *
      * @param array<string, mixed> $row Database row.
      *
-     * @return array{id: int, created_at: string, user_id: int, ability: string, object_type: string, object_ids: array<int, int|string>, credits: int, result: string, error_code: string, job_id: string} Row.
+     * @return array{id: int, created_at: string, user_id: int, ability: string, object_type: string, object_ids: array<int, int|string>, credits: int, credit_estimate: int|null, result: string, error_code: string, job_id: string} Row.
      */
     private function present( array $row ): array {
         $ids = json_decode( (string) ( $row['object_ids'] ?? '' ), true );
 
         return array(
-            'id'          => (int) $row['id'],
-            'created_at'  => (string) $row['created_at'],
-            'user_id'     => (int) $row['user_id'],
-            'ability'     => (string) $row['ability'],
-            'object_type' => (string) $row['object_type'],
-            'object_ids'  => is_array( $ids ) ? array_values( $ids ) : array(),
-            'credits'     => (int) $row['credits'],
-            'result'      => (string) $row['result'],
-            'error_code'  => (string) $row['error_code'],
-            'job_id'      => (string) $row['job_id'],
+            'id'              => (int) $row['id'],
+            'created_at'      => (string) $row['created_at'],
+            'user_id'         => (int) $row['user_id'],
+            'ability'         => (string) $row['ability'],
+            'object_type'     => (string) $row['object_type'],
+            'object_ids'      => is_array( $ids ) ? array_values( $ids ) : array(),
+            'credits'         => (int) $row['credits'],
+            'credit_estimate' => isset( $row['credit_estimate'] ) ? (int) $row['credit_estimate'] : null,
+            'result'          => (string) $row['result'],
+            'error_code'      => (string) $row['error_code'],
+            'job_id'          => (string) $row['job_id'],
         );
     }
 }

@@ -527,7 +527,10 @@ class Database {
      * agent through the Abilities API: who ran which ability on which
      * objects, the credits charged and the result. Reads and refused calls
      * are not logged. `object_ids` holds a JSON array of at most 500 IDs.
-     * Rows older than 90 days are pruned daily.
+     * `credit_estimate` holds the most a run that spends credits could
+     * charge, as the credit guard worked it out, for runs billed as they
+     * finish; it is null for free runs and failed runs. Rows older than 90
+     * days are pruned daily.
      *
      * @since 1.0.0
      *
@@ -547,6 +550,7 @@ class Database {
             object_type varchar(20) NOT NULL DEFAULT 'none',
             object_ids text DEFAULT NULL,
             credits int(10) unsigned NOT NULL DEFAULT 0,
+            credit_estimate int(10) unsigned DEFAULT NULL,
             result varchar(20) NOT NULL,
             error_code varchar(50) DEFAULT NULL,
             job_id char(36) DEFAULT NULL,

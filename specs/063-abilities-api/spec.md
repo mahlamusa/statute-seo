@@ -269,6 +269,7 @@ New table `{prefix}statute_seo_ability_log`, created in `Database.php` with the 
 | `object_type` | varchar(20) | post, term, user, redirect, setting, job, none |
 | `object_ids` | text | JSON array, capped at 500 ids |
 | `credits` | int unsigned | credits charged, 0 when free |
+| `credit_estimate` | int unsigned | nullable; the credit guard's estimate for runs that spend credits. Runs billed as they finish charge nothing by the time the row is saved, so the tab shows "up to" this value when `credits` is 0. Null for free and failed runs. |
 | `result` | varchar(20) | success, error, partial |
 | `error_code` | varchar(50) | nullable |
 | `job_id` | char(36) | nullable |
@@ -320,8 +321,8 @@ Messages are translatable and written so an agent can relay them to a person.
 
 ## User interface
 
-- **Statute SEO > Modules:** an **AI Agent Access** card with a docs link and the **Max credits per agent call** setting.
-- **Status & Tools > Logs > AI agent:** a table of time, user, ability, objects, credits and result, filterable by user and ability.
+- **Statute SEO > Modules:** an **AI Agent Access** card with a docs link, the **Max credits per agent call** setting and, for users who may open Status & Tools, a **View agent log** link.
+- **Status & Tools > Logs > AI agent:** a table of time, user, ability, objects, credits and result, filterable by user and ability. Credits are the credits charged, or the most the run could charge for runs billed as they finish. Posts the viewer may edit link to their edit screen; a run with a job and no objects shows its short job ID. The sub-tab is in the URL hash (`#logs/agent`).
 
 ## Security considerations
 

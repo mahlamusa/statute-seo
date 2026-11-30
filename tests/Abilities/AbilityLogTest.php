@@ -36,7 +36,7 @@ use WP_REST_Request;
 class AbilityLogTest extends AbilitiesTestCase {
 
     /**
-     * Stub the user and date functions.
+     * Stub the user, post and date functions.
      *
      * @return void
      */
@@ -52,6 +52,7 @@ class AbilityLogTest extends AbilitiesTestCase {
                 return 'zoe@example.test' === $value ? (object) array( 'ID' => 3 ) : false;
             }
         );
+        Functions\when( 'get_post' )->justReturn( null );
         Functions\when( 'wp_date' )->alias(
             static function ( $format, $timestamp ) {
                 return gmdate( 'Y-m-d H:i', $timestamp );
@@ -71,14 +72,15 @@ class AbilityLogTest extends AbilitiesTestCase {
     private function seed( int $user_id, string $ability, int $days_ago ): void {
         ( new AbilityLogRepository() )->record(
             array(
-                'user_id'     => $user_id,
-                'ability'     => $ability,
-                'object_type' => 'post',
-                'object_ids'  => array( 12 ),
-                'credits'     => 0,
-                'result'      => 'success',
-                'error_code'  => '',
-                'job_id'      => '',
+                'user_id'         => $user_id,
+                'ability'         => $ability,
+                'object_type'     => 'post',
+                'object_ids'      => array( 12 ),
+                'credits'         => 0,
+                'credit_estimate' => null,
+                'result'          => 'success',
+                'error_code'      => '',
+                'job_id'          => '',
             )
         );
         $id                                  = $this->db->insert_id;
@@ -103,14 +105,15 @@ class AbilityLogTest extends AbilitiesTestCase {
     public function test_record_cleans_values(): void {
         ( new AbilityLogRepository() )->record(
             array(
-                'user_id'     => -1,
-                'ability'     => 'statute-seo/x',
-                'object_type' => 'comment',
-                'object_ids'  => array(),
-                'credits'     => -5,
-                'result'      => 'maybe',
-                'error_code'  => '',
-                'job_id'      => '',
+                'user_id'         => -1,
+                'ability'         => 'statute-seo/x',
+                'object_type'     => 'comment',
+                'object_ids'      => array(),
+                'credits'         => -5,
+                'credit_estimate' => -2,
+                'result'          => 'maybe',
+                'error_code'      => '',
+                'job_id'          => '',
             )
         );
 
@@ -118,6 +121,7 @@ class AbilityLogTest extends AbilitiesTestCase {
         $this->assertSame( 0, $row['user_id'] );
         $this->assertSame( 'none', $row['object_type'] );
         $this->assertSame( 0, $row['credits'] );
+        $this->assertSame( 0, $row['credit_estimate'] );
         $this->assertSame( 'error', $row['result'] );
         $this->assertNull( $row['job_id'] );
 
@@ -125,17 +129,69 @@ class AbilityLogTest extends AbilitiesTestCase {
         $this->assertFalse(
             ( new AbilityLogRepository() )->record(
                 array(
-                    'user_id'     => 3,
-                    'ability'     => 'statute-seo/x',
-                    'object_type' => 'post',
-                    'object_ids'  => array(),
-                    'credits'     => 0,
-                    'result'      => 'success',
-                    'error_code'  => '',
-                    'job_id'      => '',
+                    'user_id'         => 3,
+                    'ability'         => 'statute-seo/x',
+                    'object_type'     => 'post',
+                    'object_ids'      => array(),
+                    'credits'         => 0,
+                    'credit_estimate' => null,
+                    'result'          => 'success',
+                    'error_code'      => '',
+                    'job_id'          => '',
                 )
             )
         );
+    }
+
+    /**
+     * The credit estimate is kept as saved, and a missing one reads as null.
+     *
+     * @return void
+     */
+    public function test_credit_estimate_round_trips(): void {
+        $this->seed( 3, 'statute-seo/update-post-seo', 1 );
+        $this->db->rows[1]['credit_estimate'] = '50';
+        $this->seed( 3, 'statute-seo/create-redirect', 0 );
+
+        $items = ( new AbilityLogRepository() )->search( 0, '', 1, 20 )['items'];
+
+        $this->assertNull( $items[0]['credit_estimate'] );
+        $this->assertSame( 50, $items[1]['credit_estimate'] );
+    }
+
+    /**
+     * Post rows link the first posts the viewer may edit, and other rows link nothing.
+     *
+     * @return void
+     */
+    public function test_presenter_links_editable_posts(): void {
+        Functions\when( 'get_post' )->alias(
+            static function ( $id ) {
+                return 99 === (int) $id ? null : (object) array( 'ID' => (int) $id );
+            }
+        );
+        Functions\when( 'get_edit_post_link' )->alias(
+            static function ( $id ) {
+                return 'https://example.test/wp-admin/post.php?post=' . $id . '&action=edit';
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $id = 0 ) {
+                return 'edit_post' === $cap && 14 !== (int) $id;
+            }
+        );
+        $row = array(
+            'user_id'     => 3,
+            'created_at'  => '2026-11-01 10:00:00',
+            'object_type' => 'post',
+            'object_ids'  => array( 12, 14, 99, 1, 2, 3 ),
+        );
+
+        $links = ( new AbilityLogPresenter() )->present( $row )['edit_links'];
+
+        $this->assertSame( array( 12, 1, 2 ), array_column( $links, 'id' ) );
+        $this->assertSame( 'https://example.test/wp-admin/post.php?post=12&action=edit', $links[0]['url'] );
+        $this->assertSame( array(), ( new AbilityLogPresenter() )->present( array( 'object_type' => 'term' ) + $row )['edit_links'] );
     }
 
     /**
@@ -258,6 +314,7 @@ class AbilityLogTest extends AbilitiesTestCase {
         $this->assertSame( 'statute-seo-ability-log-1', $export['data'][0]['item_id'] );
         $this->assertSame( 'statute-seo/update-post-seo', $export['data'][0]['data'][1]['value'] );
         $this->assertSame( '12', $export['data'][0]['data'][3]['value'] );
+        $this->assertSame( '', $export['data'][0]['data'][8]['value'] );
         $this->assertSame( array(), ( new AbilityLogPrivacyExporter( $log ) )->export( 'nobody@example.test', 1 )['data'] );
 
         $erasers = ( new AbilityLogPrivacyEraser( $log ) )->register( array() );
