@@ -184,7 +184,7 @@ class CloudAiAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/generate-titles-descriptions',
             __( 'Generate SEO titles and descriptions', 'statute-seo' ),
-            __( 'Writes SEO titles and meta descriptions with Statute Cloud AI for up to 50 posts, in the background. An empty field is filled straight away; a field that already has a value gets suggestions that wait for a person to review them in Statute SEO, so nothing written by a person is replaced. mode empty only works on empty fields; mode failing also rewrites fields that fail their SEO checks (those go to review). Costs the per-post generate_meta price for each post that needs a field; the worst case, every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fill and posts already being written are skipped at no cost. Returns a job_id for statute-seo/get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
+            __( 'Writes SEO titles and meta descriptions with Statute Cloud AI for up to 50 posts, in the background. An empty field is filled straight away; a field that already has a value gets suggestions that wait for a person to review them in Statute SEO, so nothing written by a person is replaced. mode empty only works on empty fields; mode failing also rewrites fields that fail their SEO checks (those go to review). Costs the per-post generate_meta price for each post that needs a field; the worst case, every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fill and posts already being written are skipped at no cost. Returns a job_id for statute-seo/get-job-status (null when nothing was sent); its progress is kept for about 12 hours.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_ids' ),
@@ -210,11 +210,9 @@ class CloudAiAbilities implements AbilityProvider {
                 ),
             ),
             self::job_output(
-                array(
-                    'skipped'     => self::skipped_description(),
-                    'in_progress' => __( 'Posts whose titles and descriptions are already being written.', 'statute-seo' ),
-                    'not_audited' => __( 'Posts with no SEO audit yet: an audit was started; their filled-in fields were not checked.', 'statute-seo' ),
-                )
+                'post_id',
+                array( 'not_editable', 'nothing_to_fix', 'in_progress', 'not_audited', 'failed' ),
+                __( 'Posts not sent, each once with the reason: not_editable (does not exist, you cannot edit it or Statute SEO does not track its post type), nothing_to_fix (nothing to fill, no text or password protected), in_progress (its titles and descriptions are already being written), not_audited (no SEO audit yet: an audit was started; run it again later) or failed (Statute Cloud did not take it). Skipped posts cost nothing.', 'statute-seo' )
             ),
             AbilityDefinition::WRITE,
             array( DrawerAccess::class, 'can_optimize' ),
@@ -239,7 +237,7 @@ class CloudAiAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/optimize-posts',
             __( 'Optimize posts with AI', 'statute-seo' ),
-            __( 'Fixes the failing SEO checks of up to 50 posts with Statute Cloud AI, in the background: it can rewrite the SEO title, meta description, focus keyword, body text, internal links and image alt text, depending on groups. Each post is optimized from its stored SEO audit; a post with no audit yet gets one and is left out of this run. The last optimization of a post can be reverted in the SEO drawer. Costs at most prices.optimize.max credits per post (see statute-seo/get-credit-balance), usually less; the worst case, the maximum for every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fix and posts already being optimized are skipped at no cost. Returns a job_id for statute-seo/get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
+            __( 'Fixes the failing SEO checks of up to 50 posts with Statute Cloud AI, in the background: it can rewrite the SEO title, meta description, focus keyword, body text, internal links and image alt text, depending on groups. Each post is optimized from its stored SEO audit; a post with no audit yet gets one and is left out of this run. The last optimization of a post can be reverted in the SEO drawer. Costs at most prices.optimize.max credits per post (see statute-seo/get-credit-balance), usually less; the worst case, the maximum for every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fix and posts already being optimized are skipped at no cost. Returns a job_id for statute-seo/get-job-status (null when nothing was sent); its progress is kept for about 12 hours.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_ids' ),
@@ -264,12 +262,9 @@ class CloudAiAbilities implements AbilityProvider {
                 ),
             ),
             self::job_output(
-                array(
-                    'skipped'     => self::skipped_description(),
-                    'too_long'    => __( 'Posts too long to optimize with AI.', 'statute-seo' ),
-                    'in_progress' => __( 'Posts already being optimized.', 'statute-seo' ),
-                    'not_audited' => __( 'Posts with no SEO audit yet: an audit was started; run them again later.', 'statute-seo' ),
-                )
+                'post_id',
+                array( 'not_editable', 'nothing_to_fix', 'too_long', 'in_progress', 'not_audited', 'failed' ),
+                __( 'Posts not sent, each once with the reason: not_editable (does not exist, you cannot edit it or Statute SEO does not track its post type), nothing_to_fix (password protected or nothing the AI can fix), too_long (too long to optimize with AI), in_progress (already being optimized), not_audited (no SEO audit yet: an audit was started; run it again later) or failed (Statute Cloud did not take it). Skipped posts cost nothing.', 'statute-seo' )
             ),
             AbilityDefinition::WRITE,
             array( DrawerAccess::class, 'can_optimize' ),
@@ -308,13 +303,9 @@ class CloudAiAbilities implements AbilityProvider {
                 ),
             ),
             self::job_output(
-                array(
-                    'has_alt'     => __( 'Images that already had alt text, skipped at no cost.', 'statute-seo' ),
-                    'in_progress' => __( 'Images whose alt text is already being written.', 'statute-seo' ),
-                    'unsupported' => __( 'IDs that do not exist, are not JPEG, PNG or WebP images up to 4 MB, or that you cannot edit.', 'statute-seo' ),
-                    'failed'      => __( 'Images Statute Cloud could not take.', 'statute-seo' ),
-                    'out_of_time' => __( 'Images not sent because the run ran out of time; send them again.', 'statute-seo' ),
-                ),
+                'attachment_id',
+                array( 'not_editable', 'unsupported', 'has_alt', 'in_progress', 'failed', 'out_of_time', 'not_sent' ),
+                __( 'Images not sent, each once with the reason: not_editable (does not exist, is not a Media Library item or you cannot edit it), unsupported (not a JPEG, PNG or WebP image up to 4 MB), has_alt (already has alt text), in_progress (its alt text is already being written), failed (Statute Cloud could not take it), out_of_time (the run ran out of time; send it again) or not_sent (Statute Cloud stopped the run first, see error). Skipped images cost nothing.', 'statute-seo' ),
                 array(
                     'error' => array(
                         'type'        => array( 'string', 'null' ),
@@ -356,32 +347,30 @@ class CloudAiAbilities implements AbilityProvider {
     }
 
     /**
-     * Output schema of a started run: the job, the queued count and the other counts.
+     * Output schema of a started run: the job, the queued IDs and the skipped ones with their reason.
      *
      * @since 1.0.0
      *
-     * @param array<string, string>               $counts Other counts, each a description by key.
-     * @param array<string, array<string, mixed>> $extra  Other properties.
+     * @param string                              $id_key              Key of the ID in a skipped item, `post_id` or `attachment_id`.
+     * @param string[]                            $reasons             Reasons an item can be skipped for.
+     * @param string                              $skipped_description Description of the skipped items and their reasons.
+     * @param array<string, array<string, mixed>> $extra               Other properties.
      *
      * @return array<string, mixed> JSON Schema.
      */
-    private static function job_output( array $counts, array $extra = array() ): array {
-        $properties = array(
-            'job_id' => array(
+    private static function job_output( string $id_key, array $reasons, string $skipped_description, array $extra = array() ): array {
+        $properties  = array(
+            'job_id'  => array(
                 'type'        => array( 'string', 'null' ),
-                'description' => __( 'Pass to statute-seo/get-job-status to follow the run.', 'statute-seo' ),
+                'description' => __( 'Pass to statute-seo/get-job-status to follow the run; null when nothing was sent.', 'statute-seo' ),
             ),
-            'queued' => array(
-                'type'        => 'integer',
-                'description' => __( 'Items sent to Statute Cloud.', 'statute-seo' ),
+            'queued'  => array(
+                'type'        => 'array',
+                'items'       => array( 'type' => 'integer' ),
+                'description' => __( 'IDs sent to Statute Cloud.', 'statute-seo' ),
             ),
+            'skipped' => SiteHealthAbilities::skipped_schema( $id_key, $reasons ) + array( 'description' => $skipped_description ),
         );
-        foreach ( $counts as $key => $description ) {
-            $properties[ $key ] = array(
-                'type'        => 'integer',
-                'description' => $description,
-            );
-        }
         $properties += $extra;
 
         return array(
@@ -389,17 +378,6 @@ class CloudAiAbilities implements AbilityProvider {
             'required'   => array_keys( $properties ),
             'properties' => $properties,
         );
-    }
-
-    /**
-     * Description of the count of posts skipped at no cost.
-     *
-     * @since 1.0.0
-     *
-     * @return string Description.
-     */
-    private static function skipped_description(): string {
-        return __( 'Posts skipped at no cost: they do not exist, you cannot edit them, Statute SEO does not track their post type, they are password protected or they have nothing to fix.', 'statute-seo' );
     }
 
     /**

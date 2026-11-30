@@ -611,7 +611,7 @@ class SiteHealthAbilities implements AbilityProvider {
     }
 
     /**
-     * Output schema of the items a bulk call skipped.
+     * Output schema of the items a bulk call skipped, also used by the AI fix abilities.
      *
      * @since 1.0.0
      *
@@ -620,7 +620,7 @@ class SiteHealthAbilities implements AbilityProvider {
      *
      * @return array<string, mixed> JSON Schema.
      */
-    private static function skipped_schema( string $id_key, array $reasons ): array {
+    public static function skipped_schema( string $id_key, array $reasons ): array {
         return array(
             'type'  => 'array',
             'items' => array(

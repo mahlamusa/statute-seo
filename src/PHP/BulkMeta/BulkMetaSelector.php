@@ -102,14 +102,12 @@ class BulkMetaSelector {
         $selected          = array();
         $this->not_audited = array();
         $this->examined    = 0;
-        $post_types        = TrackedPostTypes::get();
         foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $post_id ) {
             if ( count( $selected ) >= self::MAX_POSTS ) {
                 break;
             }
             ++$this->examined;
-            $post = $post_id > 0 ? get_post( $post_id ) : null;
-            if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, $post_types, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
+            if ( ! $this->selectable( $post_id ) ) {
                 continue;
             }
             $needed = $this->needed_fields( $post_id, $fields, $mode );
@@ -184,6 +182,21 @@ class BulkMetaSelector {
             'selected'    => $selected,
             'next_offset' => $more || $this->examined < count( $post_ids ) ? $offset + $this->examined : null,
         );
+    }
+
+    /**
+     * Whether a post can be selected at all: it exists, Statute SEO tracks its post type and the current user may edit it.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return bool True when the post can be selected.
+     */
+    public function selectable( int $post_id ): bool {
+        $post = $post_id > 0 ? get_post( $post_id ) : null;
+
+        return $post instanceof WP_Post && in_array( $post->post_type, TrackedPostTypes::get(), true ) && current_user_can( 'edit_post', $post_id );
     }
 
     /**

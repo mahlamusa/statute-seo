@@ -105,14 +105,45 @@ class BulkOptimizeService {
      *         was queued), or error.
      */
     public function queue( array $post_ids, int $user_id, array $groups, bool $featured_image = false ): array|WP_Error {
+        return $this->queue_with_outcomes( $post_ids, $user_id, $groups, $featured_image )['result'];
+    }
+
+    /**
+     * Queue a batch as {@see self::queue()} does, and name the outcome of each post.
+     *
+     * The outcome of a post is `queued`, or why it was not: `not_editable`
+     * (missing or not editable by the user), `nothing_to_fix` (password
+     * protected or nothing the AI can fix), `too_long`, `in_progress`,
+     * `not_audited` or `failed` (the cloud took no job for it). Posts past
+     * {@see self::MAX_POSTS} are not named; a run refused before the posts
+     * were read names none.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]    $post_ids       Candidate post IDs.
+     * @param int      $user_id        User the batch progress is recorded for.
+     * @param string[] $groups         Scope groups the user chose.
+     * @param bool     $featured_image Whether to set missing featured images once results are applied.
+     *
+     * @return array{result: array{batch_id: string, queued: int, skipped: int, too_long: int, in_progress: int, not_audited: int}|WP_Error, outcomes: array<int, string>}
+     *         What {@see self::queue()} returns, and the outcome by post ID in the order the posts were named.
+     */
+    public function queue_with_outcomes( array $post_ids, int $user_id, array $groups, bool $featured_image ): array {
+        $outcomes = array();
         if ( empty( $groups ) ) {
-            return OptimizeService::no_scope_error();
+            return array(
+                'result'   => OptimizeService::no_scope_error(),
+                'outcomes' => $outcomes,
+            );
         }
 
         $api_client = $this->api_client ?? Plugin::get_instance()->get_cloud_api();
 
         if ( $api_client->is_cloud_unreachable() ) {
-            return ApiClient::unreachable_error();
+            return array(
+                'result'   => ApiClient::unreachable_error(),
+                'outcomes' => $outcomes,
+            );
         }
 
         $posts       = array();
@@ -129,58 +160,90 @@ class BulkOptimizeService {
             $editable = $post instanceof WP_Post && current_user_can( 'edit_post', $id );
             if ( $editable && null !== LatestPostJob::in_flight( $id, 'optimize' ) ) {
                 ++$in_progress;
+                $outcomes[ $id ] = 'in_progress';
                 continue;
             }
             $payload = $editable ? $this->optimizer->prepare_stored( $post, $groups ) : false;
             if ( null === $payload ) {
                 ++$not_audited;
+                $outcomes[ $id ] = 'not_audited';
                 JobDispatcher::async( new RunAuditJob( $id ) );
                 continue;
             }
             if ( ! is_array( $payload ) ) {
                 if ( is_wp_error( $payload ) && OptimizeService::CONTENT_TOO_LONG === $payload->get_error_code() ) {
                     ++$too_long;
+                    $outcomes[ $id ] = 'too_long';
                 } else {
                     ++$skipped;
+                    // A missing ID reads like one the user cannot edit, so the outcome never tells whether it exists.
+                    $outcomes[ $id ] = $editable ? 'nothing_to_fix' : 'not_editable';
                 }
                 continue;
             }
             $posts[]     = $payload;
             $jobs[ $id ] = OptimizeService::job_record( $post, $payload, $featured_image );
+            // Until the cloud answers; a post it does not take a job for stays failed.
+            $outcomes[ $id ] = 'failed';
         }
 
         if ( empty( $posts ) ) {
-            if ( $not_audited > 0 ) {
-                return new WP_Error( 'no_valid_posts', __( 'Nothing to optimize yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', 'statute-seo' ) );
-            }
-            if ( $in_progress > 0 ) {
-                return new WP_Error( 'no_valid_posts', __( 'Nothing to optimize: the selected posts are already being optimized or have nothing the AI can fix.', 'statute-seo' ) );
-            }
-            return new WP_Error(
-                'no_valid_posts',
-                $too_long > 0
-                    ? __( 'Nothing to optimize: the selected posts are too long to optimize with AI, are password protected or already pass every check the AI can fix.', 'statute-seo' )
-                    : __( 'Nothing to optimize: the selected posts are password protected or already pass every check the AI can fix.', 'statute-seo' )
+            return array(
+                'result'   => self::nothing_to_queue( $not_audited, $in_progress, $too_long ),
+                'outcomes' => $outcomes,
             );
         }
 
         $receipt = $api_client->bulk_optimize( $posts, $jobs, $user_id );
         if ( is_wp_error( $receipt ) ) {
-            return $receipt;
+            return array(
+                'result'   => $receipt,
+                'outcomes' => $outcomes,
+            );
         }
 
         foreach ( array_keys( $receipt->jobs ) as $queued_id ) {
             OptimizeStatus::set( (int) $queued_id, OptimizeStatus::QUEUED );
+            $outcomes[ (int) $queued_id ] = 'queued';
         }
         ( new BulkProgress() )->start( $user_id, $receipt, BulkProgress::KIND_OPTIMIZE );
 
         return array(
-            'batch_id'    => $receipt->batch_id,
-            'queued'      => count( $receipt->jobs ),
-            'skipped'     => $skipped,
-            'too_long'    => $too_long,
-            'in_progress' => $in_progress,
-            'not_audited' => $not_audited,
+            'result'   => array(
+                'batch_id'    => $receipt->batch_id,
+                'queued'      => count( $receipt->jobs ),
+                'skipped'     => $skipped,
+                'too_long'    => $too_long,
+                'in_progress' => $in_progress,
+                'not_audited' => $not_audited,
+            ),
+            'outcomes' => $outcomes,
+        );
+    }
+
+    /**
+     * The refusal of a run with no post to send, saying why.
+     *
+     * @since 1.0.0
+     *
+     * @param int $not_audited Posts with no stored audit yet.
+     * @param int $in_progress Posts already being optimized.
+     * @param int $too_long    Posts too long to optimize with AI.
+     *
+     * @return WP_Error `no_valid_posts`.
+     */
+    private static function nothing_to_queue( int $not_audited, int $in_progress, int $too_long ): WP_Error {
+        if ( $not_audited > 0 ) {
+            return new WP_Error( 'no_valid_posts', __( 'Nothing to optimize yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', 'statute-seo' ) );
+        }
+        if ( $in_progress > 0 ) {
+            return new WP_Error( 'no_valid_posts', __( 'Nothing to optimize: the selected posts are already being optimized or have nothing the AI can fix.', 'statute-seo' ) );
+        }
+        return new WP_Error(
+            'no_valid_posts',
+            $too_long > 0
+                ? __( 'Nothing to optimize: the selected posts are too long to optimize with AI, are password protected or already pass every check the AI can fix.', 'statute-seo' )
+                : __( 'Nothing to optimize: the selected posts are password protected or already pass every check the AI can fix.', 'statute-seo' )
         );
     }
 }

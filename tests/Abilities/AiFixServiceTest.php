@@ -33,6 +33,8 @@ use WP_Error;
  */
 class AiFixServiceTest extends AbilitiesTestCase {
 
+    use MatchesSchema;
+
     /**
      * Mocked bulk titles and descriptions.
      *
@@ -124,6 +126,23 @@ class AiFixServiceTest extends AbilitiesTestCase {
     }
 
     /**
+     * Output schema of a registered ability's run answer (not the dry run answer).
+     *
+     * @param string $name Ability name without the namespace.
+     *
+     * @return array<string, mixed> JSON Schema.
+     */
+    private function run_schema( string $name ): array {
+        foreach ( ( new CloudAiAbilities( $this->service() ) )->definitions( $this->jobs ) as $definition ) {
+            if ( 'statute-seo/' . $name === $definition->name() ) {
+                return $definition->output_schema()['anyOf'][1];
+            }
+        }
+
+        return array();
+    }
+
+    /**
      * Required output keys of a registered ability's run answer (not the dry run answer).
      *
      * @param string $name Ability name without the namespace.
@@ -131,13 +150,23 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return string[] Keys.
      */
     private function schema_keys( string $name ): array {
-        foreach ( ( new CloudAiAbilities( $this->service() ) )->definitions( $this->jobs ) as $definition ) {
-            if ( 'statute-seo/' . $name === $definition->name() ) {
-                return $definition->output_schema()['anyOf'][1]['required'];
-            }
-        }
+        return $this->run_schema( $name )['required'] ?? array();
+    }
 
-        return array();
+    /**
+     * Assert an output names each ID once, in `queued` or in `skipped`.
+     *
+     * @param array<string, mixed> $output Ability output.
+     * @param int[]                $ids    IDs the call named.
+     * @param string               $id_key Key of the ID in a skipped item.
+     *
+     * @return void
+     */
+    private function assertEachIdOnce( array $output, array $ids, string $id_key ): void {
+        $named = array_merge( $output['queued'], array_column( $output['skipped'], $id_key ) );
+        sort( $named );
+        sort( $ids );
+        $this->assertSame( $ids, $named );
     }
 
     /**
@@ -157,13 +186,19 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_titles_descriptions_defaults_and_job(): void {
-        $this->meta->shouldReceive( 'start' )->once()->with( array( 4, 5 ), 3, array( 'title', 'description' ), 'empty' )->andReturn(
-            array(
-                'receipt'     => new BatchReceipt( 'batch-1', array( 4 => 'j4' ), 'queued' ),
-                'queued'      => 1,
-                'skipped'     => 1,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->meta->shouldReceive( 'start_with_outcomes' )->once()->with( array( 4, 5 ), 3, array( 'title', 'description' ), 'empty' )->andReturn(
+            $this->ran(
+                array(
+                    'receipt'     => new BatchReceipt( 'batch-1', array( 4 => 'j4' ), 'queued' ),
+                    'queued'      => 1,
+                    'skipped'     => 1,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array(
+                    4 => 'queued',
+                    5 => 'nothing_to_fix',
+                )
             )
         );
 
@@ -172,7 +207,17 @@ class AiFixServiceTest extends AbilitiesTestCase {
         $this->assertInstanceOf( AbilityOutcome::class, $outcome );
         $output = $outcome->output();
         $this->assertSame( $this->schema_keys( 'generate-titles-descriptions' ), array_keys( $output ) );
-        $this->assertSame( 1, $output['queued'] );
+        $this->assertMatchesSchema( $output, $this->run_schema( 'generate-titles-descriptions' ) );
+        $this->assertSame( array( 4 ), $output['queued'] );
+        $this->assertSame(
+            array(
+                array(
+                    'post_id' => 5,
+                    'reason'  => 'nothing_to_fix',
+                ),
+            ),
+            $output['skipped']
+        );
         $this->assertSame( 'partial', $outcome->result() );
         $this->assertSame( array( 4, 5 ), $outcome->object_ids() );
         $this->assertSame( $output['job_id'], $outcome->job_id() );
@@ -189,13 +234,16 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_titles_descriptions_passes_fields_and_mode(): void {
-        $this->meta->shouldReceive( 'start' )->once()->with( array( 4 ), 3, array( 'description' ), 'failing' )->andReturn(
-            array(
-                'receipt'     => new BatchReceipt( 'batch-2', array( 4 => 'j4' ), 'queued' ),
-                'queued'      => 1,
-                'skipped'     => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->meta->shouldReceive( 'start_with_outcomes' )->once()->with( array( 4 ), 3, array( 'description' ), 'failing' )->andReturn(
+            $this->ran(
+                array(
+                    'receipt'     => new BatchReceipt( 'batch-2', array( 4 => 'j4' ), 'queued' ),
+                    'queued'      => 1,
+                    'skipped'     => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array( 4 => 'queued' )
             )
         );
 
@@ -216,14 +264,20 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_defaults_and_job(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 7, 8 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            array(
-                'batch_id'    => 'batch-9',
-                'queued'      => 2,
-                'skipped'     => 0,
-                'too_long'    => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 7, 8 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-9',
+                    'queued'      => 2,
+                    'skipped'     => 0,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array(
+                    7 => 'queued',
+                    8 => 'queued',
+                )
             )
         );
 
@@ -231,6 +285,9 @@ class AiFixServiceTest extends AbilitiesTestCase {
 
         $output = $outcome->output();
         $this->assertSame( $this->schema_keys( 'optimize-posts' ), array_keys( $output ) );
+        $this->assertMatchesSchema( $output, $this->run_schema( 'optimize-posts' ) );
+        $this->assertSame( array( 7, 8 ), $output['queued'] );
+        $this->assertSame( array(), $output['skipped'] );
         $this->assertSame( 'success', $outcome->result() );
         $job = $this->job( $output['job_id'] );
         $this->assertSame( AiFixJobStatus::OPTIMIZE, $job['type'] );
@@ -243,14 +300,17 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_passes_groups_and_featured_image(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 7 ), 3, array( 'seo_title' ), true )->andReturn(
-            array(
-                'batch_id'    => 'batch-10',
-                'queued'      => 1,
-                'skipped'     => 0,
-                'too_long'    => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 7 ), 3, array( 'seo_title' ), true )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-10',
+                    'queued'      => 1,
+                    'skipped'     => 0,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array( 7 => 'queued' )
             )
         );
 
@@ -271,38 +331,119 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_skips_untracked_and_missing_ids(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            array(
-                'batch_id'    => 'batch-11',
-                'queued'      => 1,
-                'skipped'     => 0,
-                'too_long'    => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-11',
+                    'queued'      => 1,
+                    'skipped'     => 0,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array( 7 => 'queued' )
             )
         );
 
         $outcome = $this->service()->optimize( array( 'post_ids' => array( 7, 501, 801, 999 ) ) );
 
         $output = $outcome->output();
-        $this->assertSame( 1, $output['queued'] );
-        $this->assertSame( 3, $output['skipped'] );
+        $this->assertSame( array( 7 ), $output['queued'] );
+        $this->assertSame( array( 'not_editable', 'not_editable', 'not_editable' ), array_column( $output['skipped'], 'reason' ) );
+        $this->assertSame( array( 501, 801, 999 ), array_column( $output['skipped'], 'post_id' ) );
         $this->assertSame( 'partial', $outcome->result() );
     }
 
     /**
-     * Optimize of only untracked or missing IDs hands the service nothing, which refuses as for uneditable posts.
+     * Optimize names each post once: an untracked, an uneditable and a never audited post are skipped with their reason.
+     *
+     * The uneditable post and the untracked one read alike, so the answer
+     * never tells which IDs exist.
+     *
+     * @return void
+     */
+    public function test_optimize_names_each_post_once_with_its_reason(): void {
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 9, 10, 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-12',
+                    'queued'      => 1,
+                    'skipped'     => 1,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 1,
+                ),
+                array(
+                    7  => 'queued',
+                    9  => 'not_editable',
+                    10 => 'not_audited',
+                )
+            )
+        );
+
+        $output = $this->service()->optimize( array( 'post_ids' => array( 801, 9, 10, 7 ) ) )->output();
+
+        $this->assertMatchesSchema( $output, $this->run_schema( 'optimize-posts' ) );
+        $this->assertEachIdOnce( $output, array( 801, 9, 10, 7 ), 'post_id' );
+        $this->assertSame( array( 7 ), $output['queued'] );
+        $this->assertSame(
+            array(
+                array(
+                    'post_id' => 801,
+                    'reason'  => 'not_editable',
+                ),
+                array(
+                    'post_id' => 9,
+                    'reason'  => 'not_editable',
+                ),
+                array(
+                    'post_id' => 10,
+                    'reason'  => 'not_audited',
+                ),
+            ),
+            $output['skipped']
+        );
+    }
+
+    /**
+     * Optimize of only untracked or missing IDs sends nothing and lists each as not editable, without a job.
      *
      * @return void
      */
     public function test_optimize_of_only_missing_ids_sends_nothing(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array(), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            new WP_Error( 'no_valid_posts', 'Nothing to optimize' )
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array(), 3, OptimizeMetrics::group_keys(), false )->andReturn( $this->ran( new WP_Error( 'no_valid_posts', 'Nothing to optimize' ), array() ) );
+
+        $outcome = $this->service()->optimize( array( 'post_ids' => array( 501, 999 ) ) );
+
+        $output = $outcome->output();
+        $this->assertMatchesSchema( $output, $this->run_schema( 'optimize-posts' ) );
+        $this->assertNull( $output['job_id'] );
+        $this->assertSame( array(), $output['queued'] );
+        $this->assertSame( array( 'not_editable', 'not_editable' ), array_column( $output['skipped'], 'reason' ) );
+        $this->assertSame( 'partial', $outcome->result() );
+        $this->assertSame( array(), $this->options, 'No job is recorded.' );
+    }
+
+    /**
+     * Optimize of posts that cannot be sent names each with its reason instead of refusing the call.
+     *
+     * @return void
+     */
+    public function test_optimize_with_nothing_to_send_lists_the_reasons(): void {
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 9, 10 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                new WP_Error( 'no_valid_posts', 'Nothing to optimize yet' ),
+                array(
+                    9  => 'not_editable',
+                    10 => 'not_audited',
+                )
+            )
         );
 
-        $error = $this->service()->optimize( array( 'post_ids' => array( 501, 999 ) ) );
+        $output = $this->service()->optimize( array( 'post_ids' => array( 9, 10, 801 ) ) )->output();
 
-        $this->assertSame( 'no_valid_posts', $error->get_error_code() );
+        $this->assertEachIdOnce( $output, array( 9, 10, 801 ), 'post_id' );
+        $this->assertSame( array( 'not_editable', 'not_audited', 'not_editable' ), array_column( $output['skipped'], 'reason' ) );
     }
 
     /**
@@ -312,13 +453,32 @@ class AiFixServiceTest extends AbilitiesTestCase {
      */
     public function test_alt_text_sends_images_without_alt(): void {
         $this->alt[501] = 'A cat';
-        $this->alt_text->shouldReceive( 'queue' )->once()->with( array( 500, 502 ), 3, false )->andReturn( $this->alt_result( 2 ) );
+        $this->caps[]   = 'edit_post';
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 500, 502 ), 3, false )->andReturn(
+            $this->ran(
+                $this->alt_result( 2 ),
+                array(
+                    500 => 'queued',
+                    502 => 'queued',
+                )
+            )
+        );
 
         $outcome = $this->service()->alt_text( array( 'attachment_ids' => array( 500, 501, 502 ) ) );
 
         $output = $outcome->output();
         $this->assertSame( $this->schema_keys( 'generate-alt-text' ), array_keys( $output ) );
-        $this->assertSame( 1, $output['has_alt'] );
+        $this->assertMatchesSchema( $output, $this->run_schema( 'generate-alt-text' ) );
+        $this->assertSame( array( 500, 502 ), $output['queued'] );
+        $this->assertSame(
+            array(
+                array(
+                    'attachment_id' => 501,
+                    'reason'        => 'has_alt',
+                ),
+            ),
+            $output['skipped']
+        );
         $this->assertNull( $output['error'] );
         $this->assertSame( 'success', $outcome->result() );
         $job = $this->job( $output['job_id'] );
@@ -333,7 +493,7 @@ class AiFixServiceTest extends AbilitiesTestCase {
      */
     public function test_alt_text_without_work_has_no_job(): void {
         $this->alt[500] = 'A cat';
-        $this->alt_text->shouldReceive( 'queue' )->once()->with( array(), 3, false )->andReturn( $this->alt_result( 0 ) );
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->with( array(), 3, false )->andReturn( $this->ran( $this->alt_result( 0 ), array() ) );
 
         $outcome = $this->service()->alt_text( array( 'attachment_ids' => array( 500 ) ) );
 
@@ -342,17 +502,51 @@ class AiFixServiceTest extends AbilitiesTestCase {
     }
 
     /**
+     * An image with alt text the user cannot edit is skipped like a missing ID, so the answer never tells that it exists.
+     *
+     * @return void
+     */
+    public function test_alt_text_of_an_uneditable_image_with_alt_reads_as_not_editable(): void {
+        $this->alt[500] = 'A cat';
+        $this->alt[501] = 'A dog';
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $id = 0 ): bool {
+                return 'edit_post' === $cap && 500 === $id;
+            }
+        );
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 999 ), 3, false )->andReturn( $this->ran( $this->alt_result( 0 ), array( 999 => 'not_editable' ) ) );
+
+        $output = $this->service()->alt_text( array( 'attachment_ids' => array( 500, 501, 999 ) ) )->output();
+
+        $this->assertMatchesSchema( $output, $this->run_schema( 'generate-alt-text' ) );
+        $this->assertEachIdOnce( $output, array( 500, 501, 999 ), 'attachment_id' );
+        $this->assertSame( array( 'has_alt', 'not_editable', 'not_editable' ), array_column( $output['skipped'], 'reason' ) );
+    }
+
+    /**
      * A cloud error after some images were queued is a partial success with the job and the reason.
      *
      * @return void
      */
     public function test_alt_text_stopped_part_way_is_partial(): void {
-        $this->alt_text->shouldReceive( 'queue' )->once()->andReturn( $this->alt_result( 1, new WP_Error( 'http_error', 'Out of credits', array( 'status' => 402 ) ) ) );
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->andReturn(
+            $this->ran(
+                $this->alt_result( 1, new WP_Error( 'http_error', 'Out of credits', array( 'status' => 402 ) ) ),
+                array(
+                    500 => 'queued',
+                    502 => 'not_sent',
+                )
+            )
+        );
 
         $outcome = $this->service()->alt_text( array( 'attachment_ids' => array( 500, 502 ) ) );
 
         $this->assertInstanceOf( AbilityOutcome::class, $outcome );
+        $this->assertMatchesSchema( $outcome->output(), $this->run_schema( 'generate-alt-text' ) );
+        $this->assertSame( array( 500 ), $outcome->output()['queued'] );
+        $this->assertSame( 'not_sent', $outcome->output()['skipped'][0]['reason'] );
         $this->assertSame( 'partial', $outcome->result() );
+        $this->assertSame( '500', $this->job( $outcome->output()['job_id'] )['ref'], 'The job follows only the images sent.' );
         $this->assertNotNull( $outcome->output()['job_id'] );
         $this->assertStringContainsString( 'enough Statute Cloud credits', $outcome->output()['error'] );
         $this->assertStringNotContainsString( 'nothing was run or charged', $outcome->output()['error'] );
@@ -364,18 +558,21 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_alt_text_refused_returns_error(): void {
-        $this->alt_text->shouldReceive( 'queue' )->once()->andReturn(
-            $this->alt_result(
-                0,
-                new WP_Error(
-                    'http_error',
-                    'Upgrade',
-                    array(
-                        'status'        => 426,
-                        'code'          => 'plan_upgrade_required',
-                        'required_plan' => 'starter',
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->andReturn(
+            $this->ran(
+                $this->alt_result(
+                    0,
+                    new WP_Error(
+                        'http_error',
+                        'Upgrade',
+                        array(
+                            'status'        => 426,
+                            'code'          => 'plan_upgrade_required',
+                            'required_plan' => 'starter',
+                        )
                     )
-                )
+                ),
+                array()
             )
         );
 
@@ -392,25 +589,30 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_cloud_errors_are_mapped(): void {
-        $this->meta->shouldReceive( 'start' )->andReturn(
-            new WP_Error( 'not_connected', 'Connect first' ),
-            new WP_Error(
-                'http_error',
-                'Pay',
-                array(
-                    'status'         => 402,
-                    'credit_balance' => 3,
-                )
+        $this->meta->shouldReceive( 'start_with_outcomes' )->andReturn(
+            $this->ran( new WP_Error( 'not_connected', 'Connect first' ), array() ),
+            $this->ran(
+                new WP_Error(
+                    'http_error',
+                    'Pay',
+                    array(
+                        'status'         => 402,
+                        'credit_balance' => 3,
+                    )
+                ),
+                array()
             ),
-            new WP_Error( 'no_valid_posts', 'Nothing to generate' ),
-            new WP_Error(
-                'api_error',
-                'Raw cloud text',
-                array(
-                    'status'         => 423,
-                    'code'           => 'site_locked',
-                    'credit_balance' => 9,
-                )
+            $this->ran(
+                new WP_Error(
+                    'api_error',
+                    'Raw cloud text',
+                    array(
+                        'status'         => 423,
+                        'code'           => 'site_locked',
+                        'credit_balance' => 9,
+                    )
+                ),
+                array()
             )
         );
         $service = $this->service( null );
@@ -424,15 +626,52 @@ class AiFixServiceTest extends AbilitiesTestCase {
         $this->assertSame( 'insufficient_credits', $credits->get_error_code() );
         $this->assertSame( 3, $credits->get_error_data()['balance'] );
 
-        $nothing = $service->titles_descriptions( $input );
-        $this->assertSame( 'no_valid_posts', $nothing->get_error_code() );
-        $this->assertSame( 400, $nothing->get_error_data()['status'] );
-
         $locked = $service->titles_descriptions( $input );
         $this->assertSame( 'site_locked', $locked->get_error_code() );
         $this->assertStringNotContainsString( 'Raw cloud text', $locked->get_error_message() );
         $this->assertSame( array( 'status' => 423 ), $locked->get_error_data() );
         $this->assertSame( array(), $this->options );
+    }
+
+    /**
+     * Titles and descriptions with no post to send names each post with its reason, without a job.
+     *
+     * @return void
+     */
+    public function test_titles_descriptions_with_nothing_to_send_lists_the_reasons(): void {
+        $this->meta->shouldReceive( 'start_with_outcomes' )->once()->andReturn(
+            $this->ran(
+                new WP_Error( 'no_valid_posts', 'Nothing to generate' ),
+                array(
+                    4 => 'in_progress',
+                    5 => 'not_editable',
+                )
+            )
+        );
+
+        $outcome = $this->service()->titles_descriptions( array( 'post_ids' => array( 4, 5 ) ) );
+
+        $output = $outcome->output();
+        $this->assertMatchesSchema( $output, $this->run_schema( 'generate-titles-descriptions' ) );
+        $this->assertNull( $output['job_id'] );
+        $this->assertSame( array( 'in_progress', 'not_editable' ), array_column( $output['skipped'], 'reason' ) );
+        $this->assertSame( 'partial', $outcome->result() );
+        $this->assertSame( array(), $this->options, 'No job is recorded.' );
+    }
+
+    /**
+     * What a service returns with the outcome of each item.
+     *
+     * @param array<string, mixed>|WP_Error $result   The result the service returns without outcomes.
+     * @param array<int, string>            $outcomes Outcome by ID.
+     *
+     * @return array{result: array<string, mixed>|WP_Error, outcomes: array<int, string>} Result and outcomes.
+     */
+    private function ran( $result, array $outcomes ): array {
+        return array(
+            'result'   => $result,
+            'outcomes' => $outcomes,
+        );
     }
 
     /**

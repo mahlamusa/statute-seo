@@ -33,6 +33,11 @@ defined( 'ABSPATH' ) || exit;
  * screens. Bulk titles and descriptions keep their rule: an empty field is
  * filled, a field that has a value waits for review.
  *
+ * Each answer lists the IDs sent to Statute Cloud in `queued` and every
+ * other named ID once in `skipped`, with the reason. A missing ID, or one
+ * Statute SEO does not track, has the reason of an ID the user cannot edit
+ * (`not_editable`), so an answer never tells whether a post exists.
+ *
  * @since 1.0.0
  */
 class AiFixService {
@@ -108,27 +113,24 @@ class AiFixService {
      *
      * @param array<string, mixed> $input Input with `post_ids`, and optionally `fields` and `mode`.
      *
-     * @return AbilityOutcome|WP_Error Job and counts, or the error.
+     * @return AbilityOutcome|WP_Error Job, queued and skipped posts (job null when no post needed anything), or the error.
      */
     public function titles_descriptions( array $input ) {
         $user_id  = get_current_user_id();
         $post_ids = AiFixEstimates::ids( $input['post_ids'] ?? array() );
 
         // The service sanitizes the fields; the input schema already limits the mode to its values.
-        $result = $this->meta->start( $post_ids, $user_id, (array) ( $input['fields'] ?? BulkMetaFields::keys() ), (string) ( $input['mode'] ?? BulkMetaFields::MODE_EMPTY ) );
+        $run    = $this->meta->start_with_outcomes( $post_ids, $user_id, (array) ( $input['fields'] ?? BulkMetaFields::keys() ), (string) ( $input['mode'] ?? BulkMetaFields::MODE_EMPTY ) );
+        $result = $run['result'];
         if ( is_wp_error( $result ) ) {
-            return $this->cloud_error( $result );
+            return $this->refusal( $result, $post_ids, $run['outcomes'] );
         }
 
         $job_id = $this->jobs->create( AiFixJobStatus::META, $result['receipt']->batch_id, $user_id );
-        $counts = array(
-            'queued'      => $result['queued'],
-            'skipped'     => $result['skipped'],
-            'in_progress' => $result['in_progress'],
-            'not_audited' => $result['not_audited'],
-        );
 
-        return $this->outcome( $job_id, $counts, $post_ids, $result['queued'] < count( $post_ids ) );
+        $items = $this->items( $post_ids, $run['outcomes'], 'post_id' );
+
+        return $this->outcome( $job_id, $items, $post_ids, count( $items['queued'] ) < count( $post_ids ) );
     }
 
     /**
@@ -144,7 +146,7 @@ class AiFixService {
      *
      * @param array<string, mixed> $input Input with `post_ids`, and optionally `groups` and `featured_image`.
      *
-     * @return AbilityOutcome|WP_Error Job and counts, or the error.
+     * @return AbilityOutcome|WP_Error Job, queued and skipped posts (job null when no post could be optimized), or the error.
      */
     public function optimize( array $input ) {
         $user_id  = get_current_user_id();
@@ -161,63 +163,121 @@ class AiFixService {
             )
         );
 
-        $result = $this->optimize->queue( $tracked, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
+        $run    = $this->optimize->queue_with_outcomes( $tracked, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
+        $result = $run['result'];
         if ( is_wp_error( $result ) ) {
-            return $this->cloud_error( $result );
+            return $this->refusal( $result, $post_ids, $run['outcomes'] );
         }
 
         $job_id = $this->jobs->create( AiFixJobStatus::OPTIMIZE, $result['batch_id'], $user_id );
-        $counts = array(
-            'queued'      => $result['queued'],
-            'skipped'     => $result['skipped'] + count( $post_ids ) - count( $tracked ),
-            'too_long'    => $result['too_long'],
-            'in_progress' => $result['in_progress'],
-            'not_audited' => $result['not_audited'],
-        );
 
-        return $this->outcome( $job_id, $counts, $post_ids, $result['queued'] < count( $post_ids ) );
+        $items = $this->items( $post_ids, $run['outcomes'], 'post_id' );
+
+        return $this->outcome( $job_id, $items, $post_ids, count( $items['queued'] ) < count( $post_ids ) );
     }
 
     /**
      * Queue alt text for the images that have none.
      *
      * Only the images without alt text, the ones the credit guard priced,
-     * are handed to the service. A cloud error that stops the run after some
-     * images were queued is reported in `error` next to the job, since those
-     * images are already charged and are being written; it carries the
-     * message the Media Library shows, not the ability error, whose message
-     * says nothing was charged.
+     * are handed to the service; the job follows the images it sent. A
+     * cloud error that stops the run after some images were queued is
+     * reported in `error` next to the job, since those images are already
+     * charged and are being written; it carries the message the Media
+     * Library shows, not the ability error, whose message says nothing was
+     * charged. An image that has alt text is skipped as `has_alt` only when
+     * the user may edit it, else as `not_editable` like a missing ID.
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $input Input with `attachment_ids`, and optionally `update_content`.
      *
-     * @return AbilityOutcome|WP_Error Job (null when nothing was queued) and counts, or the error that stopped the run before any image was queued.
+     * @return AbilityOutcome|WP_Error Job (null when nothing was queued), queued and skipped images and the error, or the
+     *                                 error that stopped the run before any image was queued.
      */
     public function alt_text( array $input ) {
         $user_id = get_current_user_id();
         $ids     = AiFixEstimates::ids( $input['attachment_ids'] ?? array() );
         $missing = AiFixEstimates::without_alt( $ids );
 
-        $result = $this->alt_text->queue( $missing, $user_id, rest_sanitize_boolean( (string) ( $input['update_content'] ?? '' ) ) );
+        $run    = $this->alt_text->queue_with_outcomes( $missing, $user_id, rest_sanitize_boolean( (string) ( $input['update_content'] ?? '' ) ) );
+        $result = $run['result'];
         $error  = $result['error'];
         if ( $error instanceof WP_Error && 0 === $result['queued'] ) {
             return $this->cloud_error( $error );
         }
 
-        $job_id = $result['queued'] > 0 ? $this->jobs->create( AiFixJobStatus::ALT_TEXT, implode( ',', $missing ), $user_id ) : null;
-        $counts = array(
-            'queued'      => $result['queued'],
-            'has_alt'     => count( $ids ) - count( $missing ),
-            'in_progress' => $result['in_progress'],
-            'unsupported' => $result['unsupported'],
-            'failed'      => $result['failed'],
-            'out_of_time' => $result['out_of_time'],
-            // The mapped message, as the ability error would say nothing was charged.
-            'error'       => $error instanceof WP_Error ? CloudErrorMapper::map( $error )['message'] : null,
-        );
+        $outcomes = $run['outcomes'];
+        foreach ( array_diff( $ids, $missing ) as $id ) {
+            // Only an image the user may edit is named as having alt text, so the answer never tells whether another exists.
+            $outcomes[ $id ] = 'attachment' === get_post_type( $id ) && current_user_can( 'edit_post', $id ) ? 'has_alt' : 'not_editable';
+        }
+        $items = $this->items( $ids, $outcomes, 'attachment_id' );
+        // The job follows only the images sent, so its status never names one the user cannot edit.
+        $job_id = $result['queued'] > 0 ? $this->jobs->create( AiFixJobStatus::ALT_TEXT, implode( ',', $items['queued'] ), $user_id ) : null;
+        // The mapped message, as the ability error would say nothing was charged.
+        $items['error'] = $error instanceof WP_Error ? CloudErrorMapper::map( $error )['message'] : null;
 
-        return $this->outcome( $job_id, $counts, $ids, $result['queued'] < count( $missing ) );
+        return $this->outcome( $job_id, $items, $ids, $result['queued'] < count( $missing ) );
+    }
+
+    /**
+     * The IDs a run queued and the ones it skipped, with the reason.
+     *
+     * An ID the service did not report on, such as one Optimize was never
+     * given because Statute SEO does not track its post type, is skipped as
+     * `not_editable`.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]              $ids      Posts or images the call named.
+     * @param array<int, string> $outcomes Outcome by ID, from the service.
+     * @param string             $id_key   Key of the ID in a skipped item, `post_id` or `attachment_id`.
+     *
+     * @return array{queued: int[], skipped: array<int, array<string, int|string>>} Queued IDs and skipped items, in the order the call named them.
+     */
+    private function items( array $ids, array $outcomes, string $id_key ): array {
+        $queued  = array();
+        $skipped = array();
+        foreach ( $ids as $id ) {
+            $outcome = $outcomes[ $id ] ?? 'not_editable';
+            if ( 'queued' === $outcome ) {
+                $queued[] = $id;
+                continue;
+            }
+            $skipped[] = array(
+                $id_key  => $id,
+                'reason' => $outcome,
+            );
+        }
+
+        return array(
+            'queued'  => $queued,
+            'skipped' => $skipped,
+        );
+    }
+
+    /**
+     * The answer to a service error.
+     *
+     * A run with no post to send is answered like any run, with no job and
+     * every post in `skipped`, so the agent sees why each one was left out;
+     * any other error is the ability error ({@see self::cloud_error()}).
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error           $error    Error from a service.
+     * @param int[]              $post_ids Posts the call named.
+     * @param array<int, string> $outcomes Outcome by post ID, from the service.
+     *
+     * @return AbilityOutcome|WP_Error Outcome without a job, or the ability error.
+     */
+    private function refusal( WP_Error $error, array $post_ids, array $outcomes ) {
+        if ( 'no_valid_posts' === $error->get_error_code() ) {
+            return $this->outcome( null, $this->items( $post_ids, $outcomes, 'post_id' ), $post_ids, true );
+        }
+
+        return $this->cloud_error( $error );
     }
 
     /**
@@ -226,14 +286,14 @@ class AiFixService {
      * @since 1.0.0
      *
      * @param string|null          $job_id  Job ID, or null when nothing was queued.
-     * @param array<string, mixed> $counts  Counts per outcome.
+     * @param array<string, mixed> $items   Queued IDs, skipped items and any other output.
      * @param int[]                $ids     Posts or images the call named.
      * @param bool                 $partial Whether some items were not queued.
      *
      * @return AbilityOutcome Outcome; credits are charged as the results arrive, so none are recorded yet.
      */
-    private function outcome( ?string $job_id, array $counts, array $ids, bool $partial ): AbilityOutcome {
-        $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $counts )->with_object_ids( $ids );
+    private function outcome( ?string $job_id, array $items, array $ids, bool $partial ): AbilityOutcome {
+        $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $items )->with_object_ids( $ids );
         if ( null !== $job_id ) {
             $outcome = $outcome->with_job_id( $job_id );
         }
@@ -278,7 +338,7 @@ class AiFixService {
                 $data   = $error->get_error_data();
                 $status = $mapped['status'];
                 if ( ! is_array( $data ) || ! isset( $data['status'] ) ) {
-                    // A service error without a status refuses the input, such as posts with nothing to fix.
+                    // A service error without a status refuses the input, such as an Optimize run with no scope.
                     $status = 500 === $status ? 400 : $status;
                 }
 
