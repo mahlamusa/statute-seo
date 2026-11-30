@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Tests\Abilities;
 
+use Brain\Monkey\Functions;
 use StatuteSeo\Abilities\AbilityDefinition;
 use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\AbilityRunner;
@@ -59,7 +60,13 @@ class AbilityRunnerTest extends AbilitiesTestCase {
             'statute-seo/fixture',
             'Fixture',
             'A fixture ability.',
-            array( 'type' => 'object' ),
+            array(
+                'type'       => 'object',
+                'properties' => array(
+                    'allowed' => array( 'type' => 'boolean' ),
+                    'confirm' => array( 'type' => 'boolean' ),
+                ),
+            ),
             array( 'type' => 'object' ),
             $annotations,
             static function ( array $input ): bool {
@@ -206,6 +213,227 @@ class AbilityRunnerTest extends AbilitiesTestCase {
             $output
         );
         $this->assertSame( 0, $this->calls );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * The string and integer forms of a true dry_run, with max_credits as a string.
+     *
+     * @return array<string, array{0: mixed}> Value sent.
+     */
+    public static function string_dry_runs(): array {
+        return array(
+            'string true' => array( 'true' ),
+            'string 1'    => array( '1' ),
+            'integer 1'   => array( 1 ),
+        );
+    }
+
+    /**
+     * A dry run sent as a string or integer answers the estimate and never runs the callback.
+     *
+     * @dataProvider string_dry_runs
+     *
+     * @param mixed $dry_run Value sent.
+     *
+     * @return void
+     */
+    public function test_string_dry_run_is_not_a_run( $dry_run ): void {
+        $definition = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array() ) )->spends_credits(
+            static function (): int {
+                return 20;
+            },
+            ''
+        );
+
+        $output = $this->runner()->run(
+            $definition,
+            array(
+                'max_credits' => '30',
+                'dry_run'     => $dry_run,
+            )
+        );
+
+        $this->assertSame(
+            array(
+                'dry_run'     => true,
+                'estimate'    => 20,
+                'max_credits' => 30,
+                'ceiling'     => 50,
+                'balance'     => 500,
+            ),
+            $output
+        );
+        $this->assertSame( 0, $this->calls );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * Definition whose permission and execute callbacks record the input they get.
+     *
+     * @param array<int, array<string|int, mixed>> $seen Inputs the callbacks got, permission first.
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function recorder( array &$seen ): AbilityDefinition {
+        return new AbilityDefinition(
+            'statute-seo/recorder',
+            'Recorder',
+            'Records its input.',
+            array(
+                'type'       => 'object',
+                'properties' => array(
+                    'post_id'  => array( 'type' => 'integer' ),
+                    'post_ids' => array(
+                        'type'  => 'array',
+                        'items' => array( 'type' => 'integer' ),
+                    ),
+                    'ratio'    => array( 'type' => 'number' ),
+                    'slug'     => array( 'type' => 'string' ),
+                    'either'   => array( 'type' => array( 'string', 'integer' ) ),
+                    'maybe_id' => array( 'type' => array( 'integer', 'null' ) ),
+                    'meta'     => array(
+                        'type'       => 'object',
+                        'properties' => array(
+                            'noindex' => array( 'type' => 'boolean' ),
+                            'title'   => array( 'type' => 'string' ),
+                        ),
+                    ),
+                ),
+            ),
+            array( 'type' => 'object' ),
+            AbilityDefinition::WRITE,
+            static function ( array $input ) use ( &$seen ): bool {
+                $seen[] = $input;
+                return true;
+            },
+            static function ( array $input ) use ( &$seen ): AbilityOutcome {
+                $seen[] = $input;
+                return AbilityOutcome::of( array() );
+            }
+        );
+    }
+
+    /**
+     * String integers, booleans and lists reach the callbacks typed, at any depth, and string properties stay strings.
+     *
+     * @return void
+     */
+    public function test_input_is_cast_to_the_schema(): void {
+        $seen       = array();
+        $definition = $this->recorder( $seen );
+        $input      = array(
+            'post_id'  => '12',
+            'post_ids' => '3,4',
+            'ratio'    => '1.5',
+            'slug'     => '0123',
+            'either'   => '123',
+            'maybe_id' => '7',
+            'meta'     => (object) array(
+                'noindex' => 'false',
+                'title'   => '42',
+            ),
+        );
+        $expected   = array(
+            'post_id'  => 12,
+            'post_ids' => array( 3, 4 ),
+            'ratio'    => 1.5,
+            'slug'     => '0123',
+            'either'   => '123',
+            'maybe_id' => 7,
+            'meta'     => array(
+                'noindex' => false,
+                'title'   => '42',
+            ),
+        );
+
+        $this->assertTrue( $this->runner()->permit( $definition, $input ) );
+        $this->runner()->run( $definition, $input );
+
+        $this->assertSame( array( $expected, $expected ), $seen );
+    }
+
+    /**
+     * Input that is already typed reaches the callback unchanged.
+     *
+     * @return void
+     */
+    public function test_typed_input_is_unchanged(): void {
+        $seen  = array();
+        $input = array(
+            'post_id'  => 12,
+            'post_ids' => array( 3, 4 ),
+            'slug'     => 'about',
+            'either'   => 5,
+            'maybe_id' => null,
+            'meta'     => array( 'noindex' => true ),
+        );
+
+        $this->runner()->run( $this->recorder( $seen ), $input );
+
+        $this->assertSame( array( $input ), $seen );
+    }
+
+    /**
+     * Input the sanitizer refuses, even deep inside, is invalid input: nothing runs, nothing is logged, and the permission check gets the input as sent.
+     *
+     * @return void
+     */
+    public function test_input_the_sanitizer_refuses_is_invalid(): void {
+        Functions\when( 'rest_sanitize_value_from_schema' )->justReturn( array( 'post_ids' => array( new WP_Error( 'rest_duplicate_items', 'Duplicate.' ) ) ) );
+        $seen       = array();
+        $definition = $this->recorder( $seen );
+
+        $this->assertSame( 'invalid_input', $this->runner()->run( $definition, array( 'post_ids' => '3,03' ) )->get_error_code() );
+        $this->assertSame( array(), $seen );
+        $this->assertSame( array(), $this->db->rows );
+
+        $this->assertTrue( $this->runner()->permit( $definition, array( 'post_ids' => '3,03' ) ) );
+        $this->assertSame( array( array( 'post_ids' => '3,03' ) ), $seen );
+    }
+
+    /**
+     * The guards and the credit estimator get the cast input, so a string boolean confirms and a string list is counted.
+     *
+     * @return void
+     */
+    public function test_guards_and_estimator_get_cast_input(): void {
+        $seen       = array();
+        $estimated  = null;
+        $definition = $this->recorder( $seen )->with_guard(
+            static function ( array $input ) {
+                return true === ( $input['meta']['noindex'] ?? null ) ? null : AbilityError::create( 'confirmation_required' );
+            }
+        )->spends_credits(
+            static function ( array $input ) use ( &$estimated ): int {
+                $estimated = $input;
+                return 10 * count( $input['post_ids'] );
+            },
+            ''
+        );
+
+        $output = $this->runner()->run(
+            $definition,
+            array(
+                'post_ids'    => '3,4',
+                'meta'        => array( 'noindex' => 'true' ),
+                'max_credits' => '25',
+                'dry_run'     => 'true',
+            )
+        );
+
+        $this->assertSame( 20, $output['estimate'] );
+        $this->assertSame( 25, $output['max_credits'] );
+        $this->assertSame(
+            array(
+                'post_ids'    => array( 3, 4 ),
+                'meta'        => array( 'noindex' => true ),
+                'max_credits' => 25,
+                'dry_run'     => true,
+            ),
+            $estimated
+        );
+        $this->assertSame( array(), $seen );
         $this->assertSame( array(), $this->db->rows );
     }
 

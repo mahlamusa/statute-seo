@@ -9,6 +9,7 @@
 namespace StatuteSeo\Abilities;
 
 use StatuteSeo\Abilities\Log\AbilityLogRepository;
+use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\CreditGuard;
 use Throwable;
 use WP_Error;
@@ -21,17 +22,25 @@ defined( 'ABSPATH' ) || exit;
  * WordPress has already checked the input against the input schema and the
  * permission callback when this runs. Then, in order:
  *
- * 1. The definition's guards (for example a confirmation check). A refusal
+ * 1. The input is cast to the types of the input schema, as the REST route
+ *    of WordPress 7.1 does and as WordPress 6.9 and direct calls do not, so
+ *    `"12"` reaches the callbacks as 12 and `"true"` as true when the schema
+ *    says integer or boolean. A string property stays a string. Input that
+ *    cannot be cast is refused with `invalid_input` and not logged. The
+ *    permission callback gets the same cast input, or the input as sent
+ *    when it cannot be cast, so that refusal is not read as a permission
+ *    error.
+ * 2. The definition's guards (for example a confirmation check). A refusal
  *    is returned as it is and not logged.
- * 2. {@see CreditGuard}, for an ability that spends credits. A refusal is
+ * 3. {@see CreditGuard}, for an ability that spends credits. A refusal is
  *    not logged; a dry run answers the estimate without running anything.
- * 3. The definition's execute callback, which calls the services.
- * 4. One agent log row for an ability that is not read-only, on success or
+ * 4. The definition's execute callback, which calls the services.
+ * 5. One agent log row for an ability that is not read-only, on success or
  *    failure. An execute callback that throws, or returns something else
  *    than an outcome or an error, is answered and logged as an `exception`
  *    error. A guard, estimator or permission callback that throws is answered
  *    with the same error and not logged, as nothing ran.
- * 5. The output of the {@see AbilityOutcome}, which WordPress checks against
+ * 6. The output of the {@see AbilityOutcome}, which WordPress checks against
  *    the output schema.
  *
  * @since 1.0.0
@@ -80,7 +89,10 @@ class AbilityRunner {
      * @return array<string|int, mixed>|WP_Error Output, or the error.
      */
     public function run( AbilityDefinition $definition, $input ) {
-        $input = is_array( $input ) ? $input : array();
+        $input = self::typed_input( $definition, $input );
+        if ( is_wp_error( $input ) ) {
+            return $input;
+        }
 
         // WordPress 6.9 does not catch what an ability callback throws, so it is answered as an error here.
         try {
@@ -137,13 +149,60 @@ class AbilityRunner {
      * @return bool|WP_Error Whether the current user may run the ability.
      */
     public function permit( AbilityDefinition $definition, $input ) {
+        $input = is_array( $input ) ? $input : array();
+        $typed = self::typed_input( $definition, $input );
+        // Input that cannot be cast is refused by the run as invalid_input; a refusal here would read as a permission error.
+        $input = is_wp_error( $typed ) ? $input : $typed;
+
         try {
-            $allowed = ( $definition->permission() )( is_array( $input ) ? $input : array() );
+            $allowed = ( $definition->permission() )( $input );
         } catch ( Throwable $exception ) {
             return self::exception_error( $exception );
         }
 
         return $allowed instanceof WP_Error ? $allowed : true === $allowed;
+    }
+
+    /**
+     * The input cast to the types of the input schema.
+     *
+     * Uses the sanitizer of WordPress core on input core has validated, so
+     * only the type changes: integer and boolean strings become integers and
+     * booleans, lists become arrays, and string properties stay strings.
+     *
+     * @since 1.0.0
+     *
+     * @param AbilityDefinition $definition Ability.
+     * @param mixed             $input      Validated input.
+     *
+     * @return array<string|int, mixed>|WP_Error Cast input, or `invalid_input` when the sanitizer refuses it.
+     */
+    private static function typed_input( AbilityDefinition $definition, $input ) {
+        $typed = rest_sanitize_value_from_schema( is_array( $input ) ? $input : array(), $definition->input_schema(), 'input' );
+
+        return is_array( $typed ) && ! self::contains_error( $typed ) ? $typed : AbilityError::create( 'invalid_input' );
+    }
+
+    /**
+     * Whether a sanitized value holds an error at any depth.
+     *
+     * The sanitizer answers some refusals, such as duplicate items once cast,
+     * inside the array it returns.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string|int, mixed> $value Sanitized value.
+     *
+     * @return bool True when an error is found.
+     */
+    private static function contains_error( array $value ): bool {
+        foreach ( $value as $item ) {
+            if ( $item instanceof WP_Error || ( is_array( $item ) && self::contains_error( $item ) ) ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

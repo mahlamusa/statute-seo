@@ -25,7 +25,8 @@ defined( 'ABSPATH' ) || exit;
  * Statute Cloud context and returns the worst-case credits, or null when the
  * prices it needs are unknown. The checks, in order:
  *
- * 1. `max_credits` is an integer of 0 or more, else `invalid_input`.
+ * 1. `max_credits` is an integer, or an integer string, of 0 or more, else
+ *    `invalid_input`.
  * 2. The site is connected ({@see CloudRequirement::connected()}), else
  *    `not_connected`.
  * 3. The estimate is known, else `pricing_unavailable`; the guard never
@@ -38,7 +39,8 @@ defined( 'ABSPATH' ) || exit;
  * 6. The estimate is within the site ceiling
  *    ({@see AbilitiesSetting::max_credits_per_call()}), else
  *    `credit_ceiling_exceeded`.
- * 7. `dry_run: true` stops here and answers the estimate.
+ * 7. A true `dry_run` stops here and answers the estimate. It is read the way
+ *    WordPress validates it, so `"true"`, `"1"` and `1` are true as well.
  * 8. The balance covers the estimate, else `insufficient_credits`. An unknown
  *    balance lets the call go on; Statute Cloud refuses it if needed.
  *
@@ -74,14 +76,17 @@ class CreditGuard {
      * @since 1.0.0
      *
      * @param AbilityDefinition    $definition Ability with a credit estimator.
-     * @param array<string, mixed> $input      Validated input.
+     * @param array<string, mixed> $input      Validated input, which the ability runner has cast to the
+     *                                         schema. `max_credits` and `dry_run` are still read the way
+     *                                         WordPress validates them, so a string form is never misread.
      *
      * @return array{estimate: int, max_credits: int, ceiling: int, balance: int|null, dry_run: bool}|WP_Error The decision to go on, or the refusal.
      */
     public function check( AbilityDefinition $definition, array $input ) {
         $max_credits = $input['max_credits'] ?? null;
+        $max_credits = rest_is_integer( $max_credits ) ? (int) $max_credits : null;
         $estimator   = $definition->credit_estimator();
-        if ( ! is_int( $max_credits ) || $max_credits < 0 || null === $estimator ) {
+        if ( null === $max_credits || $max_credits < 0 || null === $estimator ) {
             return AbilityError::create( 'invalid_input' );
         }
 
@@ -124,7 +129,8 @@ class CreditGuard {
             );
         }
 
-        $dry_run = true === ( $input['dry_run'] ?? false );
+        $dry_run = $input['dry_run'] ?? false;
+        $dry_run = ( is_bool( $dry_run ) || is_string( $dry_run ) || is_int( $dry_run ) ) && rest_sanitize_boolean( $dry_run );
         if ( ! $dry_run && null !== $balance && $balance < $estimate ) {
             return AbilityError::create(
                 'insufficient_credits',

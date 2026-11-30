@@ -97,6 +97,36 @@ abstract class AbilitiesTestCase extends TestCase {
                 return $thing instanceof WP_Error;
             }
         );
+        // The two REST helpers below copy WordPress core, so input is read as core validates it.
+        Functions\when( 'rest_sanitize_boolean' )->alias(
+            static function ( $value ): bool {
+                if ( is_string( $value ) && in_array( strtolower( $value ), array( 'false', '0' ), true ) ) {
+                    return false;
+                }
+
+                return (bool) $value;
+            }
+        );
+        Functions\when( 'rest_is_integer' )->alias(
+            static function ( $value ): bool {
+                if ( is_int( $value ) ) {
+                    return true;
+                }
+                if ( is_string( $value ) && preg_match( '/^\s*[+-]?[0-9]+\s*$/', $value ) ) {
+                    return true;
+                }
+                if ( ! is_numeric( $value ) ) {
+                    return false;
+                }
+
+                return floor( (float) $value ) === (float) $value;
+            }
+        );
+        Functions\when( 'rest_sanitize_value_from_schema' )->alias(
+            static function ( $value, $schema ) {
+                return self::sanitize_from_schema( $value, $schema );
+            }
+        );
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
                 return $this->options[ $name ] ?? $fallback;
@@ -185,6 +215,68 @@ abstract class AbilitiesTestCase extends TestCase {
         Mockery::close();
         unset( $GLOBALS['wpdb'] );
         parent::tearDown();
+    }
+
+    /**
+     * Copy of the WordPress core schema sanitizer for the keywords the ability
+     * input schemas use: `type` (one or a list, picked in schema order as core
+     * does), `items`, `properties` and `additionalProperties: false`.
+     *
+     * @param mixed                $value  Value.
+     * @param array<string, mixed> $schema Schema.
+     *
+     * @return mixed Value cast to the schema.
+     */
+    protected static function sanitize_from_schema( $value, array $schema ) {
+        $type = $schema['type'] ?? null;
+        if ( is_array( $type ) ) {
+            $type = '' === $value && in_array( 'string', $type, true ) ? 'string' : null;
+            foreach ( $schema['type'] as $candidate ) {
+                $checks = array(
+                    'array'   => is_array( $value ) || is_string( $value ),
+                    'object'  => is_array( $value ) || is_object( $value ) || '' === $value,
+                    'integer' => rest_is_integer( $value ),
+                    'number'  => is_numeric( $value ),
+                    'boolean' => is_bool( $value ) || in_array( is_string( $value ) ? strtolower( $value ) : $value, array( 'true', 'false', '1', '0', 1, 0 ), true ),
+                    'string'  => is_string( $value ),
+                    'null'    => null === $value,
+                );
+                if ( null === $type && ! empty( $checks[ $candidate ] ) ) {
+                    $type = $candidate;
+                }
+            }
+        }
+
+        switch ( $type ) {
+            case 'array':
+                $value = is_scalar( $value ) ? preg_split( '/[\s,]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY ) : array_values( (array) $value );
+                foreach ( $value as $index => $item ) {
+                    $value[ $index ] = isset( $schema['items'] ) ? self::sanitize_from_schema( $item, $schema['items'] ) : $item;
+                }
+                return $value;
+            case 'object':
+                $value = is_object( $value ) ? (array) $value : ( is_array( $value ) ? $value : array() );
+                foreach ( $value as $property => $item ) {
+                    if ( isset( $schema['properties'][ $property ] ) ) {
+                        $value[ $property ] = self::sanitize_from_schema( $item, $schema['properties'][ $property ] );
+                    } elseif ( false === ( $schema['additionalProperties'] ?? null ) ) {
+                        unset( $value[ $property ] );
+                    }
+                }
+                return $value;
+            case 'null':
+                return null;
+            case 'integer':
+                return (int) $value;
+            case 'number':
+                return (float) $value;
+            case 'boolean':
+                return rest_sanitize_boolean( $value );
+            case 'string':
+                return (string) $value;
+        }
+
+        return $value;
     }
 
     /**
