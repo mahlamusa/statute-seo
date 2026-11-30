@@ -83,6 +83,15 @@ class BulkMetaService {
     private BulkMetaSelector $selector;
 
     /**
+     * Outcome of each post of the last run, by post ID.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string>
+     */
+    private array $outcomes = array();
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -124,6 +133,8 @@ class BulkMetaService {
     /**
      * Queue a batch for the posts that need any of the chosen fields.
      *
+     * {@see self::outcomes()} then names the outcome of each post.
+     *
      * @since 1.0.0
      *
      * @param int[]    $post_ids Candidate post IDs.
@@ -137,7 +148,8 @@ class BulkMetaService {
      *         checked and a background audit was queued), or error.
      */
     public function queue( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
-        $fields = BulkMetaFields::sanitize( $fields );
+        $this->outcomes = array();
+        $fields         = BulkMetaFields::sanitize( $fields );
         if ( empty( $fields ) ) {
             return new WP_Error( 'no_fields', __( 'Choose the SEO title, the meta description or both.', 'statute-seo' ), array( 'status' => 400 ) );
         }
@@ -200,9 +212,18 @@ class BulkMetaService {
         $candidates  = array_unique( array_map( 'intval', $post_ids ) );
         $in_progress = 0;
         foreach ( $candidates as $post_id ) {
-            // A post the user cannot edit is skipped, as in the selector, even while its job runs.
-            if ( ! isset( $needed[ $post_id ] ) && current_user_can( 'edit_post', $post_id ) && $this->selector->in_flight( $post_id ) ) {
+            if ( isset( $needed[ $post_id ] ) ) {
+                // Until the cloud answers; a post it does not take a job for stays failed.
+                $this->outcomes[ $post_id ] = 'failed';
+            } elseif ( current_user_can( 'edit_post', $post_id ) && $this->selector->in_flight( $post_id ) ) {
+                // A post the user cannot edit is skipped, as in the selector, even while its job runs.
                 ++$in_progress;
+                $this->outcomes[ $post_id ] = 'in_progress';
+            } elseif ( in_array( $post_id, $this->selector->not_audited(), true ) ) {
+                $this->outcomes[ $post_id ] = 'not_audited';
+            } else {
+                // A missing or untracked ID reads like one the user cannot edit, so the outcome never tells whether it exists.
+                $this->outcomes[ $post_id ] = $this->selector->selectable( $post_id ) ? 'nothing_to_fix' : 'not_editable';
             }
         }
 
@@ -249,6 +270,10 @@ class BulkMetaService {
             return $receipt;
         }
 
+        foreach ( array_keys( $receipt->jobs ) as $queued_id ) {
+            $this->outcomes[ (int) $queued_id ] = 'queued';
+        }
+
         $queued = count( $receipt->jobs );
         // A post queued for its empty fields is counted as queued, not as waiting for its audit.
         $waiting = count( array_diff( $this->selector->not_audited(), array_keys( $receipt->jobs ) ) );
@@ -259,6 +284,25 @@ class BulkMetaService {
             'in_progress' => $in_progress,
             'not_audited' => $not_audited,
         );
+    }
+
+    /**
+     * Outcome of each post of the last run, by post ID.
+     *
+     * `queued`, or why the post was not: `not_editable` (missing, of a post
+     * type Statute SEO does not track or not editable by the user),
+     * `nothing_to_fix` (nothing to fill, no text or password protected),
+     * `in_progress`, `not_audited` (no stored audit yet, so its filled-in
+     * fields were not checked; an audit was queued) or `failed` (the cloud
+     * took no job for it). A run refused before the posts were read lists
+     * none.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string> Outcome by post ID, in the order the posts were named.
+     */
+    public function outcomes(): array {
+        return $this->outcomes;
     }
 
     /**

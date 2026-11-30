@@ -52,15 +52,16 @@ class AiFixJobStatusTest extends AbilitiesTestCase {
         $progress->shouldReceive( 'statuses' )->with( 7 )->andReturn(
             array(
                 $batch + array(
-                    'batch_id'     => 'b1',
-                    'kind'         => BulkProgress::KIND_META,
-                    'active'       => true,
-                    'total'        => 4,
-                    'completed'    => 0,
-                    'content_kept' => 0,
-                    'failed'       => 0,
-                    'review'       => 0,
-                    'cancelled'    => false,
+                    'batch_id'      => 'b1',
+                    'kind'          => BulkProgress::KIND_META,
+                    'active'        => true,
+                    'total'         => 4,
+                    'completed'     => 0,
+                    'content_kept'  => 0,
+                    'failed'        => 0,
+                    'review'        => 0,
+                    'cancelled'     => false,
+                    'post_statuses' => array(),
                 ),
             )
         );
@@ -78,8 +79,12 @@ class AiFixJobStatusTest extends AbilitiesTestCase {
 
         $running = $this->batch_status(
             array(
-                'completed' => 1,
-                'review'    => 1,
+                'completed'     => 1,
+                'review'        => 1,
+                'post_statuses' => array(
+                    12 => BulkProgress::REVIEW,
+                    11 => BulkProgress::COMPLETED,
+                ),
             )
         );
         $this->assertSame( 'running', $running['status'] );
@@ -90,7 +95,16 @@ class AiFixJobStatusTest extends AbilitiesTestCase {
             ),
             $running['progress']
         );
-        $this->assertSame( 1, $running['result']['review'] );
+        $this->assertSame(
+            array(
+                'completed'    => array( 11 ),
+                'content_kept' => array(),
+                'review'       => array( 12 ),
+                'failed'       => array(),
+            ),
+            $running['result'],
+            'The result names the done posts per outcome; the running ones are in none.'
+        );
     }
 
     /**
@@ -147,7 +161,7 @@ class AiFixJobStatusTest extends AbilitiesTestCase {
     }
 
     /**
-     * An alt text run counts images with alt text as written and images whose job runs as running.
+     * An alt text run names images with alt text as written and the done ones without alt text; running images are in neither.
      *
      * @return void
      */
@@ -182,8 +196,8 @@ class AiFixJobStatusTest extends AbilitiesTestCase {
         );
         $this->assertSame(
             array(
-                'written'     => 1,
-                'without_alt' => 1,
+                'written'     => array( 1 ),
+                'without_alt' => array( 3 ),
             ),
             $running['result']
         );

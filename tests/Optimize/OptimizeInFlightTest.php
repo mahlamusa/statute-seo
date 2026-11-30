@@ -337,12 +337,63 @@ class OptimizeInFlightTest extends TestCase {
             ->with( Mockery::on( static fn( $posts ) => array( 5 ) === array_column( $posts, 'post_id' ) ), Mockery::type( 'array' ), 3 )
             ->andReturn( new BatchReceipt( 'batch-1', array( 5 => 'job-5' ), 'queued' ) );
 
-        $result = ( new BulkOptimizeService( $api ) )->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
+        $service = new BulkOptimizeService( $api );
+        $result  = $service->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
 
-        $this->assertSame( 1, $result['queued'] );
-        $this->assertSame( 1, $result['not_audited'] );
-        $this->assertSame( 0, $result['skipped'] );
+        $this->assertSame(
+            array(
+                'batch_id'    => 'batch-1',
+                'queued'      => 1,
+                'skipped'     => 0,
+                'too_long'    => 0,
+                'in_progress' => 0,
+                'not_audited' => 1,
+            ),
+            $result,
+            'The Posts list and REST answer keep their counts only.'
+        );
+        $this->assertSame(
+            array(
+                5 => 'queued',
+                6 => 'not_audited',
+            ),
+            $service->outcomes()
+        );
         $this->assertSame( array( array( 'statute_seo_run_audit_post', array( 6 ) ) ), $queued );
+    }
+
+    /**
+     * A post the user cannot edit and a post with nothing to fix are told apart in the outcomes, not in the counts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_outcomes_name_each_post(): void {
+        $this->stub_bulk_run();
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $id = 0 ): bool {
+                return 7 !== $id;
+            }
+        );
+        $this->meta[5]['_statute_seo_audit_data'] = $this->failing_audit();
+        $this->meta[8]['_statute_seo_audit_data'] = (string) json_encode( array( 'criteria' => array() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Test fixture outside WordPress.
+        $api                                      = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )->once()->andReturn( new BatchReceipt( 'batch-1', array( 5 => 'job-5' ), 'queued' ) );
+
+        $service = new BulkOptimizeService( $api );
+        $result  = $service->queue( array( 7, 5, 8 ), 3, array( 'seo_title' ) );
+
+        $this->assertSame( 2, $result['skipped'] );
+        $this->assertSame(
+            array(
+                7 => 'not_editable',
+                5 => 'queued',
+                8 => 'nothing_to_fix',
+            ),
+            $service->outcomes()
+        );
     }
 
     /**
@@ -399,11 +450,20 @@ class OptimizeInFlightTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldNotReceive( 'bulk_optimize' );
 
-        $result = ( new BulkOptimizeService( $api ) )->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
+        $service = new BulkOptimizeService( $api );
+        $result  = $service->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
         $this->assertStringContainsString( 'no SEO audit yet', $result->get_error_message() );
+        $this->assertSame(
+            array(
+                5 => 'not_audited',
+                6 => 'not_audited',
+            ),
+            $service->outcomes(),
+            'A run with nothing to send still names each post.'
+        );
     }
 
     /**

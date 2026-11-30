@@ -24,10 +24,9 @@ defined( 'ABSPATH' ) || exit;
  * list banner shows, for the user who started it; that progress is dropped
  * once the batch outlives its pending jobs (about 12 hours) or the site
  * disconnects from Statute Cloud, while the job ID lives 7 days. An alt text run has no batch:
- * its job keeps the images without alt text the call named, and each image
+ * its job keeps the images the run sent to Statute Cloud, and each image
  * counts as done once it has alt text and as running while its Statute Cloud
- * job runs. An image the run did not send (one that does not exist or that
- * the user cannot edit, or out of time) counts as done without alt text.
+ * job runs.
  *
  * @since 1.0.0
  */
@@ -85,13 +84,15 @@ class AiFixJobStatus {
      *
      * Each post is done once its result arrived: completed, content kept
      * (only its SEO fields changed), waiting for review (a titles and
-     * descriptions field that had a value) or failed.
+     * descriptions field that had a value) or failed. The result lists the
+     * done posts by outcome; a post still running is in none of the lists.
      *
      * @since 1.0.0
      *
      * @param array{job_id: string, type: string, ref: string, user_id: int, created_at: int} $job Job record; `ref` is the batch ID.
      *
-     * @return array{status: string, progress: array{done: int, total: int}, result: array<string, mixed>}|WP_Error Status, or `job_not_found` saying the progress is no longer kept once the batch is not tracked.
+     * @return array{status: string, progress: array{done: int, total: int}, result: array<string, int[]>}|WP_Error Status
+     *         with the post IDs per outcome, or `job_not_found` saying the progress is no longer kept once the batch is not tracked.
      */
     public function batch( array $job ) {
         foreach ( $this->progress->statuses( $job['user_id'] ) as $batch ) {
@@ -108,18 +109,20 @@ class AiFixJobStatus {
                 $status = $batch['failed'] === $batch['total'] ? 'failed' : 'complete';
             }
 
+            $posts = array_fill_keys( array( BulkProgress::COMPLETED, BulkProgress::CONTENT_KEPT, BulkProgress::REVIEW, BulkProgress::FAILED ), array() );
+            foreach ( $batch['post_statuses'] as $post_id => $outcome ) {
+                if ( isset( $posts[ $outcome ] ) ) {
+                    $posts[ $outcome ][] = (int) $post_id;
+                }
+            }
+
             return array(
                 'status'   => $status,
                 'progress' => array(
                     'done'  => $done,
                     'total' => $batch['total'],
                 ),
-                'result'   => array(
-                    'completed'    => $batch['completed'],
-                    'content_kept' => $batch['content_kept'],
-                    'review'       => $batch['review'],
-                    'failed'       => $batch['failed'],
-                ),
+                'result'   => $posts,
             );
         }
 
@@ -134,28 +137,34 @@ class AiFixJobStatus {
     /**
      * Status of an alt text run.
      *
+     * The result lists the images that have alt text now and the done ones
+     * that still have none; an image still running is in neither list.
+     *
      * @since 1.0.0
      *
-     * @param array{job_id: string, type: string, ref: string, user_id: int, created_at: int} $job Job record; `ref` lists the attachment IDs without alt text the call named, comma separated.
+     * @param array{job_id: string, type: string, ref: string, user_id: int, created_at: int} $job Job record; `ref` lists the attachment IDs the run sent, comma separated.
      *
-     * @return array{status: string, progress: array{done: int, total: int}, result: array{written: int, without_alt: int}} Status.
+     * @return array{status: string, progress: array{done: int, total: int}, result: array{written: int[], without_alt: int[]}} Status with the attachment IDs per outcome.
      */
     public function alt_text( array $job ): array {
-        $ids     = AiFixEstimates::ids( explode( ',', $job['ref'] ) );
-        $written = 0;
-        $running = 0;
+        $ids         = AiFixEstimates::ids( explode( ',', $job['ref'] ) );
+        $written     = array();
+        $without_alt = array();
+        $running     = 0;
         foreach ( $ids as $id ) {
             if ( ImageAltService::has_alt( $id ) ) {
-                ++$written;
+                $written[] = $id;
             } elseif ( null !== LatestPostJob::in_flight( $id, ImageAltHandler::TYPE ) ) {
                 ++$running;
+            } else {
+                $without_alt[] = $id;
             }
         }
 
         if ( $running > 0 ) {
-            $status = $written > 0 ? 'running' : 'queued';
+            $status = count( $written ) > 0 ? 'running' : 'queued';
         } else {
-            $status = 0 === $written && count( $ids ) > 0 ? 'failed' : 'complete';
+            $status = 0 === count( $written ) && count( $ids ) > 0 ? 'failed' : 'complete';
         }
 
         return array(
@@ -166,7 +175,7 @@ class AiFixJobStatus {
             ),
             'result'   => array(
                 'written'     => $written,
-                'without_alt' => count( $ids ) - $written - $running,
+                'without_alt' => $without_alt,
             ),
         );
     }

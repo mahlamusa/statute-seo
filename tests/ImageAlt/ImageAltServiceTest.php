@@ -120,9 +120,28 @@ class ImageAltServiceTest extends TestCase {
 
         $result = $service->queue( array( 1, 2, 3, 3 ), 5, true );
 
-        $this->assertSame( 2, $result['queued'] );
-        $this->assertSame( 1, $result['has_alt'] );
-        $this->assertNull( $result['error'] );
+        $this->assertSame(
+            array(
+                'queued'      => 2,
+                'has_alt'     => 1,
+                'in_progress' => 0,
+                'unsupported' => 0,
+                'over_limit'  => 0,
+                'failed'      => 0,
+                'out_of_time' => 0,
+                'error'       => null,
+            ),
+            $result,
+            'The Media Library notice stores these counts only.'
+        );
+        $this->assertSame(
+            array(
+                1 => 'queued',
+                2 => 'has_alt',
+                3 => 'queued',
+            ),
+            $service->outcomes()
+        );
         $this->assertSame( array( 1, 3 ), array_column( $this->sent[0], 'attachment_id' ) );
         $this->assertSame( 'https://example.com/1.jpg', $this->sent[0][0]['image_url'] );
         $this->assertSame( 'de', $this->sent[0][0]['language'] );
@@ -294,10 +313,12 @@ class ImageAltServiceTest extends TestCase {
             return $error;
         };
 
-        $result = $this->service( array( 1 ), true, $respond )->queue( array( 1 ), 5, false );
+        $service = $this->service( array( 1 ), true, $respond );
+        $result  = $service->queue( array( 1 ), 5, false );
 
         $this->assertSame( 0, $result['queued'] );
         $this->assertSame( $error, $result['error'] );
+        $this->assertSame( array( 1 => 'not_sent' ), $service->outcomes() );
     }
 
     /**
@@ -312,14 +333,25 @@ class ImageAltServiceTest extends TestCase {
         $client = Mockery::mock( ImageAltClient::class );
         $client->shouldNotReceive( 'queue' );
 
-        $result = ( new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 ) )->queue( array( 1, 2 ), 5, false );
+        $service = new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 );
+        $result  = $service->queue( array( 1, 2 ), 5, false );
 
         $this->assertSame( 2, $result['unsupported'] );
         $this->assertSame( 0, $result['queued'] );
+        $this->assertSame(
+            array(
+                1 => 'not_editable',
+                2 => 'not_editable',
+            ),
+            $service->outcomes()
+        );
     }
 
     /**
      * An ID that does not exist, or is not an image, is counted as unsupported like an image the user may not edit.
+     *
+     * Its outcome tells an attachment that is not an image apart, but reads
+     * a missing ID or a post like an image the user may not edit.
      *
      * @since 1.0.0
      *
@@ -338,10 +370,19 @@ class ImageAltServiceTest extends TestCase {
         $client = Mockery::mock( ImageAltClient::class );
         $client->shouldNotReceive( 'queue' );
 
-        $result = ( new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 ) )->queue( array( 1, 2, 3 ), 5, false );
+        $service = new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 );
+        $result  = $service->queue( array( 1, 2, 3 ), 5, false );
 
         $this->assertSame( 3, $result['unsupported'] );
         $this->assertSame( 0, $result['queued'] );
+        $this->assertSame(
+            array(
+                1 => 'unsupported',
+                2 => 'not_editable',
+                3 => 'not_editable',
+            ),
+            $service->outcomes()
+        );
     }
 
     /**
@@ -371,11 +412,19 @@ class ImageAltServiceTest extends TestCase {
      * @return void
      */
     public function test_stops_starting_batches_when_out_of_time(): void {
-        $ids    = range( 1, 25 );
-        $result = $this->service( $ids, true, array( $this, 'accept' ), null, 0.0 )->queue( $ids, 5, false );
+        $ids     = range( 1, 25 );
+        $service = $this->service( $ids, true, array( $this, 'accept' ), null, 0.0 );
+        $result  = $service->queue( $ids, 5, false );
 
         $this->assertSame( 20, $result['queued'], 'The first batch always goes.' );
         $this->assertSame( 5, $result['out_of_time'] );
+        $this->assertSame(
+            array(
+                'queued'      => 20,
+                'out_of_time' => 5,
+            ),
+            array_count_values( $service->outcomes() )
+        );
         $this->assertCount( 1, $this->sent );
         $this->assertNull( $result['error'] );
     }

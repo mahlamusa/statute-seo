@@ -413,11 +413,13 @@ class MetaBatchClientTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldNotReceive( 'post_batch_job' );
 
-        $result = ( new BulkMetaService( $api ) )->queue( array( 1 ), 7, array( 'title', 'description' ), 'failing' );
+        $service = new BulkMetaService( $api );
+        $result  = $service->queue( array( 1 ), 7, array( 'title', 'description' ), 'failing' );
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
         $this->assertStringContainsString( 'the selected Post has no SEO audit yet', $result->get_error_message() );
+        $this->assertSame( array( 1 => 'not_audited' ), $service->outcomes(), 'A run with nothing to send still names each post.' );
     }
 
     /**
@@ -438,11 +440,60 @@ class MetaBatchClientTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'post_batch_job' )->once()->andReturn( $this->batch_response( 'b-1', array( 1 ) ) );
 
-        $result = ( new BulkMetaService( $api ) )->queue( array( 1, 2, 99 ), 7, array( 'title', 'description' ), 'failing' );
+        $service = new BulkMetaService( $api );
+        $result  = $service->queue( array( 1, 2, 99 ), 7, array( 'title', 'description' ), 'failing' );
 
         $this->assertSame( 1, $result['queued'] );
         $this->assertSame( 1, $result['not_audited'] );
         $this->assertSame( 1, $result['skipped'], 'Only the post the user may not edit is skipped.' );
+        $this->assertSame( array( 'receipt', 'queued', 'skipped', 'in_progress', 'not_audited' ), array_keys( $result ), 'The Posts list and REST answer keep their counts only.' );
+        $this->assertSame(
+            array(
+                1  => 'queued',
+                2  => 'not_audited',
+                99 => 'not_editable',
+            ),
+            $service->outcomes()
+        );
+    }
+
+    /**
+     * The outcomes name each post once: running, nothing to fill, queued or not editable.
+     *
+     * @return void
+     */
+    public function test_queue_outcomes_name_each_post(): void {
+        $this->stub_queueable_posts();
+        PendingJobs::add(
+            'j-1',
+            array(
+                'post_id' => 1,
+                'type'    => 'bulk_meta',
+            )
+        );
+        LatestPostJob::remember( 1, 'bulk_meta', 'j-1', 'h-1' );
+        $this->meta[2] = array(
+            '_statute_seo_title'            => 'Set title',
+            '_statute_seo_meta_description' => 'Set description.',
+        );
+        $api           = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )->once()->andReturn( $this->batch_response( 'b-1', array( 3 ) ) );
+
+        $service = new BulkMetaService( $api );
+        $result  = $service->queue( array( 1, 2, 3, 99 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 1, $result['in_progress'] );
+        $this->assertSame( 2, $result['skipped'] );
+        $this->assertSame(
+            array(
+                1  => 'in_progress',
+                2  => 'nothing_to_fix',
+                3  => 'queued',
+                99 => 'not_editable',
+            ),
+            $service->outcomes()
+        );
     }
 
     /**
