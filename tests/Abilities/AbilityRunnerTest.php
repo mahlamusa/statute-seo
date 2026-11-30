@@ -375,7 +375,7 @@ class AbilityRunnerTest extends AbilitiesTestCase {
     }
 
     /**
-     * Input the sanitizer refuses, even deep inside, is invalid input: nothing runs, nothing is logged.
+     * Input the sanitizer refuses, even deep inside, is invalid input: nothing runs, nothing is logged, and the permission check gets the input as sent.
      *
      * @return void
      */
@@ -385,7 +385,54 @@ class AbilityRunnerTest extends AbilitiesTestCase {
         $definition = $this->recorder( $seen );
 
         $this->assertSame( 'invalid_input', $this->runner()->run( $definition, array( 'post_ids' => '3,03' ) )->get_error_code() );
-        $this->assertSame( 'invalid_input', $this->runner()->permit( $definition, array( 'post_ids' => '3,03' ) )->get_error_code() );
+        $this->assertSame( array(), $seen );
+        $this->assertSame( array(), $this->db->rows );
+
+        $this->assertTrue( $this->runner()->permit( $definition, array( 'post_ids' => '3,03' ) ) );
+        $this->assertSame( array( array( 'post_ids' => '3,03' ) ), $seen );
+    }
+
+    /**
+     * The guards and the credit estimator get the cast input, so a string boolean confirms and a string list is counted.
+     *
+     * @return void
+     */
+    public function test_guards_and_estimator_get_cast_input(): void {
+        $seen       = array();
+        $estimated  = null;
+        $definition = $this->recorder( $seen )->with_guard(
+            static function ( array $input ) {
+                return true === ( $input['meta']['noindex'] ?? null ) ? null : AbilityError::create( 'confirmation_required' );
+            }
+        )->spends_credits(
+            static function ( array $input ) use ( &$estimated ): int {
+                $estimated = $input;
+                return 10 * count( $input['post_ids'] );
+            },
+            ''
+        );
+
+        $output = $this->runner()->run(
+            $definition,
+            array(
+                'post_ids'    => '3,4',
+                'meta'        => array( 'noindex' => 'true' ),
+                'max_credits' => '25',
+                'dry_run'     => 'true',
+            )
+        );
+
+        $this->assertSame( 20, $output['estimate'] );
+        $this->assertSame( 25, $output['max_credits'] );
+        $this->assertSame(
+            array(
+                'post_ids'    => array( 3, 4 ),
+                'meta'        => array( 'noindex' => true ),
+                'max_credits' => 25,
+                'dry_run'     => true,
+            ),
+            $estimated
+        );
         $this->assertSame( array(), $seen );
         $this->assertSame( array(), $this->db->rows );
     }

@@ -27,7 +27,9 @@ defined( 'ABSPATH' ) || exit;
  *    `"12"` reaches the callbacks as 12 and `"true"` as true when the schema
  *    says integer or boolean. A string property stays a string. Input that
  *    cannot be cast is refused with `invalid_input` and not logged. The
- *    permission callback gets the same cast input.
+ *    permission callback gets the same cast input, or the input as sent
+ *    when it cannot be cast, so that refusal is not read as a permission
+ *    error.
  * 2. The definition's guards (for example a confirmation check). A refusal
  *    is returned as it is and not logged.
  * 3. {@see CreditGuard}, for an ability that spends credits. A refusal is
@@ -147,10 +149,10 @@ class AbilityRunner {
      * @return bool|WP_Error Whether the current user may run the ability.
      */
     public function permit( AbilityDefinition $definition, $input ) {
-        $input = self::typed_input( $definition, $input );
-        if ( is_wp_error( $input ) ) {
-            return $input;
-        }
+        $input = is_array( $input ) ? $input : array();
+        $typed = self::typed_input( $definition, $input );
+        // Input that cannot be cast is refused by the run as invalid_input; a refusal here would read as a permission error.
+        $input = is_wp_error( $typed ) ? $input : $typed;
 
         try {
             $allowed = ( $definition->permission() )( $input );
