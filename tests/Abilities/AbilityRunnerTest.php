@@ -1,0 +1,328 @@
+<?php
+/**
+ * Tests for the ability runner.
+ *
+ * @package StatuteSeo\Tests\Abilities
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Abilities;
+
+use StatuteSeo\Abilities\AbilityDefinition;
+use StatuteSeo\Abilities\AbilityOutcome;
+use StatuteSeo\Abilities\AbilityRunner;
+use StatuteSeo\Abilities\Log\AbilityLogRepository;
+use StatuteSeo\Abilities\Support\AbilityError;
+use StatuteSeo\Abilities\Support\CloudRequirement;
+use StatuteSeo\Abilities\Support\CreditGuard;
+use RuntimeException;
+use WP_Error;
+
+/**
+ * Covers the execute wrapper with fixture definitions: one log row per write
+ * run (success, partial and error), none for reads, guard refusals, credit
+ * refusals and dry runs.
+ *
+ * @covers \StatuteSeo\Abilities\AbilityRunner
+ * @covers \StatuteSeo\Abilities\Log\AbilityLogRepository
+ */
+class AbilityRunnerTest extends AbilitiesTestCase {
+
+    /**
+     * Times the fixture execute callback ran.
+     *
+     * @var int
+     */
+    private int $calls = 0;
+
+    /**
+     * Runner over the mocked cloud and the fake log table.
+     *
+     * @param array<string, mixed>|null $account Account response, or null when not connected.
+     *
+     * @return AbilityRunner Runner.
+     */
+    private function runner( ?array $account = null ): AbilityRunner {
+        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $account ?? $this->account() ) ) ), new AbilityLogRepository() );
+    }
+
+    /**
+     * Fixture definition whose callback answers a given outcome.
+     *
+     * @param array<string, bool>     $annotations Annotations.
+     * @param AbilityOutcome|WP_Error $outcome     What the callback answers.
+     *
+     * @return AbilityDefinition Definition.
+     */
+    private function fixture( array $annotations, $outcome ): AbilityDefinition {
+        return ( new AbilityDefinition(
+            'statute-seo/fixture',
+            'Fixture',
+            'A fixture ability.',
+            array( 'type' => 'object' ),
+            array( 'type' => 'object' ),
+            $annotations,
+            static function ( array $input ): bool {
+                return ! empty( $input['allowed'] );
+            },
+            function () use ( $outcome ) {
+                ++$this->calls;
+                return $outcome;
+            }
+        ) )->with_object_type( 'post' );
+    }
+
+    /**
+     * A successful write is logged with its objects, credits and job.
+     *
+     * @return void
+     */
+    public function test_write_success_is_logged(): void {
+        $outcome = AbilityOutcome::of( array( 'saved' => true ) )->with_object_ids( range( 1, 600 ) )->with_credits( 4 )->with_job_id( 'job-1' );
+
+        $output = $this->runner()->run( $this->fixture( AbilityDefinition::WRITE, $outcome ), array() );
+
+        $this->assertSame( array( 'saved' => true ), $output );
+        $this->assertCount( 1, $this->db->rows );
+        $row = $this->db->rows[1];
+        $this->assertSame( 3, $row['user_id'] );
+        $this->assertSame( 'statute-seo/fixture', $row['ability'] );
+        $this->assertSame( 'post', $row['object_type'] );
+        $this->assertCount( 500, json_decode( $row['object_ids'], true ) );
+        $this->assertSame( 4, $row['credits'] );
+        $this->assertSame( 'success', $row['result'] );
+        $this->assertNull( $row['error_code'] );
+        $this->assertSame( 'job-1', $row['job_id'] );
+    }
+
+    /**
+     * A partial write is logged as partial.
+     *
+     * @return void
+     */
+    public function test_partial_write_is_logged_as_partial(): void {
+        $this->runner()->run( $this->fixture( AbilityDefinition::DESTRUCTIVE, AbilityOutcome::of( array() )->partial() ), array() );
+
+        $this->assertSame( 'partial', $this->db->rows[1]['result'] );
+    }
+
+    /**
+     * A write the service refuses is logged as an error with its code, and the error is returned.
+     *
+     * @return void
+     */
+    public function test_write_error_is_logged(): void {
+        $result = $this->runner()->run( $this->fixture( AbilityDefinition::WRITE, AbilityError::create( 'not_found' ) ), array() );
+
+        $this->assertSame( 'not_found', $result->get_error_code() );
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
+        $this->assertSame( 'not_found', $this->db->rows[1]['error_code'] );
+        $this->assertSame( '[]', $this->db->rows[1]['object_ids'] );
+    }
+
+    /**
+     * A read is never logged.
+     *
+     * @return void
+     */
+    public function test_read_is_not_logged(): void {
+        $output = $this->runner()->run( $this->fixture( AbilityDefinition::READ, AbilityOutcome::of( array( 'title' => 'Hi' ) ) ), null );
+
+        $this->assertSame( array( 'title' => 'Hi' ), $output );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A guard refusal stops the run before the callback and is not logged.
+     *
+     * @return void
+     */
+    public function test_guard_refusal_is_not_logged(): void {
+        $definition = $this->fixture( AbilityDefinition::DESTRUCTIVE, AbilityOutcome::of( array() ) )->with_guard(
+            static function ( array $input ) {
+                return empty( $input['confirm'] ) ? AbilityError::create( 'confirmation_required', array( 'reason' => 'noindex' ) ) : null;
+            }
+        );
+
+        $refused = $this->runner()->run( $definition, array() );
+        $this->assertSame( 'confirmation_required', $refused->get_error_code() );
+        $this->assertSame( 0, $this->calls );
+        $this->assertSame( array(), $this->db->rows );
+
+        $this->runner()->run( $definition, array( 'confirm' => true ) );
+        $this->assertSame( 1, $this->calls );
+        $this->assertCount( 1, $this->db->rows );
+    }
+
+    /**
+     * A credit refusal runs and charges nothing and is not logged.
+     *
+     * @return void
+     */
+    public function test_credit_refusal_is_not_logged(): void {
+        $definition = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array() )->with_credits( 200 ) )->spends_credits(
+            static function (): int {
+                return 200;
+            },
+            ''
+        );
+
+        $refused = $this->runner()->run( $definition, array( 'max_credits' => 150 ) );
+
+        $this->assertSame( 'credit_budget_exceeded', $refused->get_error_code() );
+        $this->assertSame( 0, $this->calls );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A dry run answers the estimate without running or logging.
+     *
+     * @return void
+     */
+    public function test_dry_run_is_not_a_run(): void {
+        $definition = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array() ) )->spends_credits(
+            static function (): int {
+                return 20;
+            },
+            ''
+        );
+
+        $output = $this->runner()->run(
+            $definition,
+            array(
+                'max_credits' => 30,
+                'dry_run'     => true,
+            )
+        );
+
+        $this->assertSame(
+            array(
+                'dry_run'     => true,
+                'estimate'    => 20,
+                'max_credits' => 30,
+                'ceiling'     => 50,
+                'balance'     => 500,
+            ),
+            $output
+        );
+        $this->assertSame( 0, $this->calls );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A paid run within the limits runs and logs the credits charged.
+     *
+     * @return void
+     */
+    public function test_paid_run_logs_credits(): void {
+        $definition = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array() )->with_credits( 12 ) )->spends_credits(
+            static function (): int {
+                return 20;
+            },
+            ''
+        );
+
+        $this->runner()->run( $definition, array( 'max_credits' => 30 ) );
+
+        $this->assertSame( 1, $this->calls );
+        $this->assertSame( 12, $this->db->rows[1]['credits'] );
+    }
+
+    /**
+     * The permission check gets the input as an array and answers a boolean or an error.
+     *
+     * @return void
+     */
+    public function test_permit(): void {
+        $definition = $this->fixture( AbilityDefinition::READ, AbilityOutcome::of( array() ) );
+
+        $this->assertTrue( $this->runner()->permit( $definition, array( 'allowed' => 1 ) ) );
+        $this->assertFalse( $this->runner()->permit( $definition, null ) );
+    }
+
+    /**
+     * A write callback that throws is answered and logged as an exception error.
+     *
+     * @return void
+     */
+    public function test_throwing_write_is_logged(): void {
+        $definition = new AbilityDefinition(
+            'statute-seo/throws',
+            'Throws',
+            'Throws.',
+            array( 'type' => 'object' ),
+            array(),
+            AbilityDefinition::WRITE,
+            '__return_true',
+            static function (): AbilityOutcome {
+                throw new RuntimeException( 'Boom.' );
+            }
+        );
+
+        $result = $this->runner()->run( $definition, array() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'exception', $result->get_error_code() );
+        $this->assertSame( 'Boom.', $result->get_error_message() );
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
+        $this->assertSame( 'exception', $this->db->rows[1]['error_code'] );
+    }
+
+    /**
+     * A callback that answers something else than an outcome or an error is answered as an exception error.
+     *
+     * @return void
+     */
+    public function test_bad_callback_return_is_an_error(): void {
+        $definition = new AbilityDefinition(
+            'statute-seo/bad',
+            'Bad',
+            'Bad.',
+            array( 'type' => 'object' ),
+            array(),
+            AbilityDefinition::READ,
+            '__return_true',
+            static function (): array {
+                return array();
+            }
+        );
+
+        $result = $this->runner()->run( $definition, array() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'exception', $result->get_error_code() );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A guard or permission callback that throws is answered as an exception error and nothing is logged.
+     *
+     * @return void
+     */
+    public function test_throwing_guard_and_permission_are_errors(): void {
+        $throw      = static function () {
+            throw new RuntimeException( 'Guard boom.' );
+        };
+        $definition = ( new AbilityDefinition(
+            'statute-seo/guarded',
+            'Guarded',
+            'Guarded.',
+            array( 'type' => 'object' ),
+            array(),
+            AbilityDefinition::WRITE,
+            $throw,
+            static function (): AbilityOutcome {
+                return AbilityOutcome::of( array() );
+            }
+        ) )->with_guard( $throw );
+
+        $result = $this->runner()->run( $definition, array() );
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'exception', $result->get_error_code() );
+        $this->assertSame( array(), $this->db->rows );
+
+        $denied = $this->runner()->permit( $definition, array() );
+        $this->assertInstanceOf( WP_Error::class, $denied );
+        $this->assertSame( 'Guard boom.', $denied->get_error_message() );
+    }
+}

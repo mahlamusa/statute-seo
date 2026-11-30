@@ -8,6 +8,7 @@ import DotPill from '../components/ui/DotPill.vue'
 import Toggle from '../components/ui/Toggle.vue'
 import cx from '../components/ui/cx.js'
 import api from '@/js/api'
+import AgentAccessCeiling from './modules/AgentAccessCeiling.vue'
 
 // ── State ────────────────────────────────────────────────────────────────────
 
@@ -47,6 +48,7 @@ const ICON_MAP = {
   'bbpress': 'log',
   'buddypress': 'home',
   'content-writer': 'wand',
+  'ai-agent-access': 'spark',
 }
 
 function iconFor(slug) {
@@ -250,7 +252,10 @@ onMounted(loadAll)
                 <div class="module__desc" style="margin-top: 4px;">{{ mod.description }}</div>
               </div>
 
-              <!-- Foot: Settings + active state. -->
+              <!-- AI Agent Access: the site ceiling on credits per agent call. -->
+              <AgentAccessCeiling v-if="mod.slug === 'ai-agent-access' && mod.enabled" />
+
+              <!-- Foot: Settings or docs + active state. -->
               <div class="module__foot">
                 <a
                   v-if="mod.enabled && mod.has_settings && mod.settings_url"
@@ -259,6 +264,16 @@ onMounted(loadAll)
                   style="padding: 4px 0;"
                 >
                   {{ __( 'Settings', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
+                </a>
+                <a
+                  v-else-if="mod.docs_url"
+                  :href="mod.docs_url"
+                  class="btn btn--ghost btn--sm"
+                  style="padding: 4px 0;"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ __( 'Read the docs', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
                 </a>
                 <span v-else></span>
                 <DotPill v-if="mod.enabled" tone="green">{{ __( 'Active', 'statute-seo' ) }}</DotPill>

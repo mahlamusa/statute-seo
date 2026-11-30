@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Writing;
 
+use StatuteSeo\Utils\UserOptions;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -60,23 +62,6 @@ class HistoryPresenter {
      * @return array<int, array{id: int, name: string}> Users that still exist, by name.
      */
     public function users( array $user_ids ): array {
-        $users = array();
-        foreach ( $user_ids as $user_id ) {
-            $user = get_userdata( $user_id );
-            if ( $user ) {
-                $users[] = array(
-                    'id'   => (int) $user_id,
-                    'name' => (string) $user->display_name,
-                );
-            }
-        }
-        usort(
-            $users,
-            static function ( array $a, array $b ): int {
-                return strcasecmp( $a['name'], $b['name'] );
-            }
-        );
-
-        return $users;
+        return UserOptions::from_ids( $user_ids );
     }
 }

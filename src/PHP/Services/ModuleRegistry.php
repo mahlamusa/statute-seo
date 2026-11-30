@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Abilities\AbilitiesModule;
 use StatuteSeo\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -26,6 +27,7 @@ class ModuleRegistry {
      */
     private const REQUIRES = array(
         '404-monitor'      => array(),
+        'ai-agent-access'  => array(),
         'acf'              => array( 'Advanced Custom Fields' => 'function:get_field_objects' ),
         'amp'              => array( 'AMP' => 'function:amp_is_request' ),
         'bbpress'          => array( 'bbPress' => 'function:bbpress' ),
@@ -61,6 +63,7 @@ class ModuleRegistry {
      */
     public const DEFAULT_ENABLED = array(
         '404-monitor',
+        'ai-agent-access',
         'content-writer',
         'link-counter',
         'redirections',
@@ -82,7 +85,7 @@ class ModuleRegistry {
      *
      * @since 1.0.0
      *
-     * @return array<string, array{title: string, description: string, icon: string, has_settings: bool, settings_url: string, requires?: array<string, string>}>
+     * @return array<string, array{title: string, description: string, icon: string, has_settings: bool, settings_url: string, docs_url?: string, requires?: array<string, string>}>
      */
     public static function get_definitions() {
         if ( null !== self::$definitions_cache ) {
@@ -95,6 +98,14 @@ class ModuleRegistry {
                 'icon'         => 'warning',
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#404_monitor',
+            ),
+            'ai-agent-access'  => array(
+                'title'        => __( 'AI Agent Access', 'statute-seo' ),
+                'description'  => __( 'Let AI agents read and improve your SEO through the WordPress Abilities API and the MCP Adapter, with your permissions, a credit limit per call and a log of every change.', 'statute-seo' ),
+                'icon'         => 'robot',
+                'has_settings' => false,
+                'settings_url' => '',
+                'docs_url'     => AbilitiesModule::DOCS_URL,
             ),
             'acf'              => array(
                 'title'        => __( 'ACF', 'statute-seo' ),

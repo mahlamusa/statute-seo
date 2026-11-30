@@ -1,0 +1,110 @@
+---
+title: Connect an AI agent
+slug: connect-an-ai-agent
+category: ai-tools
+category_title: AI tools
+tags: [ai, credits, permissions]
+order: 17
+excerpt: Let an AI agent such as Claude, ChatGPT or Cursor read and improve your site's SEO through the WordPress MCP Adapter, with your permissions, a credit limit per call and a log of every change.
+plan: free
+screenshots: []
+updated: 2026-11-30
+---
+
+Statute SEO offers its features to AI agents as WordPress *abilities*. An agent connected to your site through the **MCP Adapter** plugin can find and run them, for example to find posts with a low SEO score, fix their titles and descriptions, or check a site audit. The agent signs in as a WordPress user and can only do what that user can do in Statute SEO.
+
+Abilities that only read or change your site are free. Abilities that run Statute Cloud AI tools spend credits, and only within the budget the agent states on each call (see [Credit budgets](#credit-budgets)).
+
+## Before you start
+
+- WordPress 6.9 or later (the Abilities API is part of WordPress).
+- The **AI Agent Access** module switched on. It is on by default; check **Statute SEO > Modules**. See [Turn modules on and off](../modules/01-manage-modules.md).
+- An AI app that supports MCP (Model Context Protocol), such as Claude Desktop, Claude Code, Cursor or VS Code.
+
+## 1. Install the MCP Adapter
+
+Statute SEO does not include an MCP server. The MCP Adapter, a plugin from the WordPress project, provides one.
+
+1. Go to **Plugins > Add New Plugin**.
+2. Search for **MCP Adapter** and click **Install Now**, then **Activate**.
+
+The adapter adds a server at `https://your-site.com/wp-json/mcp/mcp-adapter-default-server`. It exposes the abilities marked for AI agents, which includes every Statute SEO ability.
+
+## 2. Create an application password
+
+The agent signs in with an application password, not your normal password.
+
+1. Choose the WordPress user the agent will act as. Use a user with only the permissions the agent needs: an Editor can work on posts, but only an Administrator can manage redirects or settings. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+2. Go to **Users > Profile** (or edit that user), scroll to **Application Passwords**, type a name such as `AI agent` and click **Add New Application Password**.
+3. Copy the password. WordPress shows it only once.
+
+To cut the agent off later, revoke the password in the same place.
+
+## 3. Add your site to the AI app
+
+Add this server to your AI app's MCP settings. Replace the address, user name and application password with yours.
+
+```json
+{
+  "mcpServers": {
+    "my-site": {
+      "command": "npx",
+      "args": ["-y", "@automattic/mcp-wordpress-remote@latest"],
+      "env": {
+        "WP_API_URL": "https://your-site.com/wp-json/mcp/mcp-adapter-default-server",
+        "WP_API_USERNAME": "your-user-name",
+        "WP_API_PASSWORD": "your-application-password"
+      }
+    }
+  }
+}
+```
+
+Restart the app. Ask the agent which Statute SEO abilities it can use: it lists them with the adapter's **discover abilities** tool.
+
+## What an agent can do
+
+Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute SEO Pro are named `statute-seo-pro/<name>` and are listed in the same **Statute SEO** category.
+
+| Ability | What it does | Credits |
+|---|---|---|
+| `get-job-status` | Reports the progress and result of a long task an agent started, such as a site audit, from the job ID the task returned. Jobs can be read for 7 days, by the user who started them or an administrator. | Free |
+
+Abilities that belong to a module (for example the redirect abilities and **Redirections**) are offered only while that module is on.
+
+## Permissions
+
+An agent gets exactly the permissions of the user it signs in as: each ability runs the same check as the Statute SEO screen it matches, and changes made in **Settings > Permissions** apply straight away. Any signed-in user can see the list of abilities, as WordPress allows; running one is checked every time.
+
+## Credit budgets
+
+Abilities that use Statute Cloud AI tools spend credits. Each of them:
+
+- needs the agent to say the most credits it allows for that call (`max_credits`);
+- works out the most the call could cost before anything runs, and refuses without charging when that is more than `max_credits`, more than your site's limit, or more than your balance;
+- answers only the estimate when the agent asks for a dry run (`dry_run`).
+
+Set your site's limit on **Statute SEO > Modules**, in the **AI Agent Access** card: **Max credits per agent call** (50 by default). No call can spend more, whatever the agent asks for. Set it to 0 to stop agents from spending credits. Agents cannot change this setting.
+
+The real charge is often lower than the estimate. Costs are listed in [What each action costs](../statute-cloud-and-credits/04-what-each-action-costs.md).
+
+## See what agents changed
+
+Every change an agent makes is logged:
+
+1. Go to **Statute SEO > Status & Tools > Logs**.
+2. Click **AI agent**.
+
+The tab lists, newest first, the time, the user the agent signed in as, the ability, the posts or other items it changed, the credits charged and the result. Filter by user or ability. Reads and refused calls are not listed. Entries are deleted after 90 days.
+
+The log is stored on your site. It is included when you export or erase a user's personal data (**Tools > Export Personal Data** and **Tools > Erase Personal Data**), and it is removed when you delete Statute SEO with **Delete all data on uninstall** switched on.
+
+## Turn agent access off
+
+Switch off **AI Agent Access** on **Statute SEO > Modules**. Agents then see no Statute SEO abilities. The log stays until its entries are 90 days old.
+
+## Related
+
+- [AI tools at a glance](16-ai-tools-overview.md)
+- [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md)
+- [Check logs and background jobs](../settings-and-tools/07-logs-and-scheduled-actions.md)
