@@ -5,12 +5,12 @@ use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Utils\Logger;
-use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\ModuleRegistry;
-use StatuteSeo\Services\ScoreSortQuery;
+use StatuteSeo\Services\PostAudit;
+use StatuteSeo\Services\PostSeoQuery;
 use WP_Post;
 use WP_Query;
 use WP_REST_Request;
@@ -45,6 +45,24 @@ class ContentController {
      * @var int
      */
     private const MAX_PER_PAGE = 100;
+
+    /**
+     * Stored audits of posts.
+     *
+     * @since 1.0.0
+     *
+     * @var PostAudit
+     */
+    private PostAudit $audit;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     */
+    public function __construct() {
+        $this->audit = new PostAudit();
+    }
 
     /**
      * Register posts and post action routes.
@@ -454,17 +472,10 @@ class ContentController {
             );
         }
 
-        ( new RunAuditJob() )->handle( $post_id );
-        $audit = get_post_meta( $post_id, '_statute_seo_audit_data', true );
-        if ( is_string( $audit ) && '' !== $audit ) {
-            $decoded = json_decode( $audit, true );
-            $audit   = is_array( $decoded ) ? $decoded : array();
-        }
-
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'audit'   => is_array( $audit ) ? $audit : array(),
+                'audit'   => $this->audit->run( $post_id ),
             ),
             200
         );
@@ -538,20 +549,7 @@ class ContentController {
         $rows  = array();
 
         foreach ( $this->readable( $query->posts ) as $post ) {
-            $raw_audit  = get_post_meta( $post->ID, '_statute_seo_audit_data', true );
-            $audit_data = is_string( $raw_audit ) && '' !== $raw_audit
-                ? json_decode( $raw_audit, true )
-                : ( is_array( $raw_audit ) ? $raw_audit : null );
-
-            $score      = (int) get_post_meta( $post->ID, '_statute_seo_score', true );
-            $audited_at = 0;
-
-            if ( is_array( $audit_data ) ) {
-                if ( isset( $audit_data['score'] ) && (int) $audit_data['score'] > 0 ) {
-                    $score = (int) $audit_data['score'];
-                }
-                $audited_at = isset( $audit_data['audited_at'] ) ? (int) $audit_data['audited_at'] : 0;
-            }
+            $summary = $this->audit->summary( $post->ID );
 
             $seo_title = get_post_meta( $post->ID, '_statute_seo_title', true );
             $meta_desc = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
@@ -568,12 +566,12 @@ class ContentController {
                 'id'              => $post->ID,
                 'title'           => $post->post_title,
                 'type'            => $post->post_type,
-                'seoScore'        => $score,
+                'seoScore'        => $summary['score'],
                 'seoTitle'        => is_string( $seo_title ) ? $seo_title : '',
                 'metaDescription' => is_string( $meta_desc ) ? $meta_desc : '',
                 'focusKeywords'   => $focus_keywords_str,
                 'optimized'       => $optimized ? 'Yes' : 'No',
-                'auditedAt'       => $audited_at,
+                'auditedAt'       => $summary['audited_at'],
             );
         }
 
@@ -583,111 +581,29 @@ class ContentController {
     /**
      * Build WP_Query args from request filter/sort params.
      *
-     * The score sort ({@see ScoreSortQuery}) keeps the posts without a
-     * score, as the core posts list and the knowledge base Articles list do.
+     * A score bound below 0 (the routes' default of -1) means no bound.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with filter params.
      *
-     * @return array WP_Query arguments.
+     * @return array WP_Query arguments from {@see PostSeoQuery::args()}.
      */
     private function build_query_args( WP_REST_Request $request ): array {
-        $post_types = TrackedPostTypes::get();
+        $score_min = (int) $request->get_param( 'score_min' );
+        $score_max = (int) $request->get_param( 'score_max' );
 
-        // Filter by specific post type if provided.
-        $filter_type = sanitize_text_field( $request->get_param( 'post_type' ) );
-        if ( $filter_type && in_array( $filter_type, $post_types, true ) ) {
-            $post_types = array( $filter_type );
-        }
-
-        $args = array(
-            'post_type'   => $post_types,
-            'post_status' => 'publish',
+        return PostSeoQuery::args(
+            array(
+                'post_type'           => (string) $request->get_param( 'post_type' ),
+                'search'              => (string) $request->get_param( 'search' ),
+                'score_min'           => $score_min >= 0 ? $score_min : null,
+                'score_max'           => $score_max >= 0 ? $score_max : null,
+                'optimization_status' => (string) $request->get_param( 'optimization_status' ),
+                'orderby'             => (string) $request->get_param( 'orderby' ),
+                'order'               => (string) $request->get_param( 'order' ),
+            )
         );
-
-        // Leave out password protected posts the user may not read in the
-        // query itself, so a page is not shorter for a post they cannot see.
-        // The list is built per post with the read capability check, which a
-        // password or author condition in SQL cannot match, and is only
-        // looked up for users who cannot edit others' posts, so it stays small.
-        $hidden = PostAccess::hidden_password_post_ids( $post_types );
-        if ( ! empty( $hidden ) ) {
-            $args['post__not_in'] = $hidden; // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Small per-user list that needs the per-post capability check above.
-        }
-
-        // Search by title.
-        $search = sanitize_text_field( $request->get_param( 'search' ) );
-        if ( $search ) {
-            $args['s'] = $search;
-        }
-
-        // Score range filtering via meta_query.
-        $score_min  = (int) $request->get_param( 'score_min' );
-        $score_max  = (int) $request->get_param( 'score_max' );
-        $meta_query = array( 'relation' => 'AND' );
-        $has_meta   = false;
-
-        if ( $score_min >= 0 ) {
-            $meta_query[] = array(
-                'key'     => '_statute_seo_score',
-                'value'   => $score_min,
-                'compare' => '>=',
-                'type'    => 'NUMERIC',
-            );
-            $has_meta     = true;
-        }
-        if ( $score_max >= 0 ) {
-            $meta_query[] = array(
-                'key'     => '_statute_seo_score',
-                'value'   => $score_max,
-                'compare' => '<=',
-                'type'    => 'NUMERIC',
-            );
-            $has_meta     = true;
-        }
-
-        // Optimization status filtering via meta_query.
-        $opt_status = sanitize_text_field( $request->get_param( 'optimization_status' ) );
-        if ( 'optimized' === $opt_status ) {
-            $meta_query[] = array(
-                'key'     => '_statute_seo_title',
-                'compare' => '!=',
-                'value'   => '',
-            );
-            $has_meta     = true;
-        } elseif ( 'not_optimized' === $opt_status ) {
-            $meta_query[] = array(
-                'key'     => '_statute_seo_title',
-                'compare' => 'NOT EXISTS',
-            );
-            $has_meta     = true;
-        }
-
-        if ( $has_meta ) {
-            $args['meta_query'] = $meta_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-        }
-
-        // Sorting.
-        $orderby = sanitize_text_field( $request->get_param( 'orderby' ) );
-        $order   = strtolower( sanitize_text_field( $request->get_param( 'order' ) ) );
-        if ( ! in_array( $order, array( 'asc', 'desc' ), true ) ) {
-            $order = 'desc';
-        }
-
-        if ( 'score' === $orderby ) {
-            $args = ScoreSortQuery::apply( $args, $order );
-        } else {
-            $allowed_orderby = array( 'title', 'date', 'type' );
-            if ( in_array( $orderby, $allowed_orderby, true ) ) {
-                $args['orderby'] = $orderby;
-            } else {
-                $args['orderby'] = 'date';
-            }
-            $args['order'] = $order;
-        }
-
-        return $args;
     }
 
     /**
@@ -704,28 +620,15 @@ class ContentController {
      * @return array<string, mixed> Post row; `canEdit` tells whether the user may edit the post.
      */
     private function format_post( $post ) {
-        $raw_audit  = get_post_meta( $post->ID, '_statute_seo_audit_data', true );
-        $audit_data = is_string( $raw_audit ) && '' !== $raw_audit
-            ? json_decode( $raw_audit, true )
-            : ( is_array( $raw_audit ) ? $raw_audit : null );
-
-        $seo_score  = (int) get_post_meta( $post->ID, '_statute_seo_score', true );
-        $audited_at = 0;
-
-        if ( is_array( $audit_data ) ) {
-            if ( isset( $audit_data['score'] ) && (int) $audit_data['score'] > 0 ) {
-                $seo_score = (int) $audit_data['score'];
-            }
-            $audited_at = isset( $audit_data['audited_at'] ) ? (int) $audit_data['audited_at'] : 0;
-        }
+        $summary = $this->audit->summary( $post->ID );
 
         return array(
             'id'        => $post->ID,
             'title'     => $post->post_title,
             'type'      => $post->post_type,
             'date'      => $post->post_date,
-            'seoScore'  => $seo_score,
-            'auditedAt' => $audited_at,
+            'seoScore'  => $summary['score'],
+            'auditedAt' => $summary['audited_at'],
             'optimized' => (bool) get_post_meta( $post->ID, '_statute_seo_title', true ),
             'seoTitle'  => $this->non_empty_string( get_post_meta( $post->ID, '_statute_seo_title', true ) ),
             'metaDesc'  => $this->non_empty_string( get_post_meta( $post->ID, '_statute_seo_meta_description', true ) ),
@@ -789,7 +692,7 @@ class ContentController {
      * @return bool True when the user may read the post's SEO data.
      */
     public function check_read_permission( WP_REST_Request $request ): bool {
-        return $this->check_permission( $request ) && PostAccess::can_read( (int) $request->get_param( 'id' ) );
+        return DrawerAccess::can_read_post( (int) $request->get_param( 'id' ) );
     }
 
     /**
@@ -806,7 +709,7 @@ class ContentController {
      * @return bool True when the user may audit the post.
      */
     public function check_edit_permission( WP_REST_Request $request ): bool {
-        return $this->check_permission( $request ) && PostAccess::can_edit( (int) $request->get_param( 'id' ) );
+        return DrawerAccess::can_open_post( (int) $request->get_param( 'id' ) );
     }
 
     /**

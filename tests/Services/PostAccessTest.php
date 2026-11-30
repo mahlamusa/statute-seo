@@ -168,4 +168,34 @@ class PostAccessTest extends TestCase {
         Functions\expect( 'get_posts' )->never();
         $this->assertSame( array(), PostAccess::hidden_password_post_ids( array( 'post' ) ) );
     }
+
+    /**
+     * The unpublished posts lookup finds other users' drafts, pending,
+     * scheduled and private posts for an author, and asks nothing for an
+     * editor or for published posts only.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_hidden_unpublished_post_ids(): void {
+        $this->act_as( 'author' );
+        $asked = array();
+        Functions\when( 'get_posts' )->alias(
+            static function ( array $args ) use ( &$asked ): array {
+                $asked = $args;
+                return array( 11, 12, 14, 15 );
+            }
+        );
+
+        $this->assertSame( array( 11, 12, 14, 15 ), PostAccess::hidden_unpublished_post_ids( array( 'post' ), array( 'publish', 'draft', 'pending', 'private', 'future' ) ) );
+        $this->assertSame( array( 'draft', 'pending', 'private', 'future' ), $asked['post_status'] );
+        $this->assertSame( array( 2 ), $asked['author__not_in'] );
+
+        Functions\expect( 'get_posts' )->never();
+        $this->assertSame( array(), PostAccess::hidden_unpublished_post_ids( array( 'post' ), array( 'publish' ) ) );
+        $this->act_as( 'editor' );
+        Functions\expect( 'get_posts' )->never();
+        $this->assertSame( array(), PostAccess::hidden_unpublished_post_ids( array( 'post' ), array( 'draft' ) ) );
+    }
 }

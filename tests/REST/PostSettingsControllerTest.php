@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use StatuteSeo\REST\PostSettingsController;
+use StatuteSeo\Services\PostSeoFields;
 use StatuteSeo\Tests\Support\MetaSlashing;
 use WP_REST_Request;
 
@@ -20,6 +21,7 @@ use WP_REST_Request;
  * Covers how the drawer's fields are cleaned and saved for a post.
  *
  * @covers \StatuteSeo\REST\PostSettingsController
+ * @covers \StatuteSeo\Services\PostSeoFields
  */
 class PostSettingsControllerTest extends TestCase {
 
@@ -51,7 +53,7 @@ class PostSettingsControllerTest extends TestCase {
     }
 
     /**
-     * Run the controller's field sanitizer.
+     * Run the field sanitizer the controller saves with.
      *
      * @since 1.0.0
      *
@@ -61,9 +63,9 @@ class PostSettingsControllerTest extends TestCase {
      * @return mixed The sanitized value.
      */
     private function sanitize( string $key, $value ) {
-        $method = new ReflectionMethod( PostSettingsController::class, 'sanitize_field' );
+        $method = new ReflectionMethod( PostSeoFields::class, 'sanitize_field' );
         $method->setAccessible( true );
-        return $method->invoke( new PostSettingsController(), $key, $value );
+        return $method->invoke( new PostSeoFields(), $key, $value );
     }
 
     /**

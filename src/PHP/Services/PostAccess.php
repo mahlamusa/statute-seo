@@ -74,6 +74,54 @@ final class PostAccess {
      * @return int[] Post IDs to leave out.
      */
     public static function hidden_password_post_ids( array $post_types ): array {
+        return self::unreadable_post_ids(
+            $post_types,
+            array(
+                'post_status'  => 'publish',
+                'has_password' => true,
+            )
+        );
+    }
+
+    /**
+     * Unpublished posts of other users (drafts, pending, scheduled, private) that the current user may not read.
+     *
+     * The find posts ability for AI agents lists posts of any status and
+     * leaves these out in the query, so a page is never shorter and a total
+     * never counts a post the user cannot see. Like
+     * {@see self::hidden_password_post_ids()}, it runs no query for editors
+     * and administrators.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $post_types Post types the list queries.
+     * @param string[] $statuses   Post statuses the list queries; `publish` is ignored.
+     *
+     * @return int[] Post IDs to leave out.
+     */
+    public static function hidden_unpublished_post_ids( array $post_types, array $statuses ): array {
+        $statuses = array_values( array_diff( $statuses, array( 'publish' ) ) );
+        if ( empty( $statuses ) ) {
+            return array();
+        }
+
+        return self::unreadable_post_ids( $post_types, array( 'post_status' => $statuses ) );
+    }
+
+    /**
+     * Posts of other users matching a query that the current user may not read.
+     *
+     * Only post types whose `edit_others_posts` capability the user lacks
+     * are looked up.
+     *
+     * @since 1.0.0
+     *
+     * @param string[]             $post_types Post types the list queries.
+     * @param array<string, mixed> $query      Status and other `get_posts()` arguments.
+     *
+     * @return int[] Post IDs.
+     */
+    private static function unreadable_post_ids( array $post_types, array $query ): array {
         $types = array_values(
             array_filter(
                 $post_types,
@@ -88,15 +136,16 @@ final class PostAccess {
         }
 
         $ids = get_posts(
-            array(
-                'post_type'        => $types,
-                'post_status'      => 'publish',
-                'has_password'     => true,
-                'author__not_in'   => array( get_current_user_id() ),
-                'fields'           => 'ids',
-                'posts_per_page'   => -1,
-                'no_found_rows'    => true,
-                'suppress_filters' => false,
+            array_merge(
+                array(
+                    'post_type'        => $types,
+                    'author__not_in'   => array( get_current_user_id() ),
+                    'fields'           => 'ids',
+                    'posts_per_page'   => -1,
+                    'no_found_rows'    => true,
+                    'suppress_filters' => false,
+                ),
+                $query
             )
         );
 
