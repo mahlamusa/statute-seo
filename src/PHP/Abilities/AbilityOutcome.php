@@ -118,6 +118,10 @@ final class AbilityOutcome {
     /**
      * A copy that records the credits charged.
      *
+     * The log row is written when the call returns and is never updated, so
+     * a start ability whose job is charged later records what was charged by
+     * the time it returns, usually 0.
+     *
      * @since 1.0.0
      *
      * @param int $credits Credits Statute Cloud charged.

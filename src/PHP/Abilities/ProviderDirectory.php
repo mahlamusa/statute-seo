@@ -32,7 +32,7 @@ class ProviderDirectory {
      *
      * @var string
      */
-    private const NAMESPACE_PREFIX = 'StatuteSeo\\Abilities\\Definitions\\';
+    private const NAMESPACE_PREFIX = __NAMESPACE__ . '\\Definitions\\';
 
     /**
      * Folder holding the provider files.
