@@ -421,11 +421,12 @@ class CloudAiAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * The balance reports the plan, balance and prices, is not logged, and matches its output schema.
+     * The balance reports the plan, balance, site ceiling and prices, is not logged, and matches its output schema.
      *
      * @return void
      */
     public function test_credit_balance(): void {
+        $this->options['statute_seo_settings']['abilities']['max_credits_per_call'] = 120;
         $definition = $this->definitions( new CloudRequirement( $this->cloud( $this->priced() ) ) )['statute-seo/get-credit-balance'];
 
         $result = $this->runner( $this->priced() )->run( $definition, array() );
@@ -433,6 +434,7 @@ class CloudAiAbilitiesTest extends AbilitiesTestCase {
         $this->assertTrue( $result['connected'] );
         $this->assertSame( 'free', $result['plan'] );
         $this->assertSame( 500, $result['credit_balance'] );
+        $this->assertSame( 120, $result['max_credits_per_call'] );
         $this->assertSame(
             array(
                 'generate_meta' => 1,

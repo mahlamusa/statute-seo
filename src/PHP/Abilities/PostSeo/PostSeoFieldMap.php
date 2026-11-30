@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Abilities\PostSeo;
 
+use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\TwitterCardType;
 use StatuteSeo\Meta\RobotsDirectives;
 
@@ -167,7 +168,7 @@ final class PostSeoFieldMap {
             if ( $writable && ! $field['writable'] ) {
                 continue;
             }
-            $properties[ $name ] = $writable ? self::input_property( $name ) : self::output_property( $field['type'] );
+            $properties[ $name ] = $writable ? self::input_property( $name ) : self::output_property( $name, $field['type'] );
         }
 
         $schema = array(
@@ -220,15 +221,26 @@ final class PostSeoFieldMap {
      *
      * @since 1.0.0
      *
+     * @param string $name Field name.
      * @param string $type `string`, `boolean` or `list`.
      *
      * @return array<string, mixed> Property schema.
      */
-    private static function output_property( string $type ): array {
+    private static function output_property( string $name, string $type ): array {
         if ( 'list' === $type ) {
             return array(
                 'type'  => 'array',
                 'items' => array( 'type' => 'string' ),
+            );
+        }
+        if ( 'schema_type' === $name ) {
+            return array(
+                'type'        => 'string',
+                'description' => sprintf(
+                    /* translators: %s: comma separated schema types, such as none, Article, FAQ. */
+                    __( 'Schema type the post picked; an empty string means the default for the post type. statute-seo/update-post-seo accepts an empty string or one of %s. A type imported from another SEO plugin can be outside that list: leave schema_type out of an update to keep it.', 'statute-seo' ),
+                    implode( ', ', array_filter( self::schema_types() ) )
+                ),
             );
         }
 
@@ -287,8 +299,8 @@ final class PostSeoFieldMap {
             case 'schema_type':
                 return array(
                     'type'        => 'string',
-                    'maxLength'   => 50,
-                    'description' => __( 'Schema type of the post, such as Article, BlogPosting or FAQ; an empty string uses the default for the post type. A type is output only while the Rich Snippet module is on.', 'statute-seo' ),
+                    'enum'        => self::schema_types(),
+                    'description' => __( 'Schema type of the post, one of the article types (Article, BlogPosting, NewsArticle, TechArticle) or the other types Statute SEO builds, such as FAQ, HowTo or Recipe; none outputs no article schema, and an empty string uses the default for the post type. Any other value is refused, including a type imported from another SEO plugin that statute-seo/get-post-seo reports, so leave schema_type out to keep such a type. A type is output only while the Rich Snippet module is on.', 'statute-seo' ),
                 );
             case 'description':
             case 'facebook_description':
@@ -305,5 +317,19 @@ final class PostSeoFieldMap {
                     'description' => __( 'Text; an empty string falls back to the title template.', 'statute-seo' ),
                 );
         }
+    }
+
+    /**
+     * Schema types the update input accepts.
+     *
+     * An empty string for the post type default, none for no article schema,
+     * and the article and complex types the schema output builds.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Schema types.
+     */
+    private static function schema_types(): array {
+        return array_merge( array( '', 'none' ), RichSnippet::article_types(), RichSnippet::complex_types() );
     }
 }

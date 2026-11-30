@@ -196,7 +196,7 @@ class PostSeoAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * A post type Statute SEO does not track is refused instead of listing every type.
+     * A post type Statute SEO does not track is refused, with the tracked types as the reason, instead of listing every type.
      *
      * @return void
      */
@@ -207,6 +207,8 @@ class PostSeoAbilitiesTest extends AbilitiesTestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'invalid_input', $result->get_error_code() );
+        $this->assertSame( 'post_type is not a post type Statute SEO tracks; use one of post, page', $result->get_error_data()['reason'] );
+        $this->assertStringContainsString( '(reason: post_type is not a post type Statute SEO tracks; use one of post, page)', $result->get_error_message() );
     }
 
     /**
@@ -229,6 +231,14 @@ class PostSeoAbilitiesTest extends AbilitiesTestCase {
 
         $this->assertSame( array( 'post_id' ), $this->registered['statute-seo/get-post-seo']['input_schema']['required'] );
         $this->assertSame( 1, $this->registered['statute-seo/audit-post']['input_schema']['properties']['post_id']['minimum'] );
+
+        foreach ( array( 'page', 'per_page', 'orderby', 'order' ) as $key ) {
+            $this->assertNotEmpty( $find['properties'][ $key ]['description'], $key );
+        }
+        $this->assertSame( 20, $find['properties']['per_page']['default'] );
+
+        $status = $this->registered['statute-seo/audit-post']['output_schema']['properties']['checks']['items']['properties']['status'];
+        $this->assertSame( array( 'pass', 'warning', 'fail', 'info', 'na' ), $status['enum'] );
     }
 
     /**

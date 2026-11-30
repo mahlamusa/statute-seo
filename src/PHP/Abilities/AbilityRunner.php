@@ -177,16 +177,22 @@ class AbilityRunner {
      * @param AbilityDefinition $definition Ability.
      * @param mixed             $input      Validated input.
      *
-     * @return array<string|int, mixed>|WP_Error Cast input, or `invalid_input` when the sanitizer refuses it.
+     * @return array<string|int, mixed>|WP_Error Cast input, or `invalid_input` with the sanitizer's message as the reason when it refuses it.
      */
     private static function typed_input( AbilityDefinition $definition, $input ) {
         $typed = rest_sanitize_value_from_schema( is_array( $input ) ? $input : array(), $definition->input_schema(), 'input' );
+        $error = is_array( $typed ) ? self::first_error( $typed ) : $typed;
+        if ( is_array( $typed ) && null === $error ) {
+            return $typed;
+        }
 
-        return is_array( $typed ) && ! self::contains_error( $typed ) ? $typed : AbilityError::create( 'invalid_input' );
+        $reason = $error instanceof WP_Error ? $error->get_error_message() : __( 'the input is not an object', 'statute-seo' );
+
+        return AbilityError::create( 'invalid_input', array( 'reason' => $reason ) );
     }
 
     /**
-     * Whether a sanitized value holds an error at any depth.
+     * The first error a sanitized value holds, at any depth.
      *
      * The sanitizer answers some refusals, such as duplicate items once cast,
      * inside the array it returns.
@@ -195,16 +201,17 @@ class AbilityRunner {
      *
      * @param array<string|int, mixed> $value Sanitized value.
      *
-     * @return bool True when an error is found.
+     * @return WP_Error|null The error, or null when there is none.
      */
-    private static function contains_error( array $value ): bool {
+    private static function first_error( array $value ): ?WP_Error {
         foreach ( $value as $item ) {
-            if ( $item instanceof WP_Error || ( is_array( $item ) && self::contains_error( $item ) ) ) {
-                return true;
+            $error = is_array( $item ) ? self::first_error( $item ) : $item;
+            if ( $error instanceof WP_Error ) {
+                return $error;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

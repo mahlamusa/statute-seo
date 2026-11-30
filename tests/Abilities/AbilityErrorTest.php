@@ -81,6 +81,7 @@ class AbilityErrorTest extends AbilitiesTestCase {
         $this->assertStringEndsWith( ' (keys: abilities.max_credits_per_call, content_ai.generate_on_publish)', $keys->get_error_message() );
 
         $this->assertStringEndsWith( 'try again in a few minutes. (connect_url: https://example.test/wp-admin/)', AbilityError::create( 'not_connected', array( 'connect_url' => 'https://example.test/wp-admin/' ) )->get_error_message() );
+        $this->assertSame( 'The input is not valid for this ability. (reason: there are no published posts to audit)', AbilityError::create( 'invalid_input', array( 'reason' => 'there are no published posts to audit' ) )->get_error_message() );
         $this->assertStringEndsWith( 'not found.', AbilityError::create( 'not_found' )->get_error_message() );
     }
 

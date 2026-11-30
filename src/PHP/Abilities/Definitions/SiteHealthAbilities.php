@@ -13,6 +13,7 @@ use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\AbilityProvider;
 use StatuteSeo\Abilities\PostSeo\PostSeoAbilityService;
 use StatuteSeo\Abilities\Support\AbilityError;
+use StatuteSeo\Abilities\Support\InputSchemas;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Audit\SiteAuditEngine;
 use StatuteSeo\Audit\SiteAuditRuns;
@@ -124,7 +125,7 @@ class SiteHealthAbilities implements AbilityProvider {
             static function () use ( $jobs, $runs ) {
                 $run = $runs->start();
                 if ( null === $run ) {
-                    return AbilityError::create( 'not_found' );
+                    return AbilityError::create( 'invalid_input', array( 'reason' => __( 'there are no published posts to audit', 'statute-seo' ) ) );
                 }
 
                 $job_id = $jobs->create( 'site_audit', $run['started_at'], get_current_user_id() );
@@ -164,7 +165,7 @@ class SiteHealthAbilities implements AbilityProvider {
                         'enum'        => SiteAuditRuns::SEVERITIES,
                         'description' => __( 'Only issues of this severity. Leave out for all.', 'statute-seo' ),
                     ),
-                ) + self::paging( SiteAuditRuns::PER_PAGE, __( 'Affected items listed per issue.', 'statute-seo' ) ),
+                ) + InputSchemas::paging( SiteAuditRuns::PER_PAGE, __( 'Affected items listed per issue.', 'statute-seo' ) ),
             ),
             self::site_audit_schema(),
             AbilityDefinition::READ,
@@ -211,9 +212,10 @@ class SiteHealthAbilities implements AbilityProvider {
                         'description' => __( 'IDs of the posts to audit, at most 500. Leave out when you give a filter.', 'statute-seo' ),
                     ),
                     'filter'   => array(
-                        'type'        => 'object',
-                        'properties'  => PostSeoAbilities::filter_properties(),
-                        'description' => __( 'Audit the posts statute-seo/find-posts finds with these filters, at most 500. Leave out when you give post_ids.', 'statute-seo' ),
+                        'type'                 => 'object',
+                        'properties'           => PostSeoAbilities::filter_properties(),
+                        'additionalProperties' => false,
+                        'description'          => __( 'Audit the posts statute-seo/find-posts finds with these filters, at most 500. Leave out when you give post_ids.', 'statute-seo' ),
                     ),
                 ),
             ),
@@ -321,17 +323,18 @@ class SiteHealthAbilities implements AbilityProvider {
                         'maximum'     => 599,
                         'description' => __( 'Only links that answered this HTTP status, such as 404, or 0 for links that gave no answer.', 'statute-seo' ),
                     ),
-                ) + self::paging( 20, __( 'Links per page.', 'statute-seo' ) ),
+                ) + InputSchemas::paging( 20, __( 'Links per page.', 'statute-seo' ) ),
             ),
             array(
                 'type'       => 'object',
-                'required'   => array( 'enabled', 'total', 'page', 'per_page', 'links' ),
+                'required'   => array( 'enabled', 'total', 'total_pages', 'page', 'per_page', 'links' ),
                 'properties' => array(
-                    'enabled'  => array( 'type' => 'boolean' ),
-                    'total'    => array( 'type' => 'integer' ),
-                    'page'     => array( 'type' => 'integer' ),
-                    'per_page' => array( 'type' => 'integer' ),
-                    'links'    => array(
+                    'enabled'     => array( 'type' => 'boolean' ),
+                    'total'       => array( 'type' => 'integer' ),
+                    'total_pages' => array( 'type' => 'integer' ),
+                    'page'        => array( 'type' => 'integer' ),
+                    'per_page'    => array( 'type' => 'integer' ),
+                    'links'       => array(
                         'type'  => 'array',
                         'items' => array(
                             'type'       => 'object',
@@ -362,11 +365,12 @@ class SiteHealthAbilities implements AbilityProvider {
 
                 return AbilityOutcome::of(
                     array(
-                        'enabled'  => (bool) Settings::get( 'broken_links', 'enabled', true ),
-                        'total'    => $result['total'],
-                        'page'     => $page,
-                        'per_page' => $per_page,
-                        'links'    => $result['links'],
+                        'enabled'     => (bool) Settings::get( 'broken_links', 'enabled', true ),
+                        'total'       => $result['total'],
+                        'total_pages' => (int) ceil( $result['total'] / $per_page ),
+                        'page'        => $page,
+                        'per_page'    => $per_page,
+                        'links'       => $result['links'],
                     )
                 );
             }
@@ -562,11 +566,15 @@ class SiteHealthAbilities implements AbilityProvider {
      *
      * @param array<string, mixed> $input Ability input.
      *
-     * @return WP_Error|null `invalid_input`, or null to go on.
+     * @return WP_Error|null `invalid_input` with the reason, or null to go on.
      */
     public static function one_post_selection( array $input ): ?WP_Error {
         if ( ! self::names_posts_once( $input ) ) {
-            return AbilityError::create( 'invalid_input' );
+            $reason = isset( $input['post_ids'] )
+                ? __( 'give either post_ids or filter, not both', 'statute-seo' )
+                : __( 'give post_ids or filter to name the posts to audit', 'statute-seo' );
+
+            return AbilityError::create( 'invalid_input', array( 'reason' => $reason ) );
         }
 
         return isset( $input['filter'] ) ? PostSeoAbilities::tracked_post_type( (array) $input['filter'] ) : null;
@@ -597,39 +605,7 @@ class SiteHealthAbilities implements AbilityProvider {
             'type'       => 'object',
             'required'   => array( 'post_id' ),
             'properties' => array(
-                'post_id' => array(
-                    'type'        => 'integer',
-                    'minimum'     => 1,
-                    'description' => __( 'ID of the post, page or other post type entry.', 'statute-seo' ),
-                ),
-            ),
-        );
-    }
-
-    /**
-     * Input properties of a paginated list.
-     *
-     * @since 1.0.0
-     *
-     * @param int    $per_page    Default page size.
-     * @param string $description Description of per_page.
-     *
-     * @return array<string, mixed> The page and per_page properties.
-     */
-    private static function paging( int $per_page, string $description ): array {
-        return array(
-            'page'     => array(
-                'type'        => 'integer',
-                'minimum'     => 1,
-                'default'     => 1,
-                'description' => __( 'Page number, from 1.', 'statute-seo' ),
-            ),
-            'per_page' => array(
-                'type'        => 'integer',
-                'minimum'     => 1,
-                'maximum'     => 100,
-                'default'     => $per_page,
-                'description' => $description,
+                'post_id' => InputSchemas::post_id(),
             ),
         );
     }

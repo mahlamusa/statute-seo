@@ -399,6 +399,24 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
+     * Starting an audit on a site with no published posts is invalid input with the reason, and starts no job.
+     *
+     * @return void
+     */
+    public function test_start_site_audit_with_no_posts_is_invalid_input(): void {
+        Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post' ) );
+        Functions\when( 'wp_cache_get_last_changed' )->justReturn( '1' );
+        Functions\when( 'wp_cache_get' )->justReturn( 0 );
+
+        $error = $this->call( 'start-site-audit' );
+
+        $this->assertInstanceOf( WP_Error::class, $error );
+        $this->assertSame( 'invalid_input', $error->get_error_code() );
+        $this->assertSame( 'there are no published posts to audit', $error->get_error_data()['reason'] );
+        $this->assertSame( 'idle', ( new SiteAuditEngine() )->get_status()['state'] );
+    }
+
+    /**
      * The audit job reports progress while running and ends with the get-site-audit report.
      *
      * @return void
@@ -594,17 +612,18 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $this->post( 1 );
 
         $inputs = array(
-            array(),
-            array(
+            'give post_ids or filter to name the posts to audit' => array(),
+            'give either post_ids or filter, not both' => array(
                 'post_ids' => array( 1 ),
                 'filter'   => array(),
             ),
-            array( 'filter' => array( 'post_type' => 'attachment' ) ),
+            'post_type is not a post type Statute SEO tracks' => array( 'filter' => array( 'post_type' => 'attachment' ) ),
         );
-        foreach ( $inputs as $input ) {
+        foreach ( $inputs as $reason => $input ) {
             $result = $this->call( 'start-bulk-audit', $input );
             $this->assertInstanceOf( WP_Error::class, $result );
             $this->assertSame( 'invalid_input', $result->get_error_code() );
+            $this->assertStringStartsWith( $reason, $result->get_error_data()['reason'] );
         }
         $this->assertSame( array(), $this->queued );
     }
@@ -922,11 +941,13 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 1, $output['page'] );
         $this->assertSame( 5, $output['per_page'] );
         $this->assertSame( 1, $output['total'] );
+        $this->assertSame( 1, $output['total_pages'] );
         $this->assertSame( array( 40 ), array_column( $output['links'], 'post_id' ) );
         $this->assertSame( 404, $output['links'][0]['status_code'] );
 
         $hidden = $this->call( 'list-broken-links', array( 'post_id' => '50' ) );
         $this->assertSame( 0, $hidden['total'] );
+        $this->assertSame( 0, $hidden['total_pages'] );
         $this->assertSame( array(), $hidden['links'] );
         $this->assertCount( 0, $this->db->rows );
     }

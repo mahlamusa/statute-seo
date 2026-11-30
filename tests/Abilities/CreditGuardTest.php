@@ -92,9 +92,10 @@ class CreditGuardTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_missing_max_credits_is_invalid_input(): void {
-        $this->assertRefused( $this->check( $this->account(), $this->input( array() ) ), 'invalid_input' );
+        $reason = array( 'reason' => 'max_credits must be an integer of 0 or more' );
+        $this->assertRefused( $this->check( $this->account(), $this->input( array() ) ), 'invalid_input', $reason );
         foreach ( array( -1, '-1', 'abc', '300abc', 5.5, '5.5', true, null, array( 300 ) ) as $max_credits ) {
-            $this->assertRefused( $this->check( $this->account(), $this->input( array( 'max_credits' => $max_credits ) ) ), 'invalid_input' );
+            $this->assertRefused( $this->check( $this->account(), $this->input( array( 'max_credits' => $max_credits ) ) ), 'invalid_input', $reason );
         }
     }
 

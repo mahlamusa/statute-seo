@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Abilities\CloudAi;
 
+use StatuteSeo\Abilities\AbilitiesSetting;
 use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\Support\CloudRequirement;
 use WP_Error;
@@ -16,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The plan, credit balance and action prices of a connected site, from the
- * same Statute Cloud context the AI buttons read.
+ * same Statute Cloud context the AI buttons read, and the site ceiling on
+ * the credits one agent call may spend.
  *
  * Billing links are left out: an agent relays the balance, and a person tops
  * up from the Statute SEO screens. A price the cloud does not report is null.
@@ -62,12 +64,13 @@ class CreditBalance {
 
         return AbilityOutcome::of(
             array(
-                'connected'          => true,
-                'plan'               => $context['plan'] ?? null,
-                'credit_balance'     => $context['credit_balance'] ?? null,
-                'credits_per_period' => $context['credits_per_period'] ?? null,
-                'period_renews_at'   => $context['period_renews_at'] ?? null,
-                'prices'             => array(
+                'connected'            => true,
+                'plan'                 => $context['plan'] ?? null,
+                'credit_balance'       => $context['credit_balance'] ?? null,
+                'credits_per_period'   => $context['credits_per_period'] ?? null,
+                'period_renews_at'     => $context['period_renews_at'] ?? null,
+                'max_credits_per_call' => AbilitiesSetting::max_credits_per_call(),
+                'prices'               => array(
                     'actions'  => $pricing['actions'] ?? null,
                     'optimize' => $pricing['optimize'] ?? null,
                 ),

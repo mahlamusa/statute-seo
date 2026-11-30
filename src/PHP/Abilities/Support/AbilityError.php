@@ -38,7 +38,7 @@ defined( 'ABSPATH' ) || exit;
  * | `job_not_found`           | none                                  |
  * | `job_running`             | `job_id`                              |
  * | `not_found`               | none                                  |
- * | `invalid_input`           | none                                  |
+ * | `invalid_input`           | `reason`                              |
  *
  * @since 1.0.0
  */
@@ -158,7 +158,7 @@ final class AbilityError {
             case 'job_not_found':
                 return __( 'No job with this ID was found. It may have expired after 7 days, or it was started by another user.', 'statute-seo' );
             case 'job_running':
-                return __( 'A job of this kind is already running. Follow it with get-job-status and the job ID in the error data.', 'statute-seo' );
+                return __( 'A job of this kind is already running. Follow it with statute-seo/get-job-status and the job ID in the error data.', 'statute-seo' );
             case 'not_found':
                 return __( 'The item was not found.', 'statute-seo' );
             default:

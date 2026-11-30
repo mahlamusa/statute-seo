@@ -376,7 +376,7 @@ class AbilityRunnerTest extends AbilitiesTestCase {
     }
 
     /**
-     * Input the sanitizer refuses, even deep inside, is invalid input: nothing runs, nothing is logged, and the permission check gets the input as sent.
+     * Input the sanitizer refuses, even deep inside, is invalid input with the sanitizer's message as the reason: nothing runs, nothing is logged, and the permission check gets the input as sent.
      *
      * @return void
      */
@@ -385,7 +385,10 @@ class AbilityRunnerTest extends AbilitiesTestCase {
         $seen       = array();
         $definition = $this->recorder( $seen );
 
-        $this->assertSame( 'invalid_input', $this->runner()->run( $definition, array( 'post_ids' => '3,03' ) )->get_error_code() );
+        $error = $this->runner()->run( $definition, array( 'post_ids' => '3,03' ) );
+        $this->assertSame( 'invalid_input', $error->get_error_code() );
+        $this->assertSame( 'Duplicate.', $error->get_error_data()['reason'] );
+        $this->assertStringEndsWith( '(reason: Duplicate.)', $error->get_error_message() );
         $this->assertSame( array(), $seen );
         $this->assertSame( array(), $this->db->rows );
 
