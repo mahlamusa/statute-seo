@@ -5,7 +5,7 @@ category: ai-tools
 category_title: AI tools
 tags: [ai, credits, permissions]
 order: 17
-excerpt: Let an AI agent such as Claude, ChatGPT or Cursor read and improve your site's SEO through the WordPress MCP Adapter, with your permissions, a credit limit per call and a log of every change.
+excerpt: Let an AI agent in an app such as Claude Desktop, Claude Code, Cursor or VS Code read and improve your site's SEO through the WordPress MCP Adapter, with your permissions, a credit limit per call and a log of every change.
 plan: free
 screenshots: []
 updated: 2026-11-30
@@ -19,7 +19,9 @@ Abilities that only read or change your site are free. Abilities that run Statut
 
 - WordPress 6.9 or later (the Abilities API is part of WordPress).
 - The **AI Agent Access** module switched on. It is on by default; check **Statute SEO > Modules**. See [Turn modules on and off](../modules/01-manage-modules.md).
-- An AI app that supports MCP (Model Context Protocol), such as Claude Desktop, Claude Code, Cursor or VS Code.
+- HTTPS on your site. WordPress offers application passwords only on sites served over HTTPS, or on local development sites.
+- An AI app on your computer that supports MCP (Model Context Protocol), such as Claude Desktop, Claude Code, Cursor or VS Code. The web versions of Claude and ChatGPT cannot connect with an application password: they need an OAuth sign-in, which WordPress and the MCP Adapter do not provide.
+- [Node.js](https://nodejs.org) on your computer. The setup in step 3 starts a small helper with `npx`, which comes with Node.js.
 
 ## 1. Install the MCP Adapter
 
@@ -34,7 +36,7 @@ The adapter adds a server at `https://your-site.com/wp-json/mcp/mcp-adapter-defa
 
 The agent signs in with an application password, not your normal password.
 
-1. Choose the WordPress user the agent will act as. Use a user with only the permissions the agent needs: an Editor can work on posts, but only an Administrator can manage redirects or settings. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+1. Choose the WordPress user the agent will act as. Use a user with only the permissions the agent needs: by default an Editor can work on posts and run site audits, but only an Administrator can change Statute SEO settings. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 2. Go to **Users > Profile** (or edit that user), scroll to **Application Passwords**, type a name such as `AI agent` and click **Add New Application Password**.
 3. Copy the password. WordPress shows it only once.
 
@@ -78,19 +80,19 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 | `generate-titles-descriptions` | Writes SEO titles and meta descriptions for up to 50 posts with AI, in the background. Empty fields are filled; a field that already has a value gets suggestions that wait for your review, as with the bulk action. Progress can be followed for about 12 hours. | At most the per-post price for each post named |
 | `optimize-posts` | Fixes the failing SEO checks of up to 50 posts with AI, in the background, like **Optimize with AI**. Progress can be followed for about 12 hours. | Up to the per-post maximum for each post named; usually less |
 | `generate-alt-text` | Writes alt text for up to 50 Media Library images that have none, in the background. Images that already have alt text are skipped and not charged. | The per-image price for each image without alt text |
-| `start-site-audit` | Starts the Site Auditor in the background and returns a job ID to follow with `get-job-status`. If an audit is already running, it follows that one instead of starting another. Needs **SEO Analysis**. | Free |
-| `get-site-audit` | Reads the latest Site Auditor report: health score, score distribution and the critical, warning and info issues with the posts, users or terms each affects, a page at a time. Needs **SEO Analysis**. | Free |
+| `start-site-audit` | Starts the Site Auditor in the background and returns a job ID to follow with `get-job-status`. If an audit is already running, it follows that one instead of starting another. Needs **Site Auditor**. | Free |
+| `get-site-audit` | Reads the latest Site Auditor report: health score, score distribution and the critical, warning and info issues with the posts, users or terms each affects, a page at a time. Needs **Site Auditor**. | Free |
 | `start-bulk-audit` | Re-runs the SEO checks on up to 500 posts in the background and returns a job ID; the finished job lists each post's new score. Name the posts by ID, or give the filters of `find-posts` to audit the first 500 posts they find. Posts the user can't edit are listed as skipped. | Free |
 | `list-broken-links` | Lists the broken links found in the content of posts the user can read, filtered by post or HTTP status, a page at a time. | Free |
 | `recheck-broken-links` | Checks up to 2 broken links again now, for example after fixing them. Links that work again leave the list. | Free |
 | `get-post-links` | Lists a post's internal and external links with their anchor text. Needs **Link Counter**. | Free |
 | `get-schema-preview` | Returns the JSON-LD structured data a post prints on its page. | Free |
 
-Abilities that belong to a module (for example the redirect abilities and **Redirections**) are offered only while that module is on.
+Abilities that belong to a module are offered only while that module is on: `get-post-links` needs **Link Counter**, and `start-site-audit` and `get-site-audit` need **Site Auditor**.
 
 ## Permissions
 
-An agent gets exactly the permissions of the user it signs in as: each ability runs the same check as the Statute SEO screen it matches, and changes made in **Settings > Permissions** apply straight away. Any signed-in user can see the list of abilities, as WordPress allows; running one is checked every time.
+An agent gets exactly the permissions of the user it signs in as: each ability runs the same check as the Statute SEO screen it matches, and changes made in **Statute SEO > Settings > Permissions** apply straight away. That page is there only while the **Role Manager** module is on. Any signed-in user can see the list of abilities, as WordPress allows; running one is checked every time.
 
 ## Credit budgets
 
@@ -100,7 +102,9 @@ Abilities that use Statute Cloud AI tools spend credits. Each of them:
 - works out the most the call could cost before anything runs, and refuses without charging when that is more than `max_credits`, more than your site's limit, or more than your balance;
 - answers only the estimate when the agent asks for a dry run (`dry_run`).
 
-Set your site's limit on **Statute SEO > Modules**, in the **AI Agent Access** card: **Max credits per agent call** (50 by default). No call can spend more, whatever the agent asks for. Set it to 0 to stop agents from spending credits. Agents cannot change this setting.
+Set your site's limit on **Statute SEO > Modules**, in the **AI Agent Access** card: **Max credits per agent call** (50 by default). No call can spend more, whatever the agent asks for. Set it to 0 to stop agents from spending credits.
+
+Agents cannot change this setting through Statute SEO abilities. The same application password can still reach the REST route the settings screens use, so to keep the limit out of the agent's reach, give it a user without the **Settings** permission.
 
 The real charge is often lower than the estimate. Costs are listed in [What each action costs](../statute-cloud-and-credits/04-what-each-action-costs.md).
 
@@ -118,6 +122,12 @@ The log is stored on your site. It is included when you export or erase a user's
 ## Turn agent access off
 
 Switch off **AI Agent Access** on **Statute SEO > Modules**. Agents then see no Statute SEO abilities. The log stays until its entries are 90 days old.
+
+## Troubleshooting
+
+- **There is no Application Passwords section on the profile.** Make sure the site loads over `https://`. Some security plugins and hosts also turn application passwords off; check your security plugin's settings or ask your host.
+- **The address returns a web page instead of JSON.** If your site uses plain permalinks (**Settings > Permalinks**), `/wp-json/` addresses do not work. Use `https://your-site.com/?rest_route=/mcp/mcp-adapter-default-server` as `WP_API_URL` instead.
+- **The agent finds no Statute SEO abilities.** Check that **AI Agent Access** is on in **Statute SEO > Modules**. If only some abilities are missing, switch on the module they need (see [What an agent can do](#what-an-agent-can-do)).
 
 ## Related
 
