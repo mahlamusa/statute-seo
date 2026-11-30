@@ -57,6 +57,7 @@ Cancelling a recurring job (such as the daily score snapshot) stops it until Sta
 | Job name | What it does | When it runs |
 |---|---|---|
 | `statute_seo_run_audit_post` | Re-scores one post | After you save a post, and for bulk **Run SEO Audit** |
+| `statute_seo_bulk_audit_fan_out` | Queues the re-scoring of each post in a bulk audit an AI agent started | Right after an AI agent asks to audit posts in bulk |
 | `statute_seo_site_audit_batch` | Audits a batch of posts | While a site audit runs |
 | `statute_seo_broken_links_check_post` | Checks the links in one post | After you save a post, or click **Recheck all links** |
 | `statute_seo_broken_links_scan` | Checks links in older posts, a batch at a time | Daily |

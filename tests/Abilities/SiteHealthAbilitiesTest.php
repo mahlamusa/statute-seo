@@ -643,7 +643,64 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
                     $link_id = (int) end( $args );
                     return $link_id < 100 ? $link_id * 10 : 0;
                 }
+                if ( false !== strpos( $sql, 'post_id IN' ) ) {
+                    return count( $this->links( $args ) );
+                }
                 return parent::get_var( $prepared );
+            }
+
+            /**
+             * Posts with broken links: links 4 and 5 are in posts 40 and 50.
+             *
+             * @param mixed $prepared Prepared query.
+             *
+             * @return array<int, mixed> Values.
+             */
+            public function get_col( $prepared ) {
+                if ( false !== strpos( $prepared[0], 'DISTINCT post_id' ) ) {
+                    return array( '40', '50' );
+                }
+                return parent::get_col( $prepared );
+            }
+
+            /**
+             * Broken link rows of the posts in the query.
+             *
+             * @param mixed  $prepared Prepared query.
+             * @param string $output   Output type.
+             *
+             * @return array<int, array<string, mixed>> Rows.
+             */
+            public function get_results( $prepared, $output = ARRAY_A ) {
+                if ( false !== strpos( $prepared[0], 'post_id IN' ) ) {
+                    return $this->links( $prepared[1] );
+                }
+                return parent::get_results( $prepared, $output );
+            }
+
+            /**
+             * The link rows whose post is among the query arguments.
+             *
+             * @param array<int, mixed> $args Query arguments.
+             *
+             * @return array<int, array<string, mixed>> Rows.
+             */
+            private function links( array $args ): array {
+                $rows = array();
+                foreach ( array( 4, 5 ) as $link_id ) {
+                    if ( in_array( $link_id * 10, array_slice( $args, 1 ), true ) ) {
+                        $rows[] = array(
+                            'id'             => (string) $link_id,
+                            'post_id'        => (string) ( $link_id * 10 ),
+                            'url'            => 'https://gone.test/' . $link_id,
+                            'status_code'    => '404',
+                            'error_message'  => null,
+                            'first_detected' => '2026-11-01 00:00:00',
+                            'last_checked'   => '2026-11-02 00:00:00',
+                        );
+                    }
+                }
+                return $rows;
             }
 
             /**
@@ -714,27 +771,40 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * Listing broken links casts GET strings, pages the list and reports whether detection is on.
+     * Listing broken links casts GET strings, reports whether detection is on and leaves out posts the user may not read.
      *
      * @return void
      */
     public function test_list_broken_links(): void {
         $this->broken_links_db();
-        $this->db->rows = array();
+        $this->db->rows                  = array();
+        $this->post( 40 )->post_password = '';
+        $this->post( 50 )->post_status   = 'draft';
+        Functions\when( 'is_post_type_viewable' )->justReturn( true );
+        // The user may read published posts and edits none, so post 50, a draft, is hidden.
+        $this->caps = array( 'read', 'read_post', 'statute_seo_site_auditor' );
+
+        $this->assertTrue( $this->permit( 'list-broken-links' ) );
 
         $output = $this->call(
             'list-broken-links',
             array(
-                'post_id'     => '4',
                 'status_code' => '404',
-                'page'        => '2',
+                'page'        => '1',
                 'per_page'    => '5',
             )
         );
 
         $this->assertTrue( $output['enabled'] );
-        $this->assertSame( 2, $output['page'] );
+        $this->assertSame( 1, $output['page'] );
         $this->assertSame( 5, $output['per_page'] );
+        $this->assertSame( 1, $output['total'] );
+        $this->assertSame( array( 40 ), array_column( $output['links'], 'post_id' ) );
+        $this->assertSame( 404, $output['links'][0]['status_code'] );
+
+        $hidden = $this->call( 'list-broken-links', array( 'post_id' => '50' ) );
+        $this->assertSame( 0, $hidden['total'] );
+        $this->assertSame( array(), $hidden['links'] );
         $this->assertCount( 0, $this->db->rows );
     }
 }
