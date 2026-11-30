@@ -94,7 +94,7 @@ class MediaBulkActions {
      * @return array<string, string> Bulk actions.
      */
     public function add_bulk_action( array $actions ): array {
-        if ( current_user_can( 'upload_files' ) ) {
+        if ( ImageAltService::can_run() ) {
             $actions[ self::ACTION ] = __( 'Generate alt text with AI', 'statute-seo' );
         }
         return $actions;
@@ -117,7 +117,7 @@ class MediaBulkActions {
         }
 
         $user_id = get_current_user_id();
-        if ( ! current_user_can( 'upload_files' ) ) {
+        if ( ! ImageAltService::can_run() ) {
             $this->store_notice(
                 $user_id,
                 array(

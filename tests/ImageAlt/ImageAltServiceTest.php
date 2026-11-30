@@ -319,6 +319,25 @@ class ImageAltServiceTest extends TestCase {
     }
 
     /**
+     * Starting a run needs the upload_files capability.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_can_run_needs_upload_files(): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ): bool {
+                return 'upload_files' === $cap;
+            }
+        );
+        $this->assertTrue( ImageAltService::can_run() );
+
+        Functions\when( 'current_user_can' )->justReturn( false );
+        $this->assertFalse( ImageAltService::can_run() );
+    }
+
+    /**
      * Once the time budget is used up no further batch starts; the rest count as out of time.
      *
      * @since 1.0.0

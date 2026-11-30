@@ -74,6 +74,10 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 | `get-post-seo` | Reads a post's SEO fields (title, description, focus keywords, canonical URL, robots, schema type and social fields), its SEO score and the checks it fails. | Free |
 | `update-post-seo` | Changes a post's SEO fields as an edit in the SEO drawer would, and answers the values before and after. | Free |
 | `audit-post` | Runs the SEO audit of a post again and answers its new score and checks. | Free |
+| `get-credit-balance` | Reports your Statute Cloud plan, credit balance and the price of each AI action. Needs the site connected to Statute Cloud. | Free |
+| `generate-titles-descriptions` | Writes SEO titles and meta descriptions for up to 50 posts with AI, in the background. Empty fields are filled; a field that already has a value gets suggestions that wait for your review, as with the bulk action. | At most the per-post price for each post named |
+| `optimize-posts` | Fixes the failing SEO checks of up to 50 posts with AI, in the background, like **Optimize with AI**. | Up to the per-post maximum for each post named; usually less |
+| `generate-alt-text` | Writes alt text for up to 50 Media Library images that have none, in the background. Images that already have alt text are skipped and not charged. | The per-image price for each image without alt text |
 
 Abilities that belong to a module (for example the redirect abilities and **Redirections**) are offered only while that module is on.
 
