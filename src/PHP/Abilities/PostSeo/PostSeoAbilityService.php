@@ -132,22 +132,8 @@ class PostSeoAbilityService {
     public function find( array $input ): array {
         $page     = max( 1, (int) ( $input['page'] ?? 1 ) );
         $per_page = min( 100, max( 1, (int) ( $input['per_page'] ?? 20 ) ) );
-        $status   = (string) ( $input['status'] ?? 'publish' );
 
-        $args                   = PostSeoQuery::args(
-            array(
-                'post_type'     => (string) ( $input['post_type'] ?? '' ),
-                'statuses'      => 'any' === $status ? self::STATUSES : array( $status ),
-                'search'        => (string) ( $input['search'] ?? '' ),
-                'score_min'     => isset( $input['score_min'] ) ? (int) $input['score_min'] : null,
-                'score_max'     => isset( $input['score_max'] ) ? (int) $input['score_max'] : null,
-                'seo_filters'   => self::seo_filters( $input ),
-                'noindex'       => self::flag( $input, 'noindex' ),
-                'failing_check' => (string) ( $input['failing_check'] ?? '' ),
-                'orderby'       => (string) ( $input['orderby'] ?? 'date' ),
-                'order'         => (string) ( $input['order'] ?? 'desc' ),
-            )
-        );
+        $args                   = self::query_args( $input );
         $args['posts_per_page'] = $per_page;
         $args['paged']          = $page;
 
@@ -168,6 +154,61 @@ class PostSeoAbilityService {
             'total_pages' => (int) ceil( $total / $per_page ),
             'page'        => $page,
             'per_page'    => $per_page,
+        );
+    }
+
+    /**
+     * The IDs of the first posts that match the filters, with the number that match.
+     *
+     * Finds the posts `find()` lists for the same filters, in the same
+     * order, and leaves out the posts the user may not read the same way.
+     * Used by the bulk audit ability to audit the posts a filter finds.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $filters Filters, as the find ability takes them; paging is ignored.
+     * @param int                  $limit   Most post IDs to return.
+     *
+     * @return array{post_ids: int[], total: int} The first matching post IDs, and how many posts match.
+     */
+    public static function find_ids( array $filters, int $limit ): array {
+        $args                   = self::query_args( $filters );
+        $args['posts_per_page'] = max( 1, $limit );
+        $args['fields']         = 'ids';
+
+        $query = new WP_Query( $args );
+
+        return array(
+            'post_ids' => array_values( array_filter( array_map( 'intval', $query->posts ), array( PostAccess::class, 'can_read' ) ) ),
+            'total'    => (int) $query->found_posts,
+        );
+    }
+
+    /**
+     * The posts list query arguments of the find filters, without paging.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $filters Filters, as the find ability takes them.
+     *
+     * @return array<string, mixed> WP_Query arguments from {@see PostSeoQuery::args()}.
+     */
+    private static function query_args( array $filters ): array {
+        $status = (string) ( $filters['status'] ?? 'publish' );
+
+        return PostSeoQuery::args(
+            array(
+                'post_type'     => (string) ( $filters['post_type'] ?? '' ),
+                'statuses'      => 'any' === $status ? self::STATUSES : array( $status ),
+                'search'        => (string) ( $filters['search'] ?? '' ),
+                'score_min'     => isset( $filters['score_min'] ) ? (int) $filters['score_min'] : null,
+                'score_max'     => isset( $filters['score_max'] ) ? (int) $filters['score_max'] : null,
+                'seo_filters'   => self::seo_filters( $filters ),
+                'noindex'       => self::flag( $filters, 'noindex' ),
+                'failing_check' => (string) ( $filters['failing_check'] ?? '' ),
+                'orderby'       => (string) ( $filters['orderby'] ?? 'date' ),
+                'order'         => (string) ( $filters['order'] ?? 'desc' ),
+            )
         );
     }
 

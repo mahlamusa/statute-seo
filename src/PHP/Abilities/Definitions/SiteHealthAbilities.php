@@ -11,6 +11,7 @@ namespace StatuteSeo\Abilities\Definitions;
 use StatuteSeo\Abilities\AbilityDefinition;
 use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\AbilityProvider;
+use StatuteSeo\Abilities\PostSeo\PostSeoAbilityService;
 use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Audit\SiteAuditEngine;
@@ -26,6 +27,7 @@ use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\PostLinks;
 use StatuteSeo\Services\SiteHealthAccess;
 use StatuteSeo\Settings;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -194,10 +196,9 @@ class SiteHealthAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/start-bulk-audit',
             __( 'Start bulk SEO audit', 'statute-seo' ),
-            __( 'Queues a fresh Statute SEO audit of up to 500 posts, which re-runs the SEO checks and stores each post\'s score in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result lists each post\'s new score. Posts you cannot edit, IDs that match no post (both not_editable) and posts of a type Statute SEO does not track (not_tracked) are listed in skipped and not audited.', 'statute-seo' ),
+            __( 'Queues a fresh Statute SEO audit of up to 500 posts, which re-runs the SEO checks and stores each post\'s score in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result lists each post\'s new score. Name the posts either by post_ids or by a filter, which takes the filters of statute-seo/find-posts and audits the first 500 posts it finds, in its order; matched then says how many posts the filter found and capped is true when there were more than 500. Posts you cannot edit, IDs that match no post (both not_editable) and posts of a type Statute SEO does not track (not_tracked) are listed in skipped and not audited.', 'statute-seo' ),
             array(
                 'type'       => 'object',
-                'required'   => array( 'post_ids' ),
                 'properties' => array(
                     'post_ids' => array(
                         'type'        => 'array',
@@ -207,7 +208,12 @@ class SiteHealthAbilities implements AbilityProvider {
                             'type'    => 'integer',
                             'minimum' => 1,
                         ),
-                        'description' => __( 'IDs of the posts to audit, at most 500.', 'statute-seo' ),
+                        'description' => __( 'IDs of the posts to audit, at most 500. Leave out when you give a filter.', 'statute-seo' ),
+                    ),
+                    'filter'   => array(
+                        'type'        => 'object',
+                        'properties'  => PostSeoAbilities::filter_properties(),
+                        'description' => __( 'Audit the posts statute-seo/find-posts finds with these filters, at most 500. Leave out when you give post_ids.', 'statute-seo' ),
                     ),
                 ),
             ),
@@ -221,17 +227,40 @@ class SiteHealthAbilities implements AbilityProvider {
                         'items' => array( 'type' => 'integer' ),
                     ),
                     'skipped' => self::skipped_schema( 'post_id', array( 'not_editable', 'not_tracked' ) ),
+                    'matched' => array( 'type' => 'integer' ),
+                    'capped'  => array( 'type' => 'boolean' ),
                 ),
             ),
             AbilityDefinition::WRITE,
             static function ( array $input ): bool {
-                return BulkAuditService::can_queue_any( (array) ( $input['post_ids'] ?? array() ) );
+                if ( ! self::names_posts_once( $input ) ) {
+                    // Neither or both: the guard refuses the input as invalid.
+                    return true;
+                }
+                if ( isset( $input['filter'] ) ) {
+                    // Finding posts is the find posts check; each found post is then checked for edit_post.
+                    return DrawerAccess::can_optimize();
+                }
+
+                return BulkAuditService::can_queue_any( (array) $input['post_ids'] );
             },
             static function ( array $input ) use ( $jobs, $service ): AbilityOutcome {
-                $result = $service->queue_tracked_in_background( (array) $input['post_ids'] );
+                $found = array();
+                if ( isset( $input['filter'] ) ) {
+                    $matched  = PostSeoAbilityService::find_ids( (array) $input['filter'], self::MAX_BULK_POSTS );
+                    $found    = array(
+                        'matched' => $matched['total'],
+                        'capped'  => $matched['total'] > self::MAX_BULK_POSTS,
+                    );
+                    $post_ids = $matched['post_ids'];
+                } else {
+                    $post_ids = (array) $input['post_ids'];
+                }
+
+                $result = $service->queue_tracked_in_background( $post_ids );
                 $job_id = $jobs->create( 'bulk_audit', (string) wp_json_encode( $result['queued'] ), get_current_user_id() );
 
-                $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $result )
+                $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $result + $found )
                     ->with_object_ids( $result['queued'] )
                     ->with_job_id( $job_id );
 
@@ -239,6 +268,7 @@ class SiteHealthAbilities implements AbilityProvider {
             }
         ) )
             ->with_object_type( 'post' )
+            ->with_guard( array( self::class, 'one_post_selection' ) )
             ->with_job_type(
                 'bulk_audit',
                 static function ( array $job ) use ( $service ): array {
@@ -520,6 +550,39 @@ class SiteHealthAbilities implements AbilityProvider {
                 );
             }
         ) )->with_guard( array( PostSeoAbilities::class, 'post_exists' ) );
+    }
+
+    /**
+     * Guard: the bulk audit input names its posts once, by post_ids or by a filter.
+     *
+     * A filter's post type must be one Statute SEO tracks, as for the find
+     * posts ability, since the query would otherwise find every type.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $input Ability input.
+     *
+     * @return WP_Error|null `invalid_input`, or null to go on.
+     */
+    public static function one_post_selection( array $input ): ?WP_Error {
+        if ( ! self::names_posts_once( $input ) ) {
+            return AbilityError::create( 'invalid_input' );
+        }
+
+        return isset( $input['filter'] ) ? PostSeoAbilities::tracked_post_type( (array) $input['filter'] ) : null;
+    }
+
+    /**
+     * Whether the bulk audit input has exactly one of post_ids and filter.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $input Ability input.
+     *
+     * @return bool True when exactly one is given.
+     */
+    private static function names_posts_once( array $input ): bool {
+        return isset( $input['post_ids'] ) !== isset( $input['filter'] );
     }
 
     /**

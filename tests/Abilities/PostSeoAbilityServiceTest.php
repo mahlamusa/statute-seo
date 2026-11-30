@@ -263,6 +263,47 @@ class PostSeoAbilityServiceTest extends TestCase {
     }
 
     /**
+     * Finding IDs uses the find filters, caps the posts, leaves out unreadable ones and counts every match.
+     *
+     * Runs in its own process because the tracked post types class is
+     * replaced with an alias mock.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_find_ids(): void {
+        $this->act_as( 'author' );
+        $this->stub_rows();
+        Mockery::mock( 'alias:\StatuteSeo\TrackedPostTypes' )->shouldReceive( 'get' )->andReturn( array( 'post' ) );
+        WP_Query::$handler = static function (): array {
+            return array(
+                'posts'       => array( 10, 11 ),
+                'found_posts' => 640,
+            );
+        };
+
+        $found = PostSeoAbilityService::find_ids(
+            array(
+                'score_max' => 50,
+                'orderby'   => 'title',
+                'page'      => 3,
+            ),
+            500
+        );
+
+        $args = WP_Query::$last_args;
+        $this->assertSame( 500, $args['posts_per_page'] );
+        $this->assertSame( 'ids', $args['fields'] );
+        $this->assertSame( 'title', $args['orderby'] );
+        $this->assertArrayNotHasKey( 'paged', $args );
+        $this->assertSame( '_statute_seo_score', $args['meta_query'][0]['key'] );
+        $this->assertSame( array( 10 ), $found['post_ids'] );
+        $this->assertSame( 640, $found['total'] );
+    }
+
+    /**
      * Stub the reads a find result row makes.
      *
      * @return void

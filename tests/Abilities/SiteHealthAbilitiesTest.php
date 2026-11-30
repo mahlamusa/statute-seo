@@ -21,6 +21,9 @@ use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Audit\SiteAuditEngine;
 use WP_Error;
 use WP_Post;
+use WP_Query;
+
+require_once dirname( __DIR__ ) . '/Sitemap/stubs/WP_Query.php';
 
 /**
  * Covers the seven site health abilities: module gates, annotations and
@@ -118,6 +121,17 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
             }
         );
         Functions\when( 'wp_register_ability' )->justReturn( null );
+    }
+
+    /**
+     * Reset the query stub.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        WP_Query::$handler   = null;
+        WP_Query::$last_args = array();
+        parent::tearDown();
     }
 
     /**
@@ -496,6 +510,115 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 'partial', $this->db->rows[1]['result'] );
         $this->assertSame( 'post', $this->db->rows[1]['object_type'] );
         $this->assertSame( $output['job_id'], $this->db->rows[1]['job_id'] );
+    }
+
+    /**
+     * A filter audits the first 500 posts find posts finds that the user may edit, and says how many matched.
+     *
+     * @return void
+     */
+    public function test_start_bulk_audit_by_filter(): void {
+        $this->stub_find_posts();
+        $this->post( 1 );
+        $this->post( 2 );
+        $this->editable    = array( 1 );
+        WP_Query::$handler = static function (): array {
+            return array(
+                'posts'       => array( 1, 2 ),
+                'found_posts' => 750,
+            );
+        };
+
+        $this->assertFalse( $this->permit( 'start-bulk-audit', array( 'filter' => array( 'score_max' => 50 ) ) ) );
+        $this->caps[] = 'statute_seo_optimizer';
+        $this->assertTrue( $this->permit( 'start-bulk-audit', array( 'filter' => array( 'score_max' => 50 ) ) ) );
+
+        $output = $this->call(
+            'start-bulk-audit',
+            array(
+                'filter' => array(
+                    'post_type' => 'post',
+                    'score_max' => 50,
+                ),
+            )
+        );
+
+        $this->assertSame( SiteHealthAbilities::MAX_BULK_POSTS, WP_Query::$last_args['posts_per_page'] );
+        $this->assertSame( 'ids', WP_Query::$last_args['fields'] );
+        $this->assertSame( array( 'post' ), WP_Query::$last_args['post_type'] );
+        $this->assertSame( array( 1 ), $output['queued'] );
+        $this->assertSame(
+            array(
+                array(
+                    'post_id' => 2,
+                    'reason'  => 'not_editable',
+                ),
+            ),
+            $output['skipped']
+        );
+        $this->assertSame( 750, $output['matched'] );
+        $this->assertTrue( $output['capped'] );
+        $this->assertSame( array( array( 'statute_seo_bulk_audit_fan_out', array( 1 ) ) ), $this->queued );
+    }
+
+    /**
+     * A filter that finds 500 posts or fewer is not capped.
+     *
+     * @return void
+     */
+    public function test_start_bulk_audit_by_filter_under_the_cap(): void {
+        $this->stub_find_posts();
+        $this->caps[]      = 'statute_seo_optimizer';
+        $this->editable    = array( 1 );
+        WP_Query::$handler = static function (): array {
+            return array( 1 );
+        };
+        $this->post( 1 );
+
+        $output = $this->call( 'start-bulk-audit', array( 'filter' => array() ) );
+
+        $this->assertSame( array( 1 ), $output['queued'] );
+        $this->assertSame( 1, $output['matched'] );
+        $this->assertFalse( $output['capped'] );
+    }
+
+    /**
+     * The input must name the posts once, by IDs or by a filter on a tracked post type.
+     *
+     * @return void
+     */
+    public function test_start_bulk_audit_needs_one_post_selection(): void {
+        $this->stub_find_posts();
+        $this->caps[]   = 'statute_seo_optimizer';
+        $this->editable = array( 1 );
+        $this->post( 1 );
+
+        $inputs = array(
+            array(),
+            array(
+                'post_ids' => array( 1 ),
+                'filter'   => array(),
+            ),
+            array( 'filter' => array( 'post_type' => 'attachment' ) ),
+        );
+        foreach ( $inputs as $input ) {
+            $result = $this->call( 'start-bulk-audit', $input );
+            $this->assertInstanceOf( WP_Error::class, $result );
+            $this->assertSame( 'invalid_input', $result->get_error_code() );
+        }
+        $this->assertSame( array(), $this->queued );
+    }
+
+    /**
+     * Stub what the find posts query reaches.
+     *
+     * @return void
+     */
+    private function stub_find_posts(): void {
+        $this->caps[] = 'read_post';
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'get_post_type_object' )->justReturn( null );
+        Functions\when( 'is_post_type_viewable' )->justReturn( true );
     }
 
     /**
