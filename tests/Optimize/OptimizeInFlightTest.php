@@ -249,6 +249,7 @@ class OptimizeInFlightTest extends TestCase {
 
         $this->assertSame( 2, $result['queued'] );
         $this->assertSame( 1, $result['in_progress'] );
+        $this->assertSame( array( 'batch_id', 'queued', 'skipped', 'too_long', 'in_progress', 'not_audited' ), array_keys( $result ), 'The Posts list and REST answer keep their counts only.' );
         $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 5 )['status'] );
         $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 6 )['status'] );
         $this->assertSame( '', OptimizeStatus::get( 6 )['message'] );

@@ -636,6 +636,7 @@ class MetaBatchClientTest extends TestCase {
 
         $this->assertSame( 2, $first['queued'] );
         $this->assertSame( 0, $first['in_progress'] );
+        $this->assertSame( array( 'receipt', 'queued', 'skipped', 'in_progress', 'not_audited' ), array_keys( $first ), 'The REST answer keeps its counts only.' );
         $this->assertInstanceOf( WP_Error::class, $second );
         $this->assertSame( 'no_valid_posts', $second->get_error_code() );
         $this->assertStringContainsString( 'the selected Posts already have titles and descriptions being written', $second->get_error_message() );

@@ -338,7 +338,7 @@ class AiFixService {
                 $data   = $error->get_error_data();
                 $status = $mapped['status'];
                 if ( ! is_array( $data ) || ! isset( $data['status'] ) ) {
-                    // A service error without a status refuses the input, such as posts with nothing to fix.
+                    // A service error without a status refuses the input, such as an Optimize run with no scope.
                     $status = 500 === $status ? 400 : $status;
                 }
 

@@ -182,6 +182,7 @@ class ImageAltServiceTest extends TestCase {
 
         $this->assertSame( 1, $result['queued'] );
         $this->assertSame( 1, $result['in_progress'] );
+        $this->assertSame( array( 'queued', 'has_alt', 'in_progress', 'unsupported', 'over_limit', 'failed', 'out_of_time', 'error' ), array_keys( $result ), 'The Media Library notice stores these counts only.' );
         $this->assertSame( array( 1 ), array_column( $this->sent[0], 'attachment_id' ) );
 
         PendingJobs::delete( 'job-2' );
