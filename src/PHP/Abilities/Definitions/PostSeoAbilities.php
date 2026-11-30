@@ -14,6 +14,7 @@ use StatuteSeo\Abilities\AbilityProvider;
 use StatuteSeo\Abilities\PostSeo\PostSeoAbilityService;
 use StatuteSeo\Abilities\PostSeo\PostSeoFieldMap;
 use StatuteSeo\Abilities\Support\AbilityError;
+use StatuteSeo\Abilities\Support\InputSchemas;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\PostAccess;
@@ -100,12 +101,12 @@ class PostSeoAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/get-post-seo',
             __( 'Get post SEO', 'statute-seo' ),
-            __( 'Returns the SEO of one post: its SEO title, meta description, focus keywords (up to 5), canonical URL, robots directives, schema type and social (Facebook and X) fields, its SEO score from 0 to 100, when it was last audited, and the audit checks it fails or warns on, each with an id. Empty fields fall back to the title and description templates. Fix the fields with update-post-seo, then score the post again with audit-post.', 'statute-seo' ),
+            __( 'Returns the SEO of one post: its SEO title, meta description, focus keywords (up to 5), canonical URL, robots directives, schema type and social (Facebook and X) fields, its SEO score from 0 to 100, when it was last audited, and the audit checks it fails or warns on, each with an id. Empty fields fall back to the title and description templates. Fix the fields with statute-seo/update-post-seo, then score the post again with statute-seo/audit-post.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_id' ),
                 'properties' => array(
-                    'post_id' => self::post_id_schema(),
+                    'post_id' => InputSchemas::post_id(),
                 ),
             ),
             array(
@@ -149,22 +150,10 @@ class PostSeoAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/find-posts',
             __( 'Find posts by SEO', 'statute-seo' ),
-            __( 'Finds posts of the post types Statute SEO tracks by their SEO: score range, missing SEO title, meta description or focus keyword, noindex, or an audit check they fail or warn on (the check ids get-post-seo returns). Filters combine with AND. Returns one page of up to 100 posts with their score, SEO title, description and failing check ids, and the total number of matching posts. Published posts only unless status says otherwise. Password protected posts the user may not read are left out, as in the Statute SEO posts list.', 'statute-seo' ),
+            __( 'Finds posts of the post types Statute SEO tracks by their SEO: score range, missing SEO title, meta description or focus keyword, noindex, or an audit check they fail or warn on (the check ids statute-seo/get-post-seo returns). Filters combine with AND. Returns one page of up to 100 posts with their score, SEO title, description and failing check ids, and the total number of matching posts. Published posts only unless status says otherwise. Password protected posts the user may not read are left out, as in the Statute SEO posts list.', 'statute-seo' ),
             array(
                 'type'       => 'object',
-                'properties' => self::filter_properties() + array(
-                    'page'     => array(
-                        'type'    => 'integer',
-                        'minimum' => 1,
-                        'default' => 1,
-                    ),
-                    'per_page' => array(
-                        'type'    => 'integer',
-                        'minimum' => 1,
-                        'maximum' => 100,
-                        'default' => 20,
-                    ),
-                ),
+                'properties' => self::filter_properties() + InputSchemas::paging( 20, __( 'Posts per page.', 'statute-seo' ) ),
             ),
             array(
                 'type'       => 'object',
@@ -273,14 +262,16 @@ class PostSeoAbilities implements AbilityProvider {
                 'description' => __( 'Only posts whose last audit fails or warns on this check id, such as seo_title_length.', 'statute-seo' ),
             ),
             'orderby'               => array(
-                'type'    => 'string',
-                'enum'    => array( 'date', 'title', 'score' ),
-                'default' => 'date',
+                'type'        => 'string',
+                'enum'        => array( 'date', 'title', 'score' ),
+                'default'     => 'date',
+                'description' => __( 'Sort by post date, post title or SEO score.', 'statute-seo' ),
             ),
             'order'                 => array(
-                'type'    => 'string',
-                'enum'    => array( 'asc', 'desc' ),
-                'default' => 'desc',
+                'type'        => 'string',
+                'enum'        => array( 'asc', 'desc' ),
+                'default'     => 'desc',
+                'description' => __( 'Sort direction: asc for ascending, desc for descending.', 'statute-seo' ),
             ),
         );
     }
@@ -302,12 +293,12 @@ class PostSeoAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/update-post-seo',
             __( 'Update post SEO', 'statute-seo' ),
-            __( 'Changes SEO fields of one post, as an edit in the Statute SEO drawer: only the fields sent change, each cleaned as the drawer cleans it, and the values sent overwrite the saved ones. Then the post is audited again. Returns the previous and current value of each field sent, and the new score. Run audit-post for the checks.', 'statute-seo' ),
+            __( 'Changes SEO fields of one post, as an edit in the Statute SEO drawer: only the fields sent change, each cleaned as the drawer cleans it, and the values sent overwrite the saved ones. Then the post is audited again. Returns the previous and current value of each field sent, and the new score. Run statute-seo/audit-post for the checks.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_id', 'fields' ),
                 'properties' => array(
-                    'post_id' => self::post_id_schema(),
+                    'post_id' => InputSchemas::post_id(),
                     'fields'  => $fields,
                 ),
             ),
@@ -354,7 +345,7 @@ class PostSeoAbilities implements AbilityProvider {
                 'type'       => 'object',
                 'required'   => array( 'post_id' ),
                 'properties' => array(
-                    'post_id' => self::post_id_schema(),
+                    'post_id' => InputSchemas::post_id(),
                 ),
             ),
             array(
@@ -407,26 +398,21 @@ class PostSeoAbilities implements AbilityProvider {
      *
      * @param array<string, mixed> $input Ability input.
      *
-     * @return WP_Error|null `invalid_input`, or null to go on.
+     * @return WP_Error|null `invalid_input` with the reason, or null to go on.
      */
     public static function tracked_post_type( array $input ): ?WP_Error {
-        $type = (string) ( $input['post_type'] ?? '' );
+        $type    = (string) ( $input['post_type'] ?? '' );
+        $tracked = TrackedPostTypes::get();
+        if ( '' === $type || in_array( $type, $tracked, true ) ) {
+            return null;
+        }
 
-        return '' === $type || in_array( $type, TrackedPostTypes::get(), true ) ? null : AbilityError::create( 'invalid_input' );
-    }
-
-    /**
-     * Schema of the post ID input.
-     *
-     * @since 1.0.0
-     *
-     * @return array<string, mixed> Property schema.
-     */
-    private static function post_id_schema(): array {
-        return array(
-            'type'        => 'integer',
-            'minimum'     => 1,
-            'description' => __( 'ID of the post, page or other tracked post type.', 'statute-seo' ),
+        return AbilityError::create(
+            'invalid_input',
+            array(
+                /* translators: %s: comma separated post type names, such as post, page. */
+                'reason' => sprintf( __( 'post_type is not a post type Statute SEO tracks; use one of %s', 'statute-seo' ), implode( ', ', $tracked ) ),
+            )
         );
     }
 
@@ -446,7 +432,10 @@ class PostSeoAbilities implements AbilityProvider {
                 'properties' => array(
                     'id'      => array( 'type' => 'string' ),
                     'section' => array( 'type' => 'string' ),
-                    'status'  => array( 'type' => 'string' ),
+                    'status'  => array(
+                        'type' => 'string',
+                        'enum' => array( 'pass', 'warning', 'fail', 'info', 'na' ),
+                    ),
                     'message' => array( 'type' => 'string' ),
                 ),
             ),

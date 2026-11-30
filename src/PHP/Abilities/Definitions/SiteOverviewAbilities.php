@@ -75,7 +75,7 @@ class SiteOverviewAbilities implements AbilityProvider {
             new AbilityDefinition(
                 'statute-seo/get-site-overview',
                 __( 'Get site SEO overview', 'statute-seo' ),
-                __( 'Returns the Statute SEO Dashboard numbers for the published posts of the tracked post types: the Authority Score (the average SEO score, 0 to 100), how many posts are optimized (have an SEO title), the score distribution in five bands, issue counts in total and by post type (missing focus keyword, missing meta description, score under 40, missing SEO title) and the action items in priority order. Each action item has the find-posts filter that lists its posts. A good first call in a session.', 'statute-seo' ),
+                __( 'Returns the Statute SEO Dashboard numbers for the published posts of the tracked post types: the Authority Score (the average SEO score, 0 to 100), how many posts are optimized (have an SEO title), the score distribution in five bands, issue counts in total and by post type (missing focus keyword, missing meta description, score under 40, missing SEO title) and the action items in priority order. Each action item has the statute-seo/find-posts input that lists its posts. A good first call in a session.', 'statute-seo' ),
                 array( 'type' => 'object' ),
                 array(
                     'type'       => 'object',
@@ -126,7 +126,7 @@ class SiteOverviewAbilities implements AbilityProvider {
                                     'count'      => $count,
                                     'find_posts' => array(
                                         'type'        => 'object',
-                                        'description' => __( 'Input for find-posts that lists the posts of this item.', 'statute-seo' ),
+                                        'description' => __( 'Input for statute-seo/find-posts that lists the posts of this item.', 'statute-seo' ),
                                     ),
                                 ),
                             ),

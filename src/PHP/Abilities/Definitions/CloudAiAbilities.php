@@ -129,21 +129,25 @@ class CloudAiAbilities implements AbilityProvider {
         return new AbilityDefinition(
             'statute-seo/get-credit-balance',
             __( 'Get Statute Cloud credit balance', 'statute-seo' ),
-            __( 'Reports the Statute Cloud plan, the credit balance and the credit price of each AI action, so you can choose max_credits before calling an AI tool. prices.actions holds flat prices by action (generate_meta and image_alt are per post or image); prices.optimize holds the Optimize price per post: base plus per_metric for each check fixed, at most max. A price is null when Statute Cloud does not report it. Fails with not_connected and the connect URL while the site is not connected to Statute Cloud.', 'statute-seo' ),
+            __( 'Reports the Statute Cloud plan, the credit balance and the credit price of each AI action, so you can choose max_credits before calling an AI tool, and max_credits_per_call, the most credits this site lets one agent call spend. prices.actions holds flat prices by action (generate_meta and image_alt are per post or image); prices.optimize holds the Optimize price per post: base plus per_metric for each check fixed, at most max. A price is null when Statute Cloud does not report it. Fails with not_connected and the connect URL while the site is not connected to Statute Cloud.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'properties' => array(),
             ),
             array(
                 'type'       => 'object',
-                'required'   => array( 'connected', 'plan', 'credit_balance', 'credits_per_period', 'period_renews_at', 'prices' ),
+                'required'   => array( 'connected', 'plan', 'credit_balance', 'credits_per_period', 'period_renews_at', 'max_credits_per_call', 'prices' ),
                 'properties' => array(
-                    'connected'          => array( 'type' => 'boolean' ),
-                    'plan'               => array( 'type' => array( 'string', 'null' ) ),
-                    'credit_balance'     => $nullable_int,
-                    'credits_per_period' => $nullable_int,
-                    'period_renews_at'   => array( 'type' => array( 'string', 'null' ) ),
-                    'prices'             => array(
+                    'connected'            => array( 'type' => 'boolean' ),
+                    'plan'                 => array( 'type' => array( 'string', 'null' ) ),
+                    'credit_balance'       => $nullable_int,
+                    'credits_per_period'   => $nullable_int,
+                    'period_renews_at'     => array( 'type' => array( 'string', 'null' ) ),
+                    'max_credits_per_call' => array(
+                        'type'        => 'integer',
+                        'description' => __( 'The most credits one agent call may spend on this site; a call whose worst case is higher is refused with credit_ceiling_exceeded.', 'statute-seo' ),
+                    ),
+                    'prices'               => array(
                         'type'       => 'object',
                         'properties' => array(
                             'actions'  => array( 'type' => array( 'object', 'null' ) ),
@@ -180,7 +184,7 @@ class CloudAiAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/generate-titles-descriptions',
             __( 'Generate SEO titles and descriptions', 'statute-seo' ),
-            __( 'Writes SEO titles and meta descriptions with Statute Cloud AI for up to 50 posts, in the background. An empty field is filled straight away; a field that already has a value gets suggestions that wait for a person to review them in Statute SEO, so nothing written by a person is replaced. mode empty only works on empty fields; mode failing also rewrites fields that fail their SEO checks (those go to review). Costs the per-post generate_meta price for each post that needs a field; the worst case, every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fill and posts already being written are skipped at no cost. Returns a job_id for get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
+            __( 'Writes SEO titles and meta descriptions with Statute Cloud AI for up to 50 posts, in the background. An empty field is filled straight away; a field that already has a value gets suggestions that wait for a person to review them in Statute SEO, so nothing written by a person is replaced. mode empty only works on empty fields; mode failing also rewrites fields that fail their SEO checks (those go to review). Costs the per-post generate_meta price for each post that needs a field; the worst case, every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fill and posts already being written are skipped at no cost. Returns a job_id for statute-seo/get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_ids' ),
@@ -235,7 +239,7 @@ class CloudAiAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/optimize-posts',
             __( 'Optimize posts with AI', 'statute-seo' ),
-            __( 'Fixes the failing SEO checks of up to 50 posts with Statute Cloud AI, in the background: it can rewrite the SEO title, meta description, focus keyword, body text, internal links and image alt text, depending on groups. Each post is optimized from its stored SEO audit; a post with no audit yet gets one and is left out of this run. The last optimization of a post can be reverted in the SEO drawer. Costs at most prices.optimize.max credits per post (see get-credit-balance), usually less; the worst case, the maximum for every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fix and posts already being optimized are skipped at no cost. Returns a job_id for get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
+            __( 'Fixes the failing SEO checks of up to 50 posts with Statute Cloud AI, in the background: it can rewrite the SEO title, meta description, focus keyword, body text, internal links and image alt text, depending on groups. Each post is optimized from its stored SEO audit; a post with no audit yet gets one and is left out of this run. The last optimization of a post can be reverted in the SEO drawer. Costs at most prices.optimize.max credits per post (see statute-seo/get-credit-balance), usually less; the worst case, the maximum for every post named, must fit max_credits. Posts that do not exist, that you cannot edit or whose post type Statute SEO does not track, posts with nothing to fix and posts already being optimized are skipped at no cost. Returns a job_id for statute-seo/get-job-status; its progress is kept for about 12 hours.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_ids' ),
@@ -365,7 +369,7 @@ class CloudAiAbilities implements AbilityProvider {
         $properties = array(
             'job_id' => array(
                 'type'        => array( 'string', 'null' ),
-                'description' => __( 'Pass to get-job-status to follow the run.', 'statute-seo' ),
+                'description' => __( 'Pass to statute-seo/get-job-status to follow the run.', 'statute-seo' ),
             ),
             'queued' => array(
                 'type'        => 'integer',

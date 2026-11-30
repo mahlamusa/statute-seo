@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Abilities\PostSeo;
 
+use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\TwitterCardType;
 use StatuteSeo\Meta\RobotsDirectives;
 
@@ -287,8 +288,8 @@ final class PostSeoFieldMap {
             case 'schema_type':
                 return array(
                     'type'        => 'string',
-                    'maxLength'   => 50,
-                    'description' => __( 'Schema type of the post, such as Article, BlogPosting or FAQ; an empty string uses the default for the post type. A type is output only while the Rich Snippet module is on.', 'statute-seo' ),
+                    'enum'        => array_merge( array( '' ), RichSnippet::article_types(), RichSnippet::complex_types() ),
+                    'description' => __( 'Schema type of the post, one of the article types (Article, BlogPosting, NewsArticle, TechArticle) or the other types Statute SEO builds, such as FAQ, HowTo or Recipe; an empty string uses the default for the post type. A type is output only while the Rich Snippet module is on.', 'statute-seo' ),
                 );
             case 'description':
             case 'facebook_description':

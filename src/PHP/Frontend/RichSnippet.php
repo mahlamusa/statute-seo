@@ -419,6 +419,17 @@ class RichSnippet {
     }
 
     /**
+     * Article schema types a post can pick, built by the schema output.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Schema types, such as Article and BlogPosting.
+     */
+    public static function article_types(): array {
+        return self::$article_types;
+    }
+
+    /**
      * Complex schema types that print nothing for a post.
      *
      * A builder returns nothing when the post lacks the data the type needs,

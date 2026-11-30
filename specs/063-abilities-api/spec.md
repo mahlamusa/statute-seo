@@ -306,7 +306,7 @@ New `abilities` section:
 | `job_not_found` | none |
 | `job_running` | `job_id` |
 | `not_found` | none |
-| `invalid_input` | none |
+| `invalid_input` | `reason` |
 
 Messages are translatable and written so an agent can relay them to a person.
 

@@ -87,7 +87,7 @@ class CreditGuard {
         $max_credits = rest_is_integer( $max_credits ) ? (int) $max_credits : null;
         $estimator   = $definition->credit_estimator();
         if ( null === $max_credits || $max_credits < 0 || null === $estimator ) {
-            return AbilityError::create( 'invalid_input' );
+            return AbilityError::create( 'invalid_input', array( 'reason' => __( 'max_credits must be an integer of 0 or more', 'statute-seo' ) ) );
         }
 
         $context = $this->cloud->connected();

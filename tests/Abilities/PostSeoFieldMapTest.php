@@ -119,4 +119,25 @@ class PostSeoFieldMapTest extends TestCase {
         }
         $this->assertSame( PostSeoFieldMap::ROBOTS, $schema['properties']['robots']['items']['enum'] );
     }
+
+    /**
+     * The schema type takes an empty string and every type the drawer's Schema tab offers, and nothing the front end cannot print.
+     *
+     * @return void
+     */
+    public function test_schema_type_takes_the_drawer_types(): void {
+        $enum = ( new PostSeoFieldMap() )->schema( true )['properties']['schema_type']['enum'];
+
+        $drawer = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/seo-drawer/schemaType.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local file in a test.
+        $this->assertSame( 1, preg_match( '/export const SCHEMA_TYPES = \[(.*?)\]/s', $drawer, $list ) );
+        preg_match_all( "/'([A-Za-z]+)'/", $list[1], $types );
+        $this->assertNotEmpty( $types[1] );
+
+        foreach ( array_merge( array( '' ), $types[1] ) as $type ) {
+            $this->assertContains( $type, $enum, $type );
+        }
+        foreach ( array( 'FAQPage', 'BlogPost', 'article' ) as $type ) {
+            $this->assertNotContains( $type, $enum, $type );
+        }
+    }
 }
