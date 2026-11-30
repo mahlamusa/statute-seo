@@ -121,7 +121,7 @@ class PostSeoFieldMapTest extends TestCase {
     }
 
     /**
-     * The schema type takes an empty string and every type the drawer's Schema tab offers, and nothing the front end cannot print.
+     * The schema type takes an empty string, none and every type the drawer's Schema tab offers, and nothing the front end cannot print.
      *
      * @return void
      */
@@ -133,11 +133,26 @@ class PostSeoFieldMapTest extends TestCase {
         preg_match_all( "/'([A-Za-z]+)'/", $list[1], $types );
         $this->assertNotEmpty( $types[1] );
 
-        foreach ( array_merge( array( '' ), $types[1] ) as $type ) {
+        foreach ( array_merge( array( '', 'none' ), $types[1] ) as $type ) {
             $this->assertContains( $type, $enum, $type );
         }
         foreach ( array( 'FAQPage', 'BlogPost', 'article' ) as $type ) {
             $this->assertNotContains( $type, $enum, $type );
+        }
+    }
+
+    /**
+     * The read schema type names the values an update accepts, so an agent does not send back an imported type.
+     *
+     * @return void
+     */
+    public function test_read_schema_type_names_the_accepted_values(): void {
+        $map         = new PostSeoFieldMap();
+        $description = $map->schema( false )['properties']['schema_type']['description'];
+
+        $this->assertStringContainsString( 'statute-seo/update-post-seo accepts an empty string or one of none, Article, BlogPosting', $description );
+        foreach ( array_filter( $map->schema( true )['properties']['schema_type']['enum'] ) as $type ) {
+            $this->assertStringContainsString( $type, $description );
         }
     }
 }
