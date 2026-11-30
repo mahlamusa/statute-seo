@@ -40,6 +40,22 @@ final class DrawerAccess {
     }
 
     /**
+     * Whether the current user may read the SEO data of one post.
+     *
+     * The check of the posts list routes that read one post, and of the
+     * post SEO read ability for AI agents.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return bool True when the user may use the drawer and read the post.
+     */
+    public static function can_read_post( int $post_id ): bool {
+        return self::can_optimize() && PostAccess::can_read( $post_id );
+    }
+
+    /**
      * Whether the current user may open the drawer for a post.
      *
      * @since 1.0.0

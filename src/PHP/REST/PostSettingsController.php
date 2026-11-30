@@ -1,13 +1,12 @@
 <?php
 namespace StatuteSeo\REST;
 
-use StatuteSeo\Audit\AuditEngine;
-use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\SchemaOutput;
 use StatuteSeo\Frontend\TwitterCardType;
 use StatuteSeo\Meta\PrimaryTerm;
-use StatuteSeo\Meta\RobotsDirectives;
+use StatuteSeo\Services\PostAccess;
+use StatuteSeo\Services\PostSeoFields;
 use StatuteSeo\Utils\PostTypeLabels;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
@@ -27,33 +26,22 @@ defined( 'ABSPATH' ) || exit;
 class PostSettingsController {
 
     /**
-     * SEO meta keys the drawer reads and writes for posts.
-     *
-     * Matches the post-meta keys registered in {@see \StatuteSeo\Meta\MetaFields}.
+     * SEO fields of posts.
      *
      * @since 1.0.0
      *
-     * @var array<int, string>
+     * @var PostSeoFields
      */
-    private const EDITABLE_KEYS = array(
-        '_statute_seo_title',
-        '_statute_seo_meta_description',
-        '_statute_seo_focus_keywords',
-        '_statute_seo_pillar_content',
-        '_statute_seo_canonical_url',
-        '_statute_seo_robots',
-        '_statute_seo_schema_type',
-        '_statute_seo_facebook_title',
-        '_statute_seo_facebook_description',
-        '_statute_seo_facebook_image',
-        '_statute_seo_facebook_image_id',
-        '_statute_seo_twitter_title',
-        '_statute_seo_twitter_description',
-        '_statute_seo_twitter_image',
-        '_statute_seo_twitter_image_id',
-        '_statute_seo_twitter_card_type',
-        PrimaryTerm::CATEGORY_META_KEY,
-    );
+    private PostSeoFields $fields;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     */
+    public function __construct() {
+        $this->fields = new PostSeoFields();
+    }
 
     /**
      * Register routes used by the universal drawer.
@@ -91,8 +79,7 @@ class PostSettingsController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $request ): bool {
-        $post_id = (int) $request->get_param( 'id' );
-        return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+        return PostAccess::can_edit( (int) $request->get_param( 'id' ) );
     }
 
     /**
@@ -131,12 +118,7 @@ class PostSettingsController {
             return new WP_REST_Response( array( 'message' => 'Post not found' ), 404 );
         }
 
-        $fields = array();
-        foreach ( self::EDITABLE_KEYS as $key ) {
-            $fields[ $key ] = get_post_meta( $post_id, $key, true );
-        }
-        $fields[ RobotsDirectives::META_KEY ]     = RobotsDirectives::normalize( $fields[ RobotsDirectives::META_KEY ] );
-        $fields[ PrimaryTerm::CATEGORY_META_KEY ] = absint( $fields[ PrimaryTerm::CATEGORY_META_KEY ] );
+        $fields = $this->fields->read( $post_id );
 
         $thumbnail_id       = get_post_thumbnail_id( $post_id );
         $featured_image_url = $thumbnail_id ? wp_get_attachment_image_url( $thumbnail_id, 'full' ) : '';
@@ -188,69 +170,12 @@ class PostSettingsController {
             return new WP_REST_Response( array( 'message' => 'Missing fields object' ), 400 );
         }
 
-        foreach ( self::EDITABLE_KEYS as $key ) {
-            if ( ! array_key_exists( $key, $fields ) ) {
-                continue;
-            }
-            update_post_meta( $post_id, $key, wp_slash( $this->sanitize_field( $key, $fields[ $key ] ) ) );
-        }
-
-        // Refresh the persisted audit so the post list, dashboard, and any
-        // other cached score reader sees the new value immediately — not on
-        // some later async tick. Without this, edits made in the drawer
-        // would diverge from the score shown on the posts table until
-        // RunAuditJob fired (or never, if no save_post hook trips).
-        $audit = ( new AuditEngine() )->run_quick_audit( $post_id );
-        if ( empty( $audit['error'] ) ) {
-            AuditMetaStore::save( $post_id, $audit );
-        }
-
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'score'   => isset( $audit['score'] ) ? (int) $audit['score'] : null,
+                'score'   => $this->fields->save( $post_id, $fields ),
             ),
             200
         );
-    }
-
-    /**
-     * Sanitize a single editable meta value according to its key.
-     *
-     * @since 1.0.0
-     *
-     * @param string $key   Meta key from {@see self::EDITABLE_KEYS}.
-     * @param mixed  $value Raw value from the request body.
-     *
-     * @return mixed Sanitized value ready for update_post_meta().
-     */
-    private function sanitize_field( string $key, $value ) {
-        if ( RobotsDirectives::META_KEY === $key ) {
-            return array_map( 'sanitize_text_field', RobotsDirectives::normalize( $value ) );
-        }
-
-        if ( '_statute_seo_focus_keywords' === $key ) {
-            return is_array( $value )
-                ? array_values( array_map( 'sanitize_text_field', $value ) )
-                : sanitize_text_field( (string) $value );
-        }
-
-        if ( TwitterCardType::META_KEY === $key ) {
-            return TwitterCardType::sanitize( $value );
-        }
-
-        if ( str_ends_with( $key, '_image_id' ) || PrimaryTerm::CATEGORY_META_KEY === $key ) {
-            return absint( $value );
-        }
-
-        if ( in_array( $key, array( '_statute_seo_canonical_url', '_statute_seo_facebook_image', '_statute_seo_twitter_image' ), true ) ) {
-            return esc_url_raw( (string) $value );
-        }
-
-        if ( str_contains( $key, '_description' ) ) {
-            return sanitize_textarea_field( (string) $value );
-        }
-
-        return sanitize_text_field( (string) $value );
     }
 }
