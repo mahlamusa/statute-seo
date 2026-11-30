@@ -294,6 +294,20 @@ class JobDispatcher {
     }
 
     /**
+     * Whether an action of a job's hook is waiting or running, whatever its args.
+     *
+     * @since 1.0.0
+     *
+     * @param JobInterface $job Job whose hook+group define the bucket to look in.
+     *
+     * @return bool True when one is waiting or running.
+     */
+    public static function has_pending_for_hook( JobInterface $job ): bool {
+        // @phpstan-ignore function.notFound (Action Scheduler is loaded from the vendor folder at run time.)
+        return as_has_scheduled_action( $job->get_hook(), null, $job->get_group() );
+    }
+
+    /**
      * All registered jobs.
      *
      * @since 1.0.0

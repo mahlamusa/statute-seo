@@ -61,9 +61,9 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     private array $editable = array();
 
     /**
-     * Audits queued, as post IDs.
+     * Actions queued, as hook and first argument.
      *
-     * @var int[]
+     * @var array<int, array{0: string, 1: mixed}>
      */
     private array $queued = array();
 
@@ -113,7 +113,7 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         Functions\when( 'update_meta_cache' )->justReturn( array() );
         Functions\when( 'as_enqueue_async_action' )->alias(
             function ( $hook, $args ) {
-                $this->queued[] = $args[0];
+                $this->queued[] = array( $hook, $args[0] );
                 return 1;
             }
         );
@@ -283,7 +283,7 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         }
 
         $this->assertSame( 500, $registered['statute-seo/start-bulk-audit']->input_schema()['properties']['post_ids']['maxItems'] );
-        $this->assertSame( 5, $registered['statute-seo/recheck-broken-links']->input_schema()['properties']['link_ids']['maxItems'] );
+        $this->assertSame( 2, $registered['statute-seo/recheck-broken-links']->input_schema()['properties']['link_ids']['maxItems'] );
         $this->assertSame( array( 'post_id' ), $registered['statute-seo/get-schema-preview']->input_schema()['required'] );
         $this->assertSame( 100, $registered['statute-seo/get-site-audit']->input_schema()['properties']['per_page']['maximum'] );
     }
@@ -474,7 +474,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $output = $this->call( 'start-bulk-audit', array( 'post_ids' => array( 1, 2, 3, 99, 1 ) ) );
 
         $this->assertSame( array( 1 ), $output['queued'] );
-        $this->assertSame( array( 1 ), $this->queued );
+        // One background job queues the audits, so the ability returns at once.
+        $this->assertSame( array( array( 'statute_seo_bulk_audit_fan_out', array( 1 ) ) ), $this->queued );
         $this->assertSame(
             array(
                 array(
@@ -556,6 +557,36 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
             ),
             $complete['result']
         );
+    }
+
+    /**
+     * While the background job that queues the audits waits, the bulk audit job is queued, not complete.
+     *
+     * @return void
+     */
+    public function test_bulk_audit_job_waits_for_the_fan_out(): void {
+        $this->post( 1 );
+        $this->editable = array( 1 );
+        $this->registrar()->register();
+        $output = $this->call( 'start-bulk-audit', array( 'post_ids' => array( 1 ) ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'as_has_scheduled_action' )->alias(
+            static function ( $hook ): bool {
+                return 'statute_seo_bulk_audit_fan_out' === $hook;
+            }
+        );
+
+        $status = $this->jobs->status( $output['job_id'] );
+
+        $this->assertSame( 'queued', $status['status'] );
+        $this->assertSame(
+            array(
+                'done'  => 0,
+                'total' => 1,
+            ),
+            $status['progress']
+        );
+        $this->assertNull( $status['result'] );
     }
 
     /**

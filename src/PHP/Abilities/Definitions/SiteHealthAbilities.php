@@ -58,13 +58,14 @@ class SiteHealthAbilities implements AbilityProvider {
 
     /**
      * Most links one recheck call may recheck. Each recheck waits for the
-     * linked site, up to 10 seconds.
+     * linked site, up to 10 seconds, so two links stay within a 30 second
+     * PHP time limit when both sites time out.
      *
      * @since 1.0.0
      *
      * @var int
      */
-    public const MAX_RECHECK_LINKS = 5;
+    public const MAX_RECHECK_LINKS = 2;
 
     /**
      * The abilities.
@@ -228,7 +229,7 @@ class SiteHealthAbilities implements AbilityProvider {
                 return BulkAuditService::can_queue_any( (array) ( $input['post_ids'] ?? array() ) );
             },
             static function ( array $input ) use ( $jobs, $service ): AbilityOutcome {
-                $result = $service->queue_tracked( (array) $input['post_ids'] );
+                $result = $service->queue_tracked_in_background( (array) $input['post_ids'] );
                 $job_id = $jobs->create( 'bulk_audit', (string) wp_json_encode( $result['queued'] ), get_current_user_id() );
 
                 $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $result )
@@ -280,7 +281,7 @@ class SiteHealthAbilities implements AbilityProvider {
         return new AbilityDefinition(
             'statute-seo/list-broken-links',
             __( 'List broken links', 'statute-seo' ),
-            __( 'Lists the broken links Statute SEO found in post content, most recently checked first, with the post they are in, the HTTP status they answered (null when the link gave no answer, such as a timeout or DNS error) and the error. Filter by post_id or status_code (0 for links that gave no answer). enabled is false when broken link detection is switched off in the settings, so the list is not kept up to date. Recheck links after fixing them with statute-seo/recheck-broken-links.', 'statute-seo' ),
+            __( 'Lists the broken links Statute SEO found in the content of posts you can read, most recently checked first, with the post they are in, the HTTP status they answered (null when the link gave no answer, such as a timeout or DNS error) and the error. Filter by post_id or status_code (0 for links that gave no answer). enabled is false when broken link detection is switched off in the settings, so the list is not kept up to date. Recheck links after fixing them with statute-seo/recheck-broken-links.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'properties' => array(
@@ -360,7 +361,7 @@ class SiteHealthAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/recheck-broken-links',
             __( 'Recheck broken links', 'statute-seo' ),
-            __( 'Checks up to 5 broken links again now, by the id statute-seo/list-broken-links returned, for example after fixing them. A link that works again is resolved and removed from the list. Each check can wait up to 10 seconds for the linked site. Links that do not exist, or whose post you cannot edit, are listed in skipped as not_found.', 'statute-seo' ),
+            __( 'Checks up to 2 broken links again now, by the id statute-seo/list-broken-links returned, for example after fixing them. A link that works again is resolved and removed from the list. Each check can wait up to 10 seconds for the linked site. Links that do not exist, or whose post you cannot edit, are listed in skipped as not_found.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'link_ids' ),
@@ -373,7 +374,7 @@ class SiteHealthAbilities implements AbilityProvider {
                             'type'    => 'integer',
                             'minimum' => 1,
                         ),
-                        'description' => __( 'IDs of the broken links to recheck, at most 5.', 'statute-seo' ),
+                        'description' => __( 'IDs of the broken links to recheck, at most 2.', 'statute-seo' ),
                     ),
                 ),
             ),

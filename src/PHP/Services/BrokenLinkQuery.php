@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Reads one page of the unresolved broken links, newest check first,
- * optionally for one post or one HTTP status.
+ * optionally for one post or one HTTP status, leaving out the links of
+ * posts the current user may not read.
  *
  * Used by the broken links ability. The per-post list and the pages widget
  * of the Site Auditor read through {@see BrokenLinkService}.
@@ -48,17 +49,23 @@ class BrokenLinkQuery {
 
         $where = array( 'is_resolved = 0' );
         $args  = array( $table );
-        if ( $post_id > 0 ) {
-            $where[] = 'post_id = %d';
-            $args[]  = $post_id;
-        }
         if ( 0 === $status_code ) {
             $where[] = 'status_code IS NULL';
         } elseif ( null !== $status_code ) {
             $where[] = 'status_code = %d';
             $args[]  = $status_code;
         }
-        $where = implode( ' AND ', $where );
+
+        $post_ids = $this->readable_post_ids( $post_id, implode( ' AND ', $where ), $args );
+        if ( empty( $post_ids ) ) {
+            return array(
+                'total' => 0,
+                'links' => array(),
+            );
+        }
+        $where[] = 'post_id IN (' . implode( ',', array_fill( 0, count( $post_ids ), '%d' ) ) . ')';
+        $args    = array_merge( $args, $post_ids );
+        $where   = implode( ' AND ', $where );
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
         $total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", $args ) );
@@ -85,5 +92,36 @@ class BrokenLinkQuery {
                 $rows
             ),
         );
+    }
+
+    /**
+     * The posts with matching links whose SEO data the current user may read.
+     *
+     * Links in drafts, private posts and other posts the user may not read
+     * ({@see PostAccess::can_read()}) are left out before the links are
+     * counted and paged, so the totals and pages only hold links the user
+     * may see, and a post filter on such a post finds nothing, as if the
+     * post had no broken links.
+     *
+     * @since 1.0.0
+     *
+     * @param int                    $post_id Only this post, or 0 for every post with matching links.
+     * @param string                 $where   Fixed clauses with placeholders.
+     * @param array<int, string|int> $args    The table, then the values of the placeholders in $where.
+     *
+     * @return int[] Post IDs.
+     */
+    private function readable_post_ids( int $post_id, string $where, array $args ): array {
+        global $wpdb;
+
+        if ( $post_id > 0 ) {
+            $post_ids = array( $post_id );
+        } else {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
+            $post_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM %i WHERE {$where}", $args ) ) );
+        }
+        _prime_post_caches( $post_ids, false, false );
+
+        return array_values( array_filter( $post_ids, array( PostAccess::class, 'can_read' ) ) );
     }
 }

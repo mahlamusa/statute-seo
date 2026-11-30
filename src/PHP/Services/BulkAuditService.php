@@ -9,6 +9,7 @@
 namespace StatuteSeo\Services;
 
 use StatuteSeo\Audit\AuditMetaStore;
+use StatuteSeo\Jobs\BulkAuditFanOutJob;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\TrackedPostTypes;
@@ -20,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Used by the Posts list "Run SEO Audit" bulk action, the bulk audit REST
  * route and the bulk audit ability, so all queue the same jobs and skip the
- * same posts.
+ * same posts. The ability queues the jobs through one background job.
  *
  * @since 1.0.0
  */
@@ -87,10 +88,8 @@ class BulkAuditService {
     /**
      * Queue an SEO audit job for each post of a tracked type the user may edit, and list the others.
      *
-     * A post the user may not edit is skipped as `not_editable`, and so is an
-     * ID that matches no post, so the answer never tells which IDs exist. A
-     * post the user may edit whose type Statute SEO does not track has no
-     * SEO audit and is skipped as `not_tracked`.
+     * Used by the bulk audit REST route. See {@see self::select()} for the
+     * posts that are skipped.
      *
      * @since 1.0.0
      *
@@ -99,31 +98,32 @@ class BulkAuditService {
      * @return array{queued: int[], skipped: array<int, array{post_id: int, reason: string}>} Post IDs queued, and the skipped posts with their reason.
      */
     public function queue_tracked( array $post_ids ): array {
-        $post_ids = self::clean_ids( $post_ids );
-        _prime_post_caches( $post_ids, false, false );
-        $tracked = TrackedPostTypes::get();
-
-        $result = array(
-            'queued'  => array(),
-            'skipped' => array(),
-        );
-        foreach ( $post_ids as $post_id ) {
-            if ( ! current_user_can( 'edit_post', $post_id ) ) {
-                $result['skipped'][] = array(
-                    'post_id' => $post_id,
-                    'reason'  => 'not_editable',
-                );
-                continue;
-            }
-            if ( ! in_array( get_post_type( $post_id ), $tracked, true ) ) {
-                $result['skipped'][] = array(
-                    'post_id' => $post_id,
-                    'reason'  => 'not_tracked',
-                );
-                continue;
-            }
+        $result = self::select( $post_ids );
+        foreach ( $result['queued'] as $post_id ) {
             JobDispatcher::async_unchecked( new RunAuditJob( $post_id ) );
-            $result['queued'][] = $post_id;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Queue one background job that queues the SEO audits of the posts of a tracked type the user may edit, and list the others.
+     *
+     * Used by the bulk audit ability, which must return within 2 seconds:
+     * queueing one audit job per post takes too long for hundreds of posts,
+     * so {@see BulkAuditFanOutJob} queues them in the background. See
+     * {@see self::select()} for the posts that are skipped.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, int|string> $post_ids Post IDs; duplicates and anything that is not a positive ID are ignored.
+     *
+     * @return array{queued: int[], skipped: array<int, array{post_id: int, reason: string}>} Post IDs queued, and the skipped posts with their reason.
+     */
+    public function queue_tracked_in_background( array $post_ids ): array {
+        $result = self::select( $post_ids );
+        if ( $result['queued'] ) {
+            JobDispatcher::async_unchecked( new BulkAuditFanOutJob( $result['queued'] ) );
         }
 
         return $result;
@@ -133,10 +133,11 @@ class BulkAuditService {
      * The progress of audits queued at a time.
      *
      * A post counts as done once its stored audit is newer than the time
-     * the audits were queued. When no SEO audit job is waiting or running
-     * any more, the posts not audited by then (deleted, or their audit
-     * failed) count as done too, so the work always finishes. Reads the
-     * stored audits in one query and the queue in one more.
+     * the audits were queued. When no bulk audit job or SEO audit job is
+     * waiting or running any more, the posts not audited by then (deleted,
+     * or their audit failed) count as done too, so the work always
+     * finishes. Reads the stored audits in one query and the queue in one
+     * or two more.
      *
      * @since 1.0.0
      *
@@ -164,15 +165,58 @@ class BulkAuditService {
             }
         }
 
-        $job = new RunAuditJob();
-        // @phpstan-ignore function.notFound (Action Scheduler is loaded from the vendor folder at run time.)
-        $waiting = $audited < count( $post_ids ) && as_has_scheduled_action( $job->get_hook(), null, $job->get_group() );
+        $waiting = $audited < count( $post_ids )
+            && ( JobDispatcher::has_pending_for_hook( new BulkAuditFanOutJob() ) || JobDispatcher::has_pending_for_hook( new RunAuditJob() ) );
 
         return array(
             'done'   => $waiting ? $audited : count( $post_ids ),
             'total'  => count( $post_ids ),
             'scores' => $scores,
         );
+    }
+
+    /**
+     * Sort posts into the ones to audit and the skipped ones.
+     *
+     * A post the user may not edit is skipped as `not_editable`, and so is an
+     * ID that matches no post, so the answer never tells which IDs exist. A
+     * post the user may edit whose type Statute SEO does not track has no
+     * SEO audit and is skipped as `not_tracked`.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, int|string> $post_ids Post IDs; duplicates and anything that is not a positive ID are ignored.
+     *
+     * @return array{queued: int[], skipped: array<int, array{post_id: int, reason: string}>} Post IDs to audit, and the skipped posts with their reason.
+     */
+    private static function select( array $post_ids ): array {
+        $post_ids = self::clean_ids( $post_ids );
+        _prime_post_caches( $post_ids, false, false );
+        $tracked = TrackedPostTypes::get();
+
+        $result = array(
+            'queued'  => array(),
+            'skipped' => array(),
+        );
+        foreach ( $post_ids as $post_id ) {
+            if ( ! current_user_can( 'edit_post', $post_id ) ) {
+                $result['skipped'][] = array(
+                    'post_id' => $post_id,
+                    'reason'  => 'not_editable',
+                );
+                continue;
+            }
+            if ( ! in_array( get_post_type( $post_id ), $tracked, true ) ) {
+                $result['skipped'][] = array(
+                    'post_id' => $post_id,
+                    'reason'  => 'not_tracked',
+                );
+                continue;
+            }
+            $result['queued'][] = $post_id;
+        }
+
+        return $result;
     }
 
     /**
