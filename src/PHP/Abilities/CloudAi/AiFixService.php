@@ -112,10 +112,9 @@ class AiFixService {
     public function titles_descriptions( array $input ) {
         $user_id  = get_current_user_id();
         $post_ids = AiFixEstimates::ids( $input['post_ids'] ?? array() );
-        $fields   = BulkMetaFields::sanitize( $input['fields'] ?? BulkMetaFields::keys() );
-        $mode     = in_array( $input['mode'] ?? '', BulkMetaFields::modes(), true ) ? (string) $input['mode'] : BulkMetaFields::MODE_EMPTY;
 
-        $result = $this->meta->start( $post_ids, $user_id, $fields, $mode );
+        // The service sanitizes the fields; the input schema already limits the mode to its values.
+        $result = $this->meta->start( $post_ids, $user_id, (array) ( $input['fields'] ?? BulkMetaFields::keys() ), (string) ( $input['mode'] ?? BulkMetaFields::MODE_EMPTY ) );
         if ( is_wp_error( $result ) ) {
             return $this->cloud_error( $result );
         }
@@ -145,7 +144,7 @@ class AiFixService {
         $post_ids = AiFixEstimates::ids( $input['post_ids'] ?? array() );
         $groups   = OptimizeMetrics::sanitize_groups( $input['groups'] ?? OptimizeMetrics::group_keys() );
 
-        $result = $this->optimize->queue( $post_ids, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
+        $result = $this->optimize->queue( $post_ids, $user_id, $groups, rest_sanitize_boolean( $input['featured_image'] ?? false ) );
         if ( is_wp_error( $result ) ) {
             return $this->cloud_error( $result );
         }
@@ -181,7 +180,7 @@ class AiFixService {
         $ids     = AiFixEstimates::ids( $input['attachment_ids'] ?? array() );
         $missing = AiFixEstimates::without_alt( $ids );
 
-        $result = $this->alt_text->queue( $missing, $user_id, rest_sanitize_boolean( (string) ( $input['update_content'] ?? '' ) ) );
+        $result = $this->alt_text->queue( $missing, $user_id, rest_sanitize_boolean( $input['update_content'] ?? false ) );
         $error  = $result['error'];
         if ( $error instanceof WP_Error && 0 === $result['queued'] ) {
             return $this->cloud_error( $error );
