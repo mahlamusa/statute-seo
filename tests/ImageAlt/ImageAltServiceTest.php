@@ -319,6 +319,51 @@ class ImageAltServiceTest extends TestCase {
     }
 
     /**
+     * An ID that does not exist, or is not an image, is counted as unsupported like an image the user may not edit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_and_non_image_ids_are_unsupported(): void {
+        Functions\when( 'get_post_type' )->alias(
+            static function ( $id ) {
+                return array(
+                    1 => 'attachment',
+                    2 => 'post',
+                )[ $id ] ?? false;
+            }
+        );
+        Functions\when( 'wp_attachment_is_image' )->justReturn( false );
+        $client = Mockery::mock( ImageAltClient::class );
+        $client->shouldNotReceive( 'queue' );
+
+        $result = ( new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 ) )->queue( array( 1, 2, 3 ), 5, false );
+
+        $this->assertSame( 3, $result['unsupported'] );
+        $this->assertSame( 0, $result['queued'] );
+    }
+
+    /**
+     * Starting a run needs the upload_files capability.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_can_run_needs_upload_files(): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ): bool {
+                return 'upload_files' === $cap;
+            }
+        );
+        $this->assertTrue( ImageAltService::can_run() );
+
+        Functions\when( 'current_user_can' )->justReturn( false );
+        $this->assertFalse( ImageAltService::can_run() );
+    }
+
+    /**
      * Once the time budget is used up no further batch starts; the rest count as out of time.
      *
      * @since 1.0.0

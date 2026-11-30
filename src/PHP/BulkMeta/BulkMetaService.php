@@ -12,6 +12,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\MetaBatchClient;
 use StatuteSeo\Cloud\OptionLock;
+use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Plugin;
 use StatuteSeo\Utils\PostTypeLabels;
 use WP_Error;
@@ -22,10 +23,12 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Queues a Statute Cloud batch that writes SEO titles and meta descriptions.
  *
- * Shared by the Posts list bulk action, the AI page tool and the generate on
- * publish setting: selects the fields each post needs, builds the batch and
- * submits it. Recording the batch progress is left to the caller, since a
- * run started by publishing a post is not shown as a progress banner.
+ * Shared by the Posts list bulk action, the AI page tool, the AI agent
+ * ability and the generate on publish setting: selects the fields each post
+ * needs, builds the batch and submits it. A run a user starts goes through
+ * {@see self::start()}, which also records the batch progress; a run started
+ * by publishing a post calls {@see self::queue()}, since it is not shown as a
+ * progress banner.
  *
  * A run holds an {@see OptionLock} for its user and selection from the post
  * selection until the batch is recorded, so a double click on the confirm
@@ -90,6 +93,32 @@ class BulkMetaService {
     public function __construct( ?ApiClient $api_client = null, ?BulkMetaSelector $selector = null ) {
         $this->api_client = $api_client;
         $this->selector   = $selector ?? new BulkMetaSelector();
+    }
+
+    /**
+     * Queue a batch and record its progress for the user.
+     *
+     * The run a user starts from the Posts list, the AI page or an AI agent:
+     * {@see self::queue()}, then the batch is added to the user's progress
+     * banner and bulk status ({@see BulkProgress}).
+     *
+     * @since 1.0.0
+     *
+     * @param int[]    $post_ids Candidate post IDs.
+     * @param int      $user_id  User the batch runs for.
+     * @param string[] $fields   Field keys to fill.
+     * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
+     *
+     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error Receipt
+     *         and counts as described on {@see self::queue()}, or error.
+     */
+    public function start( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
+        $result = $this->queue( $post_ids, $user_id, $fields, $mode );
+        if ( ! is_wp_error( $result ) ) {
+            ( new BulkProgress() )->start( $user_id, $result['receipt'], BulkProgress::KIND_META );
+        }
+
+        return $result;
     }
 
     /**
@@ -171,7 +200,8 @@ class BulkMetaService {
         $candidates  = array_unique( array_map( 'intval', $post_ids ) );
         $in_progress = 0;
         foreach ( $candidates as $post_id ) {
-            if ( ! isset( $needed[ $post_id ] ) && $this->selector->in_flight( $post_id ) ) {
+            // A post the user cannot edit is skipped, as in the selector, even while its job runs.
+            if ( ! isset( $needed[ $post_id ] ) && current_user_can( 'edit_post', $post_id ) && $this->selector->in_flight( $post_id ) ) {
                 ++$in_progress;
             }
         }
@@ -251,7 +281,8 @@ class BulkMetaService {
      *
      * The selected posts' own post type label, singular for one post and
      * plural otherwise, so a selection of articles says Articles. A selection
-     * that mixes post types is named Posts.
+     * that mixes post types is named Posts. Only posts the user can edit
+     * name their type; a selection with none is named Posts.
      *
      * @since 1.0.0
      *
@@ -264,7 +295,8 @@ class BulkMetaService {
         $types = array();
         foreach ( $ids as $post_id ) {
             $post = get_post( $post_id );
-            if ( $post instanceof WP_Post ) {
+            // Only editable posts name the type, so a message never tells what an uneditable or missing ID is.
+            if ( $post instanceof WP_Post && current_user_can( 'edit_post', $post_id ) ) {
                 $types[ $post->post_type ] = true;
             }
         }

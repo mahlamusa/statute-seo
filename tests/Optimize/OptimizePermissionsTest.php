@@ -130,6 +130,30 @@ class OptimizePermissionsTest extends TestCase {
     }
 
     /**
+     * Bulk optimize answers a missing post ID exactly as a post the user may not edit, and never sends it.
+     *
+     * @return void
+     */
+    public function test_bulk_answers_a_missing_post_like_an_uneditable_one(): void {
+        Functions\when( 'get_post' )->alias(
+            static function ( $id ) {
+                if ( 404 === (int) $id ) {
+                    return null;
+                }
+                $post     = new WP_Post();
+                $post->ID = (int) $id;
+                return $post;
+            }
+        );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )->never();
+        $service = new BulkOptimizeService( $api );
+
+        $this->assertEquals( $service->queue( array( 9 ), 3, array( 'seo_title' ) ), $service->queue( array( 404 ), 3, array( 'seo_title' ) ) );
+    }
+
+    /**
      * The Posts-list bulk action needs the optimizer capability.
      *
      * @return void

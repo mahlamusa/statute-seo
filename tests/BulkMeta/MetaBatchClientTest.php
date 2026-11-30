@@ -635,6 +635,63 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
+     * An article the user cannot edit gets the same message as a missing ID, so the message tells neither its type nor that it exists.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_messages_do_not_name_the_type_of_an_uneditable_post(): void {
+        $this->stub_queueable_posts();
+        Functions\when( 'get_post' )->alias(
+            static function ( $id ) {
+                return 99 === $id ? new WP_Post(
+                    (object) array(
+                        'ID'           => 99,
+                        'post_type'    => 'licensio_article',
+                        'post_title'   => 'Private article',
+                        'post_content' => 'Some text.',
+                    )
+                ) : null;
+            }
+        );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldNotReceive( 'post_batch_job' );
+        $service = new BulkMetaService( $api );
+
+        $uneditable = $service->queue( array( 99 ), 7, array( 'title', 'description' ), 'empty' );
+        $missing    = $service->queue( array( 98 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 'no_valid_posts', $uneditable->get_error_code() );
+        $this->assertSame( $missing->get_error_message(), $uneditable->get_error_message() );
+        $this->assertStringContainsString( 'the selected Post already has the chosen fields', $uneditable->get_error_message() );
+    }
+
+    /**
+     * A post the user cannot edit is not counted as in progress while its job runs, so it reads as a missing ID.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_running_post_the_user_cannot_edit_is_not_in_progress(): void {
+        $this->stub_queueable_posts();
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )->once()->andReturn( $this->batch_response( 'b-1', array( 1 ) ) );
+        $service = new BulkMetaService( $api );
+        $service->queue( array( 1 ), 7, array( 'title', 'description' ), 'empty' );
+        Functions\when( 'current_user_can' )->justReturn( false );
+
+        $running = $service->queue( array( 1 ), 8, array( 'title', 'description' ), 'empty' );
+        $missing = $service->queue( array( 98 ), 8, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 'no_valid_posts', $running->get_error_code() );
+        $this->assertSame( $missing->get_error_message(), $running->get_error_message() );
+    }
+
+    /**
      * A post whose titles and descriptions job still runs is counted as in progress, not as skipped.
      *
      * @since 1.0.0

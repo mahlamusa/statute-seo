@@ -143,6 +143,20 @@ class ImageAltService {
     }
 
     /**
+     * Whether the current user may start an alt text run.
+     *
+     * The check of the Media Library bulk action and the AI agent ability.
+     * Each image is checked again with `edit_post` when the run is queued.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the user can upload files.
+     */
+    public static function can_run(): bool {
+        return current_user_can( 'upload_files' );
+    }
+
+    /**
      * Whether an attachment already has alt text.
      *
      * @since 1.0.0

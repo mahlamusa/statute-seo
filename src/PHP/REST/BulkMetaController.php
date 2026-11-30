@@ -15,7 +15,6 @@ use StatuteSeo\BulkMeta\BulkMetaService;
 use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\BulkMeta\SuggestionRecheck;
 use StatuteSeo\Cloud\CloudErrorMapper;
-use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\TrackedPostTypes;
 use WP_REST_Request;
@@ -199,6 +198,9 @@ class BulkMetaController {
     /**
      * Queue a run and start tracking its progress for the current user.
      *
+     * Goes through {@see BulkMetaService::start()}, the same path as the AI
+     * agent ability.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with post_ids, fields and mode.
@@ -207,7 +209,7 @@ class BulkMetaController {
      */
     public function queue( WP_REST_Request $request ): WP_REST_Response {
         $user_id = get_current_user_id();
-        $result  = ( new BulkMetaService() )->queue(
+        $result  = ( new BulkMetaService() )->start(
             array_map( 'intval', (array) $request->get_param( 'post_ids' ) ),
             $user_id,
             (array) $request->get_param( 'fields' ),
@@ -216,8 +218,6 @@ class BulkMetaController {
         if ( is_wp_error( $result ) ) {
             return CloudErrorMapper::to_rest_response( $result );
         }
-
-        ( new BulkProgress() )->start( $user_id, $result['receipt'], BulkProgress::KIND_META );
 
         return new WP_REST_Response(
             array(
