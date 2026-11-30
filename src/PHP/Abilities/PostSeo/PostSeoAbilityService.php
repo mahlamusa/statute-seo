@@ -125,7 +125,7 @@ class PostSeoAbilityService {
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $input Ability input; values may be strings when it came from a query string.
+     * @param array<string, mixed> $input Ability input; numbers and flags are also read from their string form.
      *
      * @return array<string, mixed> Output of the find ability.
      */
@@ -267,7 +267,7 @@ class PostSeoAbilityService {
     }
 
     /**
-     * A boolean input, which arrives as a string from a query string.
+     * A boolean input, true for a true boolean or its string form.
      *
      * @since 1.0.0
      *
