@@ -35,9 +35,12 @@ defined( 'ABSPATH' ) || exit;
  *   false or a `WP_Error`. Use the same check as the REST route.
  * - The execute callback receives the input array and returns an
  *   {@see AbilityOutcome} or a `WP_Error` (build it with
- *   {@see Support\AbilityError}). On WordPress before 7.1 a read-only
- *   ability run over the REST route gets its input from the query string,
- *   so integers and booleans arrive as strings: cast them before use.
+ *   {@see Support\AbilityError}).
+ * - {@see AbilityRunner} casts the input to the types of the input schema
+ *   before the permission callback, the guards, the credit guard and the
+ *   execute callback get it, so an integer or boolean sent as a string (a
+ *   query string, or an agent that quotes values) arrives as an integer or
+ *   boolean. Declare a `type` for every property.
  *
  * Optional parts are added with the `with_*`, `for_module` and
  * `spends_credits` methods, each returning a changed copy:

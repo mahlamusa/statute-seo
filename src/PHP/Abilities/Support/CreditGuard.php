@@ -76,8 +76,9 @@ class CreditGuard {
      * @since 1.0.0
      *
      * @param AbilityDefinition    $definition Ability with a credit estimator.
-     * @param array<string, mixed> $input      Validated input. WordPress does not cast it, so `max_credits`
-     *                                         and `dry_run` may arrive as strings or integers.
+     * @param array<string, mixed> $input      Validated input, which the ability runner has cast to the
+     *                                         schema. `max_credits` and `dry_run` are still read the way
+     *                                         WordPress validates them, so a string form is never misread.
      *
      * @return array{estimate: int, max_credits: int, ceiling: int, balance: int|null, dry_run: bool}|WP_Error The decision to go on, or the refusal.
      */
