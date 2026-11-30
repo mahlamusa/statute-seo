@@ -186,19 +186,19 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_titles_descriptions_defaults_and_job(): void {
-        $this->meta->shouldReceive( 'start' )->once()->with( array( 4, 5 ), 3, array( 'title', 'description' ), 'empty' )->andReturn(
-            array(
-                'receipt'     => new BatchReceipt( 'batch-1', array( 4 => 'j4' ), 'queued' ),
-                'queued'      => 1,
-                'skipped'     => 1,
-                'in_progress' => 0,
-                'not_audited' => 0,
-            )
-        );
-        $this->meta->shouldReceive( 'outcomes' )->andReturn(
-            array(
-                4 => 'queued',
-                5 => 'nothing_to_fix',
+        $this->meta->shouldReceive( 'start_with_outcomes' )->once()->with( array( 4, 5 ), 3, array( 'title', 'description' ), 'empty' )->andReturn(
+            $this->ran(
+                array(
+                    'receipt'     => new BatchReceipt( 'batch-1', array( 4 => 'j4' ), 'queued' ),
+                    'queued'      => 1,
+                    'skipped'     => 1,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array(
+                    4 => 'queued',
+                    5 => 'nothing_to_fix',
+                )
             )
         );
 
@@ -234,16 +234,18 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_titles_descriptions_passes_fields_and_mode(): void {
-        $this->meta->shouldReceive( 'start' )->once()->with( array( 4 ), 3, array( 'description' ), 'failing' )->andReturn(
-            array(
-                'receipt'     => new BatchReceipt( 'batch-2', array( 4 => 'j4' ), 'queued' ),
-                'queued'      => 1,
-                'skipped'     => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->meta->shouldReceive( 'start_with_outcomes' )->once()->with( array( 4 ), 3, array( 'description' ), 'failing' )->andReturn(
+            $this->ran(
+                array(
+                    'receipt'     => new BatchReceipt( 'batch-2', array( 4 => 'j4' ), 'queued' ),
+                    'queued'      => 1,
+                    'skipped'     => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array( 4 => 'queued' )
             )
         );
-        $this->meta->shouldReceive( 'outcomes' )->andReturn( array( 4 => 'queued' ) );
 
         $outcome = $this->service()->titles_descriptions(
             array(
@@ -262,20 +264,20 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_defaults_and_job(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 7, 8 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            array(
-                'batch_id'    => 'batch-9',
-                'queued'      => 2,
-                'skipped'     => 0,
-                'too_long'    => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
-            )
-        );
-        $this->optimize->shouldReceive( 'outcomes' )->andReturn(
-            array(
-                7 => 'queued',
-                8 => 'queued',
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 7, 8 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-9',
+                    'queued'      => 2,
+                    'skipped'     => 0,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array(
+                    7 => 'queued',
+                    8 => 'queued',
+                )
             )
         );
 
@@ -298,17 +300,19 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_passes_groups_and_featured_image(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 7 ), 3, array( 'seo_title' ), true )->andReturn(
-            array(
-                'batch_id'    => 'batch-10',
-                'queued'      => 1,
-                'skipped'     => 0,
-                'too_long'    => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 7 ), 3, array( 'seo_title' ), true )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-10',
+                    'queued'      => 1,
+                    'skipped'     => 0,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array( 7 => 'queued' )
             )
         );
-        $this->optimize->shouldReceive( 'outcomes' )->andReturn( array( 7 => 'queued' ) );
 
         $outcome = $this->service()->optimize(
             array(
@@ -327,17 +331,19 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_skips_untracked_and_missing_ids(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            array(
-                'batch_id'    => 'batch-11',
-                'queued'      => 1,
-                'skipped'     => 0,
-                'too_long'    => 0,
-                'in_progress' => 0,
-                'not_audited' => 0,
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-11',
+                    'queued'      => 1,
+                    'skipped'     => 0,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 0,
+                ),
+                array( 7 => 'queued' )
             )
         );
-        $this->optimize->shouldReceive( 'outcomes' )->andReturn( array( 7 => 'queued' ) );
 
         $outcome = $this->service()->optimize( array( 'post_ids' => array( 7, 501, 801, 999 ) ) );
 
@@ -357,21 +363,21 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_names_each_post_once_with_its_reason(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 9, 10, 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            array(
-                'batch_id'    => 'batch-12',
-                'queued'      => 1,
-                'skipped'     => 1,
-                'too_long'    => 0,
-                'in_progress' => 0,
-                'not_audited' => 1,
-            )
-        );
-        $this->optimize->shouldReceive( 'outcomes' )->andReturn(
-            array(
-                7  => 'queued',
-                9  => 'not_editable',
-                10 => 'not_audited',
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 9, 10, 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                array(
+                    'batch_id'    => 'batch-12',
+                    'queued'      => 1,
+                    'skipped'     => 1,
+                    'too_long'    => 0,
+                    'in_progress' => 0,
+                    'not_audited' => 1,
+                ),
+                array(
+                    7  => 'queued',
+                    9  => 'not_editable',
+                    10 => 'not_audited',
+                )
             )
         );
 
@@ -405,10 +411,7 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_of_only_missing_ids_sends_nothing(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array(), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            new WP_Error( 'no_valid_posts', 'Nothing to optimize' )
-        );
-        $this->optimize->shouldReceive( 'outcomes' )->andReturn( array() );
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array(), 3, OptimizeMetrics::group_keys(), false )->andReturn( $this->ran( new WP_Error( 'no_valid_posts', 'Nothing to optimize' ), array() ) );
 
         $outcome = $this->service()->optimize( array( 'post_ids' => array( 501, 999 ) ) );
 
@@ -427,13 +430,13 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_optimize_with_nothing_to_send_lists_the_reasons(): void {
-        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 9, 10 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
-            new WP_Error( 'no_valid_posts', 'Nothing to optimize yet' )
-        );
-        $this->optimize->shouldReceive( 'outcomes' )->andReturn(
-            array(
-                9  => 'not_editable',
-                10 => 'not_audited',
+        $this->optimize->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 9, 10 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            $this->ran(
+                new WP_Error( 'no_valid_posts', 'Nothing to optimize yet' ),
+                array(
+                    9  => 'not_editable',
+                    10 => 'not_audited',
+                )
             )
         );
 
@@ -451,11 +454,13 @@ class AiFixServiceTest extends AbilitiesTestCase {
     public function test_alt_text_sends_images_without_alt(): void {
         $this->alt[501] = 'A cat';
         $this->caps[]   = 'edit_post';
-        $this->alt_text->shouldReceive( 'queue' )->once()->with( array( 500, 502 ), 3, false )->andReturn( $this->alt_result( 2 ) );
-        $this->alt_text->shouldReceive( 'outcomes' )->andReturn(
-            array(
-                500 => 'queued',
-                502 => 'queued',
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 500, 502 ), 3, false )->andReturn(
+            $this->ran(
+                $this->alt_result( 2 ),
+                array(
+                    500 => 'queued',
+                    502 => 'queued',
+                )
             )
         );
 
@@ -488,8 +493,7 @@ class AiFixServiceTest extends AbilitiesTestCase {
      */
     public function test_alt_text_without_work_has_no_job(): void {
         $this->alt[500] = 'A cat';
-        $this->alt_text->shouldReceive( 'queue' )->once()->with( array(), 3, false )->andReturn( $this->alt_result( 0 ) );
-        $this->alt_text->shouldReceive( 'outcomes' )->andReturn( array() );
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->with( array(), 3, false )->andReturn( $this->ran( $this->alt_result( 0 ), array() ) );
 
         $outcome = $this->service()->alt_text( array( 'attachment_ids' => array( 500 ) ) );
 
@@ -510,8 +514,7 @@ class AiFixServiceTest extends AbilitiesTestCase {
                 return 'edit_post' === $cap && 500 === $id;
             }
         );
-        $this->alt_text->shouldReceive( 'queue' )->once()->with( array( 999 ), 3, false )->andReturn( $this->alt_result( 0 ) );
-        $this->alt_text->shouldReceive( 'outcomes' )->andReturn( array( 999 => 'not_editable' ) );
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 999 ), 3, false )->andReturn( $this->ran( $this->alt_result( 0 ), array( 999 => 'not_editable' ) ) );
 
         $output = $this->service()->alt_text( array( 'attachment_ids' => array( 500, 501, 999 ) ) )->output();
 
@@ -526,11 +529,13 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_alt_text_stopped_part_way_is_partial(): void {
-        $this->alt_text->shouldReceive( 'queue' )->once()->andReturn( $this->alt_result( 1, new WP_Error( 'http_error', 'Out of credits', array( 'status' => 402 ) ) ) );
-        $this->alt_text->shouldReceive( 'outcomes' )->andReturn(
-            array(
-                500 => 'queued',
-                502 => 'not_sent',
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->andReturn(
+            $this->ran(
+                $this->alt_result( 1, new WP_Error( 'http_error', 'Out of credits', array( 'status' => 402 ) ) ),
+                array(
+                    500 => 'queued',
+                    502 => 'not_sent',
+                )
             )
         );
 
@@ -553,18 +558,21 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_alt_text_refused_returns_error(): void {
-        $this->alt_text->shouldReceive( 'queue' )->once()->andReturn(
-            $this->alt_result(
-                0,
-                new WP_Error(
-                    'http_error',
-                    'Upgrade',
-                    array(
-                        'status'        => 426,
-                        'code'          => 'plan_upgrade_required',
-                        'required_plan' => 'starter',
+        $this->alt_text->shouldReceive( 'queue_with_outcomes' )->once()->andReturn(
+            $this->ran(
+                $this->alt_result(
+                    0,
+                    new WP_Error(
+                        'http_error',
+                        'Upgrade',
+                        array(
+                            'status'        => 426,
+                            'code'          => 'plan_upgrade_required',
+                            'required_plan' => 'starter',
+                        )
                     )
-                )
+                ),
+                array()
             )
         );
 
@@ -581,27 +589,32 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_cloud_errors_are_mapped(): void {
-        $this->meta->shouldReceive( 'start' )->andReturn(
-            new WP_Error( 'not_connected', 'Connect first' ),
-            new WP_Error(
-                'http_error',
-                'Pay',
-                array(
-                    'status'         => 402,
-                    'credit_balance' => 3,
-                )
+        $this->meta->shouldReceive( 'start_with_outcomes' )->andReturn(
+            $this->ran( new WP_Error( 'not_connected', 'Connect first' ), array() ),
+            $this->ran(
+                new WP_Error(
+                    'http_error',
+                    'Pay',
+                    array(
+                        'status'         => 402,
+                        'credit_balance' => 3,
+                    )
+                ),
+                array()
             ),
-            new WP_Error(
-                'api_error',
-                'Raw cloud text',
-                array(
-                    'status'         => 423,
-                    'code'           => 'site_locked',
-                    'credit_balance' => 9,
-                )
+            $this->ran(
+                new WP_Error(
+                    'api_error',
+                    'Raw cloud text',
+                    array(
+                        'status'         => 423,
+                        'code'           => 'site_locked',
+                        'credit_balance' => 9,
+                    )
+                ),
+                array()
             )
         );
-        $this->meta->shouldReceive( 'outcomes' )->andReturn( array() );
         $service = $this->service( null );
         $input   = array( 'post_ids' => array( 4 ) );
 
@@ -626,11 +639,13 @@ class AiFixServiceTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_titles_descriptions_with_nothing_to_send_lists_the_reasons(): void {
-        $this->meta->shouldReceive( 'start' )->once()->andReturn( new WP_Error( 'no_valid_posts', 'Nothing to generate' ) );
-        $this->meta->shouldReceive( 'outcomes' )->andReturn(
-            array(
-                4 => 'in_progress',
-                5 => 'not_editable',
+        $this->meta->shouldReceive( 'start_with_outcomes' )->once()->andReturn(
+            $this->ran(
+                new WP_Error( 'no_valid_posts', 'Nothing to generate' ),
+                array(
+                    4 => 'in_progress',
+                    5 => 'not_editable',
+                )
             )
         );
 
@@ -642,6 +657,21 @@ class AiFixServiceTest extends AbilitiesTestCase {
         $this->assertSame( array( 'in_progress', 'not_editable' ), array_column( $output['skipped'], 'reason' ) );
         $this->assertSame( 'partial', $outcome->result() );
         $this->assertSame( array(), $this->options, 'No job is recorded.' );
+    }
+
+    /**
+     * What a service returns with the outcome of each item.
+     *
+     * @param array<string, mixed>|WP_Error $result   The result the service returns without outcomes.
+     * @param array<int, string>            $outcomes Outcome by ID.
+     *
+     * @return array{result: array<string, mixed>|WP_Error, outcomes: array<int, string>} Result and outcomes.
+     */
+    private function ran( $result, array $outcomes ): array {
+        return array(
+            'result'   => $result,
+            'outcomes' => $outcomes,
+        );
     }
 
     /**

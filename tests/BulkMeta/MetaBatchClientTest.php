@@ -414,12 +414,13 @@ class MetaBatchClientTest extends TestCase {
         $api->shouldNotReceive( 'post_batch_job' );
 
         $service = new BulkMetaService( $api );
-        $result  = $service->queue( array( 1 ), 7, array( 'title', 'description' ), 'failing' );
+        $run     = $service->queue_with_outcomes( array( 1 ), 7, array( 'title', 'description' ), 'failing' );
+        $result  = $run['result'];
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
         $this->assertStringContainsString( 'the selected Post has no SEO audit yet', $result->get_error_message() );
-        $this->assertSame( array( 1 => 'not_audited' ), $service->outcomes(), 'A run with nothing to send still names each post.' );
+        $this->assertSame( array( 1 => 'not_audited' ), $run['outcomes'], 'A run with nothing to send still names each post.' );
     }
 
     /**
@@ -441,7 +442,8 @@ class MetaBatchClientTest extends TestCase {
         $api->shouldReceive( 'post_batch_job' )->once()->andReturn( $this->batch_response( 'b-1', array( 1 ) ) );
 
         $service = new BulkMetaService( $api );
-        $result  = $service->queue( array( 1, 2, 99 ), 7, array( 'title', 'description' ), 'failing' );
+        $run     = $service->queue_with_outcomes( array( 1, 2, 99 ), 7, array( 'title', 'description' ), 'failing' );
+        $result  = $run['result'];
 
         $this->assertSame( 1, $result['queued'] );
         $this->assertSame( 1, $result['not_audited'] );
@@ -453,7 +455,7 @@ class MetaBatchClientTest extends TestCase {
                 2  => 'not_audited',
                 99 => 'not_editable',
             ),
-            $service->outcomes()
+            $run['outcomes']
         );
     }
 
@@ -481,7 +483,8 @@ class MetaBatchClientTest extends TestCase {
         $api->shouldReceive( 'post_batch_job' )->once()->andReturn( $this->batch_response( 'b-1', array( 3 ) ) );
 
         $service = new BulkMetaService( $api );
-        $result  = $service->queue( array( 1, 2, 3, 99 ), 7, array( 'title', 'description' ), 'empty' );
+        $run     = $service->queue_with_outcomes( array( 1, 2, 3, 99 ), 7, array( 'title', 'description' ), 'empty' );
+        $result  = $run['result'];
 
         $this->assertSame( 1, $result['in_progress'] );
         $this->assertSame( 2, $result['skipped'] );
@@ -492,7 +495,7 @@ class MetaBatchClientTest extends TestCase {
                 3  => 'queued',
                 99 => 'not_editable',
             ),
-            $service->outcomes()
+            $run['outcomes']
         );
     }
 

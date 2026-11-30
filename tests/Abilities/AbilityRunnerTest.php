@@ -481,6 +481,36 @@ class AbilityRunnerTest extends AbilitiesTestCase {
     }
 
     /**
+     * A paid job ability logs its estimate only when it started a job, since a run that sent nothing can charge nothing.
+     *
+     * @return void
+     */
+    public function test_paid_job_run_without_a_job_logs_no_estimate(): void {
+        $estimator = static function (): int {
+            return 20;
+        };
+        $resolver  = static function (): array {
+            return array( 'status' => 'queued' );
+        };
+        $idle      = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array( 'job_id' => null ) )->partial() )
+            ->spends_credits( $estimator, '' )
+            ->with_job_type( 'fixture', $resolver );
+
+        $this->runner()->run( $idle, array( 'max_credits' => 30 ) );
+
+        $this->assertSame( 'partial', $this->db->rows[1]['result'] );
+        $this->assertNull( $this->db->rows[1]['credit_estimate'] );
+
+        $started = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array() )->with_job_id( 'job-1' ) )
+            ->spends_credits( $estimator, '' )
+            ->with_job_type( 'fixture', $resolver );
+
+        $this->runner()->run( $started, array( 'max_credits' => 30 ) );
+
+        $this->assertSame( 20, $this->db->rows[2]['credit_estimate'] );
+    }
+
+    /**
      * The permission check gets the input as an array and answers a boolean or an error.
      *
      * @return void

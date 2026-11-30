@@ -88,7 +88,12 @@ class BulkMetaServiceStartTest extends TestCase {
             'not_audited' => 0,
         );
         $service = Mockery::mock( BulkMetaService::class )->makePartial();
-        $service->shouldReceive( 'queue' )->once()->with( array( 4 ), 3, array( 'title' ), 'empty' )->andReturn( $result );
+        $service->shouldReceive( 'queue_with_outcomes' )->once()->with( array( 4 ), 3, array( 'title' ), 'empty' )->andReturn(
+            array(
+                'result'   => $result,
+                'outcomes' => array( 4 => 'queued' ),
+            )
+        );
 
         $this->assertSame( $result, $service->start( array( 4 ), 3, array( 'title' ), 'empty' ) );
 
@@ -105,7 +110,12 @@ class BulkMetaServiceStartTest extends TestCase {
     public function test_refused_run_is_not_tracked(): void {
         $error   = new WP_Error( 'no_valid_posts', 'Nothing to generate' );
         $service = Mockery::mock( BulkMetaService::class )->makePartial();
-        $service->shouldReceive( 'queue' )->once()->andReturn( $error );
+        $service->shouldReceive( 'queue_with_outcomes' )->once()->andReturn(
+            array(
+                'result'   => $error,
+                'outcomes' => array( 4 => 'nothing_to_fix' ),
+            )
+        );
 
         $this->assertSame( $error, $service->start( array( 4 ), 3, array( 'title' ), 'empty' ) );
         $this->assertSame( array(), $this->transients );

@@ -117,15 +117,6 @@ class ImageAltService {
     private ?float $deadline = null;
 
     /**
-     * Outcome of each image of the last run, by attachment ID.
-     *
-     * @since 1.0.0
-     *
-     * @var array<int, string>
-     */
-    private array $outcomes = array();
-
-    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -181,8 +172,7 @@ class ImageAltService {
     /**
      * Queue alt text jobs for the picked images.
      *
-     * The counts are what the Media Library reports; {@see self::outcomes()}
-     * then names the outcome of each image.
+     * The counts are what the Media Library reports.
      *
      * @since 1.0.0
      *
@@ -194,6 +184,28 @@ class ImageAltService {
      *         (in_progress: an alt text job is still running for the image) and the cloud error that stopped the run, if any.
      */
     public function queue( array $attachment_ids, int $user_id, bool $update_content ): array {
+        return $this->queue_with_outcomes( $attachment_ids, $user_id, $update_content )['result'];
+    }
+
+    /**
+     * Queue alt text jobs as {@see self::queue()} does, and name the outcome of each image.
+     *
+     * The outcome of an image is `queued`, or why it was not: `not_editable`
+     * (missing, not a Media Library item or not editable by the user),
+     * `unsupported`, `has_alt`, `in_progress`, `failed` (the cloud did not
+     * take it), `out_of_time` or `not_sent` (a cloud error stopped the run
+     * first). Images past the run limit are not named.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $attachment_ids Picked attachment IDs.
+     * @param int   $user_id        User who started the run.
+     * @param bool  $update_content Also fill the missing alt text of the image in posts that use it.
+     *
+     * @return array{result: array{queued: int, has_alt: int, in_progress: int, unsupported: int, over_limit: int, failed: int, out_of_time: int, error: WP_Error|null}, outcomes: array<int, string>}
+     *         What {@see self::queue()} returns, and the outcome by attachment ID in the order the images were named.
+     */
+    public function queue_with_outcomes( array $attachment_ids, int $user_id, bool $update_content ): array {
         $ids    = array_values( array_unique( array_filter( array_map( 'absint', $attachment_ids ) ) ) );
         $result = array(
             'queued'      => 0,
@@ -207,39 +219,39 @@ class ImageAltService {
         );
         $ids    = array_slice( $ids, 0, self::MAX_PER_RUN );
 
-        $this->outcomes = array();
-        $public         = array();
-        $private        = array();
+        $outcomes = array();
+        $public   = array();
+        $private  = array();
         foreach ( $ids as $id ) {
             // A missing ID reads like one the user cannot edit, so the outcome never tells whether it exists.
             if ( 'attachment' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
                 ++$result['unsupported'];
-                $this->outcomes[ $id ] = 'not_editable';
+                $outcomes[ $id ] = 'not_editable';
                 continue;
             }
             if ( ! wp_attachment_is_image( $id ) ) {
                 ++$result['unsupported'];
-                $this->outcomes[ $id ] = 'unsupported';
+                $outcomes[ $id ] = 'unsupported';
                 continue;
             }
             if ( self::has_alt( $id ) ) {
                 ++$result['has_alt'];
-                $this->outcomes[ $id ] = 'has_alt';
+                $outcomes[ $id ] = 'has_alt';
                 continue;
             }
             if ( null !== LatestPostJob::in_flight( $id, ImageAltHandler::TYPE ) ) {
                 ++$result['in_progress'];
-                $this->outcomes[ $id ] = 'in_progress';
+                $outcomes[ $id ] = 'in_progress';
                 continue;
             }
             $item = $this->builder->build( $id );
             if ( null === $item ) {
                 ++$result['unsupported'];
-                $this->outcomes[ $id ] = 'unsupported';
+                $outcomes[ $id ] = 'unsupported';
                 continue;
             }
             // Until its batch is sent; an image left when a cloud error stops the run keeps it.
-            $this->outcomes[ $id ] = 'not_sent';
+            $outcomes[ $id ] = 'not_sent';
             if ( $item['public'] ) {
                 $public[] = $item;
             } else {
@@ -252,27 +264,13 @@ class ImageAltService {
             'update_content' => $update_content,
         );
         $this->deadline = null;
-        $this->send( $public, false, $job, $result );
-        $this->send( $private, true, $job, $result );
+        $this->send( $public, false, $job, $result, $outcomes );
+        $this->send( $private, true, $job, $result, $outcomes );
 
-        return $result;
-    }
-
-    /**
-     * Outcome of each image of the last run, by attachment ID.
-     *
-     * `queued`, or why the image was not: `not_editable` (missing, not a
-     * Media Library item or not editable by the user), `unsupported`,
-     * `has_alt`, `in_progress`, `failed` (the cloud did not take it),
-     * `out_of_time` or `not_sent` (a cloud error stopped the run first).
-     * Images past the run limit are not listed.
-     *
-     * @since 1.0.0
-     *
-     * @return array<int, string> Outcome by attachment ID, in the order the images were named.
-     */
-    public function outcomes(): array {
-        return $this->outcomes;
+        return array(
+            'result'   => $result,
+            'outcomes' => $outcomes,
+        );
     }
 
     /**
@@ -280,14 +278,15 @@ class ImageAltService {
      *
      * @since 1.0.0
      *
-     * @param array<int, array<string, mixed>> $items   Image items.
-     * @param string                           $outcome Outcome.
+     * @param array<int, array<string, mixed>> $items    Image items.
+     * @param string                           $outcome  Outcome.
+     * @param array<int, string>               $outcomes Outcome by attachment ID, updated in place.
      *
      * @return void
      */
-    private function record( array $items, string $outcome ): void {
+    private static function record( array $items, string $outcome, array &$outcomes ): void {
         foreach ( $items as $item ) {
-            $this->outcomes[ (int) $item['attachment_id'] ] = $outcome;
+            $outcomes[ (int) $item['attachment_id'] ] = $outcome;
         }
     }
 
@@ -299,16 +298,17 @@ class ImageAltService {
      * @param array<int, array<string, mixed>> $items   Image items.
      * @param bool                             $as_data Send the images as data.
      * @param array<string, mixed>             $job     Extra pending-job fields.
-     * @param array<string, mixed>             $result  Run outcome, updated in place.
+     * @param array<string, mixed>             $result   Run outcome, updated in place.
+     * @param array<int, string>               $outcomes Outcome by attachment ID, updated in place.
      *
      * @return void
      */
-    private function send( array $items, bool $as_data, array $job, array &$result ): void {
+    private function send( array $items, bool $as_data, array $job, array &$result, array &$outcomes ): void {
         foreach ( ImageAltBatcher::split( $items, $as_data ) as $batch ) {
             if ( null !== $result['error'] ) {
                 return;
             }
-            $this->send_batch( $batch, $as_data, $job, $result );
+            $this->send_batch( $batch, $as_data, $job, $result, $outcomes );
         }
     }
 
@@ -323,16 +323,17 @@ class ImageAltService {
      * @param array<int, array<string, mixed>> $batch   Image items.
      * @param bool                             $as_data Send the images as data.
      * @param array<string, mixed>             $job     Extra pending-job fields.
-     * @param array<string, mixed>             $result  Run outcome, updated in place.
+     * @param array<string, mixed>             $result   Run outcome, updated in place.
+     * @param array<int, string>               $outcomes Outcome by attachment ID, updated in place.
      *
      * @return void
      */
-    private function send_batch( array $batch, bool $as_data, array $job, array &$result ): void {
+    private function send_batch( array $batch, bool $as_data, array $job, array &$result, array &$outcomes ): void {
         if ( null === $this->deadline ) {
             $this->deadline = microtime( true ) + $this->time_budget;
         } elseif ( microtime( true ) >= $this->deadline ) {
             $result['out_of_time'] += count( $batch );
-            $this->record( $batch, 'out_of_time' );
+            self::record( $batch, 'out_of_time', $outcomes );
             return;
         }
 
@@ -343,7 +344,7 @@ class ImageAltService {
             $body = ImageAltRequestBuilder::body( $item, $as_data, $language );
             if ( null === $body ) {
                 ++$result['failed'];
-                $this->record( array( $item ), 'failed' );
+                self::record( array( $item ), 'failed', $outcomes );
                 continue;
             }
             $bodies[]   = $body;
@@ -363,7 +364,7 @@ class ImageAltService {
             $result['queued'] += count( $jobs );
             $result['failed'] += $sent - count( $jobs );
             foreach ( $batch as $item ) {
-                $this->outcomes[ (int) $item['attachment_id'] ] = isset( $jobs[ (int) $item['attachment_id'] ] ) ? 'queued' : 'failed';
+                $outcomes[ (int) $item['attachment_id'] ] = isset( $jobs[ (int) $item['attachment_id'] ] ) ? 'queued' : 'failed';
             }
             return;
         }
@@ -375,19 +376,19 @@ class ImageAltService {
         if ( 413 === $status || ( 422 === $status && in_array( $code, self::SPLIT_CODES, true ) ) ) {
             if ( count( $batch ) < 2 ) {
                 ++$result['failed'];
-                $this->record( $batch, 'failed' );
+                self::record( $batch, 'failed', $outcomes );
                 return;
             }
             $half = (int) ceil( count( $batch ) / 2 );
-            $this->send_batch( array_slice( $batch, 0, $half ), $as_data, $job, $result );
+            $this->send_batch( array_slice( $batch, 0, $half ), $as_data, $job, $result, $outcomes );
             if ( null === $result['error'] ) {
-                $this->send_batch( array_slice( $batch, $half ), $as_data, $job, $result );
+                $this->send_batch( array_slice( $batch, $half ), $as_data, $job, $result, $outcomes );
             }
             return;
         }
 
         if ( ! $as_data && 422 === $status && 'unsafe_image_url' === $code ) {
-            $this->send( $batch, true, $job, $result );
+            $this->send( $batch, true, $job, $result, $outcomes );
             return;
         }
 

@@ -83,15 +83,6 @@ class BulkMetaService {
     private BulkMetaSelector $selector;
 
     /**
-     * Outcome of each post of the last run, by post ID.
-     *
-     * @since 1.0.0
-     *
-     * @var array<int, string>
-     */
-    private array $outcomes = array();
-
-    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -122,18 +113,41 @@ class BulkMetaService {
      *         and counts as described on {@see self::queue()}, or error.
      */
     public function start( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
-        $result = $this->queue( $post_ids, $user_id, $fields, $mode );
-        if ( ! is_wp_error( $result ) ) {
-            ( new BulkProgress() )->start( $user_id, $result['receipt'], BulkProgress::KIND_META );
+        return $this->start_with_outcomes( $post_ids, $user_id, $fields, $mode )['result'];
+    }
+
+    /**
+     * Start a batch as {@see self::start()} does, and name the outcome of each post.
+     *
+     * The outcome of a post is `queued`, or why it was not: `not_editable`
+     * (missing, of a post type Statute SEO does not track or not editable by
+     * the user), `nothing_to_fix` (nothing to fill, no text or password
+     * protected), `in_progress`, `not_audited` (no stored audit yet, so its
+     * filled-in fields were not checked; an audit was queued) or `failed`
+     * (the cloud took no job for it). A run refused before the posts were
+     * read names none.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]    $post_ids Candidate post IDs.
+     * @param int      $user_id  User the batch runs for.
+     * @param string[] $fields   Field keys to fill.
+     * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
+     *
+     * @return array{result: array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error, outcomes: array<int, string>}
+     *         What {@see self::start()} returns, and the outcome by post ID in the order the posts were named.
+     */
+    public function start_with_outcomes( array $post_ids, int $user_id, array $fields, string $mode ): array {
+        $run = $this->queue_with_outcomes( $post_ids, $user_id, $fields, $mode );
+        if ( ! is_wp_error( $run['result'] ) ) {
+            ( new BulkProgress() )->start( $user_id, $run['result']['receipt'], BulkProgress::KIND_META );
         }
 
-        return $result;
+        return $run;
     }
 
     /**
      * Queue a batch for the posts that need any of the chosen fields.
-     *
-     * {@see self::outcomes()} then names the outcome of each post.
      *
      * @since 1.0.0
      *
@@ -148,15 +162,31 @@ class BulkMetaService {
      *         checked and a background audit was queued), or error.
      */
     public function queue( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
-        $this->outcomes = array();
-        $fields         = BulkMetaFields::sanitize( $fields );
+        return $this->queue_with_outcomes( $post_ids, $user_id, $fields, $mode )['result'];
+    }
+
+    /**
+     * Queue a batch as {@see self::queue()} does, and name the outcome of each post.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]    $post_ids Candidate post IDs.
+     * @param int      $user_id  User the batch runs for.
+     * @param string[] $fields   Field keys to fill.
+     * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
+     *
+     * @return array{result: array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error, outcomes: array<int, string>}
+     *         What {@see self::queue()} returns, and the outcomes described on {@see self::start_with_outcomes()}.
+     */
+    public function queue_with_outcomes( array $post_ids, int $user_id, array $fields, string $mode ): array {
+        $fields = BulkMetaFields::sanitize( $fields );
         if ( empty( $fields ) ) {
-            return new WP_Error( 'no_fields', __( 'Choose the SEO title, the meta description or both.', 'statute-seo' ), array( 'status' => 400 ) );
+            return self::refused( new WP_Error( 'no_fields', __( 'Choose the SEO title, the meta description or both.', 'statute-seo' ), array( 'status' => 400 ) ) );
         }
 
         $api_client = $this->api_client ?? Plugin::get_instance()->get_cloud_api();
         if ( $api_client->is_cloud_unreachable() ) {
-            return ApiClient::unreachable_error();
+            return self::refused( ApiClient::unreachable_error() );
         }
 
         $lock_name = self::LOCK_PREFIX . md5( (string) wp_json_encode( array( $user_id, self::selection( $post_ids ), $fields, $mode ) ) );
@@ -164,14 +194,16 @@ class BulkMetaService {
         if ( null === $lock ) {
             $count = count( self::selection( $post_ids ) );
 
-            return new WP_Error(
-                'bulk_meta_busy',
-                sprintf(
-                    /* translators: %s: post type label of the selected items, such as Post or Articles. */
-                    _n( 'This %s is already being queued. Wait a moment, then check the progress or the review list.', 'These %s are already being queued. Wait a moment, then check the progress or the review list.', $count, 'statute-seo' ),
-                    self::selection_label( $post_ids )
-                ),
-                array( 'status' => 409 )
+            return self::refused(
+                new WP_Error(
+                    'bulk_meta_busy',
+                    sprintf(
+                        /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                        _n( 'This %s is already being queued. Wait a moment, then check the progress or the review list.', 'These %s are already being queued. Wait a moment, then check the progress or the review list.', $count, 'statute-seo' ),
+                        self::selection_label( $post_ids )
+                    ),
+                    array( 'status' => 409 )
+                )
             );
         }
 
@@ -193,10 +225,10 @@ class BulkMetaService {
      * @param string[]  $fields     Sanitized field keys to fill.
      * @param string    $mode       Selection mode.
      *
-     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error Receipt
-     *         and counts as described on {@see self::queue()}, or error.
+     * @return array{result: array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error, outcomes: array<int, string>}
+     *         Receipt and counts as described on {@see self::queue()}, or error, and the outcome by post ID.
      */
-    private function queue_selection( ApiClient $api_client, array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
+    private function queue_selection( ApiClient $api_client, array $post_ids, int $user_id, array $fields, string $mode ): array {
         $builder = new BulkMetaRequestBuilder();
         $posts   = array();
         $needed  = array();
@@ -211,98 +243,120 @@ class BulkMetaService {
 
         $candidates  = array_unique( array_map( 'intval', $post_ids ) );
         $in_progress = 0;
+        $outcomes    = array();
         foreach ( $candidates as $post_id ) {
             if ( isset( $needed[ $post_id ] ) ) {
                 // Until the cloud answers; a post it does not take a job for stays failed.
-                $this->outcomes[ $post_id ] = 'failed';
+                $outcomes[ $post_id ] = 'failed';
             } elseif ( current_user_can( 'edit_post', $post_id ) && $this->selector->in_flight( $post_id ) ) {
                 // A post the user cannot edit is skipped, as in the selector, even while its job runs.
                 ++$in_progress;
-                $this->outcomes[ $post_id ] = 'in_progress';
+                $outcomes[ $post_id ] = 'in_progress';
             } elseif ( in_array( $post_id, $this->selector->not_audited(), true ) ) {
-                $this->outcomes[ $post_id ] = 'not_audited';
+                $outcomes[ $post_id ] = 'not_audited';
             } else {
                 // A missing or untracked ID reads like one the user cannot edit, so the outcome never tells whether it exists.
-                $this->outcomes[ $post_id ] = $this->selector->selectable( $post_id ) ? 'nothing_to_fix' : 'not_editable';
+                $outcomes[ $post_id ] = $this->selector->selectable( $post_id ) ? 'nothing_to_fix' : 'not_editable';
             }
         }
 
         $not_audited = count( $this->selector->not_audited() );
 
         if ( empty( $posts ) ) {
-            $count = count( $candidates );
-            $label = self::selection_label( $candidates );
-            if ( $not_audited > 0 ) {
-                return new WP_Error(
-                    'no_valid_posts',
-                    sprintf(
-                        /* translators: %s: post type label of the selected items, such as Post or Articles. */
-                        _n( 'Nothing to generate yet: the selected %s has no SEO audit yet. An audit is now running for it in the background; try again in a few minutes.', 'Nothing to generate yet: the selected %s have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', $count, 'statute-seo' ),
-                        $label
-                    ),
-                    array( 'status' => 400 )
-                );
-            }
-            if ( $in_progress > 0 ) {
-                return new WP_Error(
-                    'no_valid_posts',
-                    sprintf(
-                        /* translators: %s: post type label of the selected items, such as Post or Articles. */
-                        _n( 'Nothing to generate: the selected %s already has its title and description being written, or already has the chosen fields.', 'Nothing to generate: the selected %s already have titles and descriptions being written, or already have the chosen fields.', $count, 'statute-seo' ),
-                        $label
-                    ),
-                    array( 'status' => 400 )
-                );
-            }
-            return new WP_Error(
-                'no_valid_posts',
-                sprintf(
-                    /* translators: %s: post type label of the selected items, such as Post or Articles. */
-                    _n( 'Nothing to generate: the selected %s already has the chosen fields, has no text to work from, or is password protected.', 'Nothing to generate: the selected %s already have the chosen fields, have no text to work from, or are password protected.', $count, 'statute-seo' ),
-                    $label
-                ),
-                array( 'status' => 400 )
+            return array(
+                'result'   => self::nothing_to_queue( $candidates, $not_audited, $in_progress ),
+                'outcomes' => $outcomes,
             );
         }
 
         $receipt = ( new MetaBatchClient( $api_client ) )->submit( $posts, $needed, $user_id );
         if ( is_wp_error( $receipt ) ) {
-            return $receipt;
+            return array(
+                'result'   => $receipt,
+                'outcomes' => $outcomes,
+            );
         }
 
         foreach ( array_keys( $receipt->jobs ) as $queued_id ) {
-            $this->outcomes[ (int) $queued_id ] = 'queued';
+            $outcomes[ (int) $queued_id ] = 'queued';
         }
 
         $queued = count( $receipt->jobs );
         // A post queued for its empty fields is counted as queued, not as waiting for its audit.
         $waiting = count( array_diff( $this->selector->not_audited(), array_keys( $receipt->jobs ) ) );
         return array(
-            'receipt'     => $receipt,
-            'queued'      => $queued,
-            'skipped'     => max( 0, count( $candidates ) - $queued - $in_progress - $waiting ),
-            'in_progress' => $in_progress,
-            'not_audited' => $not_audited,
+            'result'   => array(
+                'receipt'     => $receipt,
+                'queued'      => $queued,
+                'skipped'     => max( 0, count( $candidates ) - $queued - $in_progress - $waiting ),
+                'in_progress' => $in_progress,
+                'not_audited' => $not_audited,
+            ),
+            'outcomes' => $outcomes,
         );
     }
 
     /**
-     * Outcome of each post of the last run, by post ID.
-     *
-     * `queued`, or why the post was not: `not_editable` (missing, of a post
-     * type Statute SEO does not track or not editable by the user),
-     * `nothing_to_fix` (nothing to fill, no text or password protected),
-     * `in_progress`, `not_audited` (no stored audit yet, so its filled-in
-     * fields were not checked; an audit was queued) or `failed` (the cloud
-     * took no job for it). A run refused before the posts were read lists
-     * none.
+     * The refusal of a run with no post to send, saying why.
      *
      * @since 1.0.0
      *
-     * @return array<int, string> Outcome by post ID, in the order the posts were named.
+     * @param int[] $candidates  Candidate post IDs, without duplicates.
+     * @param int   $not_audited Posts with no stored audit yet.
+     * @param int   $in_progress Posts whose titles and descriptions are already being written.
+     *
+     * @return WP_Error `no_valid_posts`.
      */
-    public function outcomes(): array {
-        return $this->outcomes;
+    private static function nothing_to_queue( array $candidates, int $not_audited, int $in_progress ): WP_Error {
+        $count = count( $candidates );
+        $label = self::selection_label( $candidates );
+        if ( $not_audited > 0 ) {
+            return new WP_Error(
+                'no_valid_posts',
+                sprintf(
+                    /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                    _n( 'Nothing to generate yet: the selected %s has no SEO audit yet. An audit is now running for it in the background; try again in a few minutes.', 'Nothing to generate yet: the selected %s have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', $count, 'statute-seo' ),
+                    $label
+                ),
+                array( 'status' => 400 )
+            );
+        }
+        if ( $in_progress > 0 ) {
+            return new WP_Error(
+                'no_valid_posts',
+                sprintf(
+                    /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                    _n( 'Nothing to generate: the selected %s already has its title and description being written, or already has the chosen fields.', 'Nothing to generate: the selected %s already have titles and descriptions being written, or already have the chosen fields.', $count, 'statute-seo' ),
+                    $label
+                ),
+                array( 'status' => 400 )
+            );
+        }
+        return new WP_Error(
+            'no_valid_posts',
+            sprintf(
+                /* translators: %s: post type label of the selected items, such as Post or Articles. */
+                _n( 'Nothing to generate: the selected %s already has the chosen fields, has no text to work from, or is password protected.', 'Nothing to generate: the selected %s already have the chosen fields, have no text to work from, or are password protected.', $count, 'statute-seo' ),
+                $label
+            ),
+            array( 'status' => 400 )
+        );
+    }
+
+    /**
+     * A run refused before the posts were read, so it names no outcome.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Refusal.
+     *
+     * @return array{result: WP_Error, outcomes: array<int, string>} The refusal and no outcomes.
+     */
+    private static function refused( WP_Error $error ): array {
+        return array(
+            'result'   => $error,
+            'outcomes' => array(),
+        );
     }
 
     /**

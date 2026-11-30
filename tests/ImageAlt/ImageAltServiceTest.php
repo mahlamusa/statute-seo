@@ -118,7 +118,8 @@ class ImageAltServiceTest extends TestCase {
             )
         );
 
-        $result = $service->queue( array( 1, 2, 3, 3 ), 5, true );
+        $run    = $service->queue_with_outcomes( array( 1, 2, 3, 3 ), 5, true );
+        $result = $run['result'];
 
         $this->assertSame(
             array(
@@ -140,7 +141,7 @@ class ImageAltServiceTest extends TestCase {
                 2 => 'has_alt',
                 3 => 'queued',
             ),
-            $service->outcomes()
+            $run['outcomes']
         );
         $this->assertSame( array( 1, 3 ), array_column( $this->sent[0], 'attachment_id' ) );
         $this->assertSame( 'https://example.com/1.jpg', $this->sent[0][0]['image_url'] );
@@ -314,11 +315,12 @@ class ImageAltServiceTest extends TestCase {
         };
 
         $service = $this->service( array( 1 ), true, $respond );
-        $result  = $service->queue( array( 1 ), 5, false );
+        $run     = $service->queue_with_outcomes( array( 1 ), 5, false );
+        $result  = $run['result'];
 
         $this->assertSame( 0, $result['queued'] );
         $this->assertSame( $error, $result['error'] );
-        $this->assertSame( array( 1 => 'not_sent' ), $service->outcomes() );
+        $this->assertSame( array( 1 => 'not_sent' ), $run['outcomes'] );
     }
 
     /**
@@ -334,7 +336,8 @@ class ImageAltServiceTest extends TestCase {
         $client->shouldNotReceive( 'queue' );
 
         $service = new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 );
-        $result  = $service->queue( array( 1, 2 ), 5, false );
+        $run     = $service->queue_with_outcomes( array( 1, 2 ), 5, false );
+        $result  = $run['result'];
 
         $this->assertSame( 2, $result['unsupported'] );
         $this->assertSame( 0, $result['queued'] );
@@ -343,7 +346,7 @@ class ImageAltServiceTest extends TestCase {
                 1 => 'not_editable',
                 2 => 'not_editable',
             ),
-            $service->outcomes()
+            $run['outcomes']
         );
     }
 
@@ -371,7 +374,8 @@ class ImageAltServiceTest extends TestCase {
         $client->shouldNotReceive( 'queue' );
 
         $service = new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 );
-        $result  = $service->queue( array( 1, 2, 3 ), 5, false );
+        $run     = $service->queue_with_outcomes( array( 1, 2, 3 ), 5, false );
+        $result  = $run['result'];
 
         $this->assertSame( 3, $result['unsupported'] );
         $this->assertSame( 0, $result['queued'] );
@@ -381,7 +385,7 @@ class ImageAltServiceTest extends TestCase {
                 2 => 'not_editable',
                 3 => 'not_editable',
             ),
-            $service->outcomes()
+            $run['outcomes']
         );
     }
 
@@ -414,7 +418,8 @@ class ImageAltServiceTest extends TestCase {
     public function test_stops_starting_batches_when_out_of_time(): void {
         $ids     = range( 1, 25 );
         $service = $this->service( $ids, true, array( $this, 'accept' ), null, 0.0 );
-        $result  = $service->queue( $ids, 5, false );
+        $run     = $service->queue_with_outcomes( $ids, 5, false );
+        $result  = $run['result'];
 
         $this->assertSame( 20, $result['queued'], 'The first batch always goes.' );
         $this->assertSame( 5, $result['out_of_time'] );
@@ -423,7 +428,7 @@ class ImageAltServiceTest extends TestCase {
                 'queued'      => 20,
                 'out_of_time' => 5,
             ),
-            array_count_values( $service->outcomes() )
+            array_count_values( $run['outcomes'] )
         );
         $this->assertCount( 1, $this->sent );
         $this->assertNull( $result['error'] );

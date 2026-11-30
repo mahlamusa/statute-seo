@@ -230,7 +230,9 @@ class AbilityRunner {
     /**
      * Record a run in the agent log.
      *
-     * A failed run records no credit estimate, as it records no credits.
+     * A failed run records no credit estimate, as it records no credits; nor
+     * does a run of a job ability that started no job, as it sent nothing to
+     * charge for.
      *
      * @since 1.0.0
      *
@@ -242,6 +244,7 @@ class AbilityRunner {
      */
     private function record( AbilityDefinition $definition, $outcome, ?int $estimate ): void {
         $failed = $outcome instanceof WP_Error;
+        $no_job = ! $failed && '' === $outcome->job_id() && array() !== $definition->job_resolvers();
 
         $this->log->record(
             array(
@@ -250,7 +253,7 @@ class AbilityRunner {
                 'object_type'     => $definition->object_type(),
                 'object_ids'      => $failed ? array() : $outcome->object_ids(),
                 'credits'         => $failed ? 0 : $outcome->credits(),
-                'credit_estimate' => $failed ? null : $estimate,
+                'credit_estimate' => $failed || $no_job ? null : $estimate,
                 'result'          => $failed ? 'error' : $outcome->result(),
                 'error_code'      => $failed ? (string) $outcome->get_error_code() : '',
                 'job_id'          => $failed ? '' : $outcome->job_id(),

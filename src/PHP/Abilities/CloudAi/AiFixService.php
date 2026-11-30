@@ -120,14 +120,15 @@ class AiFixService {
         $post_ids = AiFixEstimates::ids( $input['post_ids'] ?? array() );
 
         // The service sanitizes the fields; the input schema already limits the mode to its values.
-        $result = $this->meta->start( $post_ids, $user_id, (array) ( $input['fields'] ?? BulkMetaFields::keys() ), (string) ( $input['mode'] ?? BulkMetaFields::MODE_EMPTY ) );
+        $run    = $this->meta->start_with_outcomes( $post_ids, $user_id, (array) ( $input['fields'] ?? BulkMetaFields::keys() ), (string) ( $input['mode'] ?? BulkMetaFields::MODE_EMPTY ) );
+        $result = $run['result'];
         if ( is_wp_error( $result ) ) {
-            return $this->refusal( $result, $post_ids, $this->meta->outcomes() );
+            return $this->refusal( $result, $post_ids, $run['outcomes'] );
         }
 
         $job_id = $this->jobs->create( AiFixJobStatus::META, $result['receipt']->batch_id, $user_id );
 
-        $items = $this->items( $post_ids, $this->meta->outcomes(), 'post_id' );
+        $items = $this->items( $post_ids, $run['outcomes'], 'post_id' );
 
         return $this->outcome( $job_id, $items, $post_ids, count( $items['queued'] ) < count( $post_ids ) );
     }
@@ -162,14 +163,15 @@ class AiFixService {
             )
         );
 
-        $result = $this->optimize->queue( $tracked, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
+        $run    = $this->optimize->queue_with_outcomes( $tracked, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
+        $result = $run['result'];
         if ( is_wp_error( $result ) ) {
-            return $this->refusal( $result, $post_ids, $this->optimize->outcomes() );
+            return $this->refusal( $result, $post_ids, $run['outcomes'] );
         }
 
         $job_id = $this->jobs->create( AiFixJobStatus::OPTIMIZE, $result['batch_id'], $user_id );
 
-        $items = $this->items( $post_ids, $this->optimize->outcomes(), 'post_id' );
+        $items = $this->items( $post_ids, $run['outcomes'], 'post_id' );
 
         return $this->outcome( $job_id, $items, $post_ids, count( $items['queued'] ) < count( $post_ids ) );
     }
@@ -198,13 +200,14 @@ class AiFixService {
         $ids     = AiFixEstimates::ids( $input['attachment_ids'] ?? array() );
         $missing = AiFixEstimates::without_alt( $ids );
 
-        $result = $this->alt_text->queue( $missing, $user_id, rest_sanitize_boolean( (string) ( $input['update_content'] ?? '' ) ) );
+        $run    = $this->alt_text->queue_with_outcomes( $missing, $user_id, rest_sanitize_boolean( (string) ( $input['update_content'] ?? '' ) ) );
+        $result = $run['result'];
         $error  = $result['error'];
         if ( $error instanceof WP_Error && 0 === $result['queued'] ) {
             return $this->cloud_error( $error );
         }
 
-        $outcomes = $this->alt_text->outcomes();
+        $outcomes = $run['outcomes'];
         foreach ( array_diff( $ids, $missing ) as $id ) {
             // Only an image the user may edit is named as having alt text, so the answer never tells whether another exists.
             $outcomes[ $id ] = 'attachment' === get_post_type( $id ) && current_user_can( 'edit_post', $id ) ? 'has_alt' : 'not_editable';

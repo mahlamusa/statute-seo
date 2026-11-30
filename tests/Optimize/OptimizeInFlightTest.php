@@ -338,7 +338,8 @@ class OptimizeInFlightTest extends TestCase {
             ->andReturn( new BatchReceipt( 'batch-1', array( 5 => 'job-5' ), 'queued' ) );
 
         $service = new BulkOptimizeService( $api );
-        $result  = $service->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
+        $run     = $service->queue_with_outcomes( array( 5, 6 ), 3, array( 'seo_title' ), false );
+        $result  = $run['result'];
 
         $this->assertSame(
             array(
@@ -357,7 +358,7 @@ class OptimizeInFlightTest extends TestCase {
                 5 => 'queued',
                 6 => 'not_audited',
             ),
-            $service->outcomes()
+            $run['outcomes']
         );
         $this->assertSame( array( array( 'statute_seo_run_audit_post', array( 6 ) ) ), $queued );
     }
@@ -383,7 +384,8 @@ class OptimizeInFlightTest extends TestCase {
         $api->shouldReceive( 'bulk_optimize' )->once()->andReturn( new BatchReceipt( 'batch-1', array( 5 => 'job-5' ), 'queued' ) );
 
         $service = new BulkOptimizeService( $api );
-        $result  = $service->queue( array( 7, 5, 8 ), 3, array( 'seo_title' ) );
+        $run     = $service->queue_with_outcomes( array( 7, 5, 8 ), 3, array( 'seo_title' ), false );
+        $result  = $run['result'];
 
         $this->assertSame( 2, $result['skipped'] );
         $this->assertSame(
@@ -392,7 +394,7 @@ class OptimizeInFlightTest extends TestCase {
                 5 => 'queued',
                 8 => 'nothing_to_fix',
             ),
-            $service->outcomes()
+            $run['outcomes']
         );
     }
 
@@ -451,7 +453,8 @@ class OptimizeInFlightTest extends TestCase {
         $api->shouldNotReceive( 'bulk_optimize' );
 
         $service = new BulkOptimizeService( $api );
-        $result  = $service->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
+        $run     = $service->queue_with_outcomes( array( 5, 6 ), 3, array( 'seo_title' ), false );
+        $result  = $run['result'];
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
@@ -461,7 +464,7 @@ class OptimizeInFlightTest extends TestCase {
                 5 => 'not_audited',
                 6 => 'not_audited',
             ),
-            $service->outcomes(),
+            $run['outcomes'],
             'A run with nothing to send still names each post.'
         );
     }
