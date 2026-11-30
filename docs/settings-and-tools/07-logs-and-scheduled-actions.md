@@ -19,7 +19,7 @@ Go to **Statute SEO > Status & Tools** and click **Logs**.
 
 ![The Logs tab](../_media/settings-and-tools--logs-and-scheduled-actions--01-logs.png)
 
-Each row is one event, newest first:
+The **Activity** sub-tab opens first. Each row is one event, newest first:
 
 - **Action**: what ran, such as **Audit**, **Audit Request**, **Broken Links**, **Site Audit** or **Batch Audit**.
 - **Status**: how it went, such as `start`, `success`, `checked` or `save_post` (what triggered it).
@@ -27,6 +27,8 @@ Each row is one event, newest first:
 - **Data**: details, such as "Post #261 · score: 82" or the number of links checked and found broken.
 
 Narrow the list with the filters at the top: an action, a status and a date range. Switch on **Auto-refresh** to watch new entries arrive, for example while a site audit runs. The list shows 20 entries per page; use **Prev** and **Next**.
+
+The **AI agent** sub-tab lists the changes AI agents made through Statute SEO abilities. See [Connect an AI agent](../ai-tools/17-connect-an-ai-agent.md#see-what-agents-changed).
 
 ### Clear old logs
 
@@ -72,6 +74,7 @@ Cancelling a recurring job (such as the daily score snapshot) stops it until Sta
 | `statute_seo_optimize_unapplied` | Refunds credits for AI Optimize edits that could not be applied | After an AI Optimize run |
 | `statute_seo_og_image_render` | Makes a post's free social image again | About 10 seconds after you update a published post that uses a generated social image, when its title or design changed |
 | `statute_seo_ai_history_prune` | Deletes Content AI history and chats older than the history setting | Daily |
+| `statute_seo_ability_log_prune` | Deletes AI agent log entries older than 90 days and agent jobs older than 7 days | Daily |
 
 Jobs that fail are retried after 1, 5 and 15 minutes. Jobs that pay for a Statute Cloud run are not retried automatically, so you are never charged twice.
 

@@ -11,7 +11,7 @@ import InstantIndexing from './InstantIndexing.vue'
 import Monitor404 from './Monitor404.vue'
 import RobotsTxtEditor from './RobotsTxtEditor.vue'
 import Migrations from './Migrations.vue'
-import Logs from './Logs.vue'
+import LogsTabs from './logs/LogsTabs.vue'
 import ScheduledActions from './ScheduledActions.vue'
 import ImportExport from './ImportExport.vue'
 
@@ -121,7 +121,7 @@ const TAB_COMPONENT_MAP = {
   '404-monitor':      Monitor404,
   'robots-txt':       RobotsTxtEditor,
   'migrations':       Migrations,
-  'logs':             Logs,
+  'logs':             LogsTabs,
   'import-export':    ImportExport,
   'scheduled-actions': ScheduledActions,
 }

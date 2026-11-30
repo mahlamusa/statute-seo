@@ -11,6 +11,7 @@ namespace StatuteSeo;
 // Before the imports: Plugin Check only looks for the guard in the first lines of a file.
 defined( 'ABSPATH' ) || exit;
 
+use StatuteSeo\Abilities\AbilitiesModule;
 use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\BulkActions;
 use StatuteSeo\Admin\DrawerAssets;
@@ -462,6 +463,9 @@ class Plugin {
 
         // Content AI writer: writing routes, history privacy tools and failed-job handling.
         ( new WritingModule( $this->get_cloud_api() ) )->register_hooks();
+
+        // AI Agent Access: abilities for AI agents, and the agent log with its privacy tools and prune.
+        ( new AbilitiesModule() )->register_hooks();
 
         // Internal link suggestions: AI tools list entry and failed-job marker.
         add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );

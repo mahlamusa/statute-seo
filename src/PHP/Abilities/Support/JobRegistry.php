@@ -1,0 +1,220 @@
+<?php
+/**
+ * Jobs started by abilities.
+ *
+ * @package StatuteSeo\Abilities\Support
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Abilities\Support;
+
+use Closure;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Maps the `job_id` a start ability returns to the work it started, and
+ * reports that work's status for the `get-job-status` ability.
+ *
+ * Used by the start abilities of the site audit, the bulk audit, bulk
+ * Optimize, bulk titles and descriptions, alt text, the article wizard, the
+ * cloud audit and migrations. A start ability calls {@see self::create()}
+ * with its job type, the ID of the underlying work (a batch ID, an Action
+ * Scheduler action, an audit run or a writing job) and the user, and returns
+ * the UUID. Its definition adds the resolver of its type with
+ * {@see \StatuteSeo\Abilities\AbilityDefinition::with_job_type()};
+ * {@see \StatuteSeo\Abilities\AbilityRegistrar} hands every resolver of the
+ * registered definitions to this registry.
+ *
+ * A resolver gets the job record (`job_id`, `type`, `ref`, `user_id`,
+ * `created_at`) and returns `status` (`queued`, `running`, `complete`,
+ * `failed` or `cancelled`), and optionally `progress` (`done`, `total`) and
+ * `result` (an object, for example the final audit), or a `WP_Error`.
+ *
+ * Each job is one option, `statute_seo_ability_job_<uuid>`, not autoloaded,
+ * removed on uninstall with the other plugin options. A job expires 7 days
+ * after it starts: reads ignore it from then on and the daily agent log
+ * prune deletes it. Only the user who started a job, or a user with
+ * `manage_options`, can read it; anyone else gets `job_not_found`, as if it
+ * did not exist.
+ *
+ * @since 1.0.0
+ */
+class JobRegistry {
+
+    /**
+     * Option name prefix, completed with the job ID.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const OPTION_PREFIX = 'statute_seo_ability_job_';
+
+    /**
+     * Seconds a job can be read after it starts.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const TTL = 7 * DAY_IN_SECONDS;
+
+    /**
+     * Statuses a resolver may report.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    public const STATUSES = array( 'queued', 'running', 'complete', 'failed', 'cancelled' );
+
+    /**
+     * Job status resolvers by type.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, Closure>
+     */
+    private array $resolvers = array();
+
+    /**
+     * Add the resolver of a job type.
+     *
+     * @since 1.0.0
+     *
+     * @param string  $type     Job type.
+     * @param Closure $resolver Resolver, see the class description.
+     *
+     * @return void
+     */
+    public function add_resolver( string $type, Closure $resolver ): void {
+        $this->resolvers[ $type ] = $resolver;
+    }
+
+    /**
+     * Record a job and return its ID.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type    Job type.
+     * @param string $ref     ID of the underlying work.
+     * @param int    $user_id User who started it.
+     *
+     * @return string Job ID, a UUID v4.
+     */
+    public function create( string $type, string $ref, int $user_id ): string {
+        $job_id = wp_generate_uuid4();
+        add_option(
+            self::OPTION_PREFIX . $job_id,
+            array(
+                'type'       => $type,
+                'ref'        => $ref,
+                'user_id'    => $user_id,
+                'created_at' => time(),
+            ),
+            '',
+            false
+        );
+
+        return $job_id;
+    }
+
+    /**
+     * A job that has not expired.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Job ID.
+     *
+     * @return array{job_id: string, type: string, ref: string, user_id: int, created_at: int}|null The job, or null when there is none.
+     */
+    public function find( string $job_id ): ?array {
+        if ( ! wp_is_uuid( $job_id, 4 ) ) {
+            return null;
+        }
+
+        $stored = get_option( self::OPTION_PREFIX . $job_id );
+        if ( ! is_array( $stored ) || ! isset( $stored['type'], $stored['ref'], $stored['user_id'], $stored['created_at'] ) ) {
+            return null;
+        }
+        if ( (int) $stored['created_at'] + self::TTL < time() ) {
+            return null;
+        }
+
+        return array(
+            'job_id'     => $job_id,
+            'type'       => (string) $stored['type'],
+            'ref'        => (string) $stored['ref'],
+            'user_id'    => (int) $stored['user_id'],
+            'created_at' => (int) $stored['created_at'],
+        );
+    }
+
+    /**
+     * The status of a job the current user may read.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Job ID.
+     *
+     * @return array{job_id: string, type: string, status: string, progress: array{done: int, total: int}|null, result: array<string|int, mixed>|null, started_at: string}|WP_Error Status, or `job_not_found`, `module_inactive` or the resolver's error.
+     */
+    public function status( string $job_id ) {
+        $job = $this->find( $job_id );
+        if ( null === $job || ( get_current_user_id() !== $job['user_id'] && ! current_user_can( 'manage_options' ) ) ) {
+            return AbilityError::create( 'job_not_found' );
+        }
+        if ( ! isset( $this->resolvers[ $job['type'] ] ) ) {
+            return AbilityError::create( 'module_inactive' );
+        }
+
+        $resolved = ( $this->resolvers[ $job['type'] ] )( $job );
+        if ( is_wp_error( $resolved ) ) {
+            return $resolved;
+        }
+
+        $status   = $resolved['status'] ?? '';
+        $progress = $resolved['progress'] ?? null;
+        $result   = $resolved['result'] ?? null;
+
+        return array(
+            'job_id'     => $job['job_id'],
+            'type'       => $job['type'],
+            'status'     => in_array( $status, self::STATUSES, true ) ? $status : 'running',
+            'progress'   => is_array( $progress ) && isset( $progress['done'], $progress['total'] ) ? array(
+                'done'  => (int) $progress['done'],
+                'total' => (int) $progress['total'],
+            ) : null,
+            'result'     => is_array( $result ) ? $result : null,
+            'started_at' => gmdate( 'c', $job['created_at'] ),
+        );
+    }
+
+    /**
+     * Delete up to a number of expired jobs.
+     *
+     * @since 1.0.0
+     *
+     * @param int $limit Most jobs to look at.
+     *
+     * @return int Jobs deleted.
+     */
+    public function prune_expired( int $limit ): int {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Job options are found by their prefix; the prune runs once a day.
+        $names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC LIMIT %d", $wpdb->esc_like( self::OPTION_PREFIX ) . '%', $limit ) );
+
+        $deleted = 0;
+        foreach ( is_array( $names ) ? $names : array() as $name ) {
+            $job_id = substr( (string) $name, strlen( self::OPTION_PREFIX ) );
+            if ( null === $this->find( $job_id ) && delete_option( (string) $name ) ) {
+                ++$deleted;
+            }
+        }
+
+        return $deleted;
+    }
+}

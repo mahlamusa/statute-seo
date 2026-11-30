@@ -114,7 +114,7 @@ The SEO keys are used on author archives; writing them needs `edit_user`. None i
 
 | Option | What it holds |
 |---|---|
-| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `licensio_kb` (Licensio Knowledge Base: `enable_og_article`, `enable_schema` and `default_article_type`), `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, generate on publish and `history_retention`, the days Content AI runs and chats are kept (`30`, `90`, `180`, `365` or `forever`); the voice lives in `statute_seo_voice_profiles`), `ai_images` (the house style of AI images: `default_style`, `style_notes` and `use_brand_colors`), `hub` (`send_daily_stats`, the Send daily site stats to the Hub switch, off by default) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
+| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `licensio_kb` (Licensio Knowledge Base: `enable_og_article`, `enable_schema` and `default_article_type`), `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, generate on publish and `history_retention`, the days Content AI runs and chats are kept (`30`, `90`, `180`, `365` or `forever`); the voice lives in `statute_seo_voice_profiles`), `ai_images` (the house style of AI images: `default_style`, `style_notes` and `use_brand_colors`), `hub` (`send_daily_stats`, the Send daily site stats to the Hub switch, off by default), `abilities` (`max_credits_per_call`, the most credits one AI agent call may spend, 50 by default) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
 | `statute_seo_voice_profiles` | The voice profiles, a list of up to 20 (`id`, `name`, `tone`, `audience`, `style_notes`, `words_use`, `words_avoid`, `reading_level`, `sample`, `is_default`). Not autoloaded. The default profile is what the AI tools send as their voice. |
 | `statute_seo_onboarding_complete` | Set when the setup wizard is finished or skipped. |
 | `statute_seo_robots_txt_content` | Custom robots.txt from the robots.txt editor. |
@@ -131,6 +131,7 @@ The SEO keys are used on author archives; writing them needs `edit_user`. None i
 | `statute_seo_migration_history` | Importer runs. |
 | `statute_seo_imported_rank_math_options`, `statute_seo_imported_surerank_options` | Copy of the source plugin's options taken by those importers. |
 | `statute_seo_logs` | Entries shown under Status & Tools > Logs. |
+| `statute_seo_ability_job_<uuid>` | One job an AI agent started through an ability (type, the ID of the underlying work, the user), read by the `statute-seo/get-job-status` ability. Not autoloaded. Deleted 7 days after it starts. |
 | `statute_seo_last_email_report_score`, `statute_seo_last_email_report_sent` | Used to show the change since the last email report. |
 | `statute_seo_db_version`, `statute_seo_sitemap_rules_version`, `statute_seo_sitemap_gen`, `statute_seo_module_migrations`, `statute_seo_flush_rewrite_rules` | Internal version and cache markers. |
 
@@ -148,6 +149,7 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 | `{prefix}statute_seo_ai_runs` | The history of Content AI runs: what the AI wrote, for whom, with how many words and credits. A run's `cloud_run_id` is unique per user (NULL when Statute Cloud gave none). Pruned daily by the `statute_seo_ai_history_prune` action to the `content_ai` `history_retention` setting. |
 | `{prefix}statute_seo_ai_conversations` | Content AI chats in the SEO drawer, each belonging to one user and one post. Pruned daily with the runs: a chat whose `updated_at` is older than the `history_retention` setting is deleted. |
 | `{prefix}statute_seo_ai_messages` | The messages of those chats: each question and AI reply. Messages older than the `history_retention` setting are deleted daily. |
+| `{prefix}statute_seo_ability_log` | The AI agent log: one row per run of a Statute SEO ability that writes (time, user, ability, object type and IDs, credits, result, error code, job ID). Reads and refused calls are not logged. Pruned daily by the `statute_seo_ability_log_prune` action after 90 days. |
 
 ## Post types
 
@@ -157,7 +159,7 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 
 ## What uninstalling removes
 
-Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, deletes the Content AI custom templates, and drops all eight of its database tables.
+Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, deletes the Content AI custom templates, and drops all nine of its database tables.
 
 ## REST API
 

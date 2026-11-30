@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Abilities\AbilitiesSetting;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Services\AcfFieldOptions;
 use StatuteSeo\Services\ModuleRegistry;
@@ -276,6 +277,7 @@ class Settings {
             'content_ai'         => self::get_content_ai_schema(),
             'ai_images'          => self::get_ai_images_schema(),
             'hub'                => HubSyncSetting::schema(),
+            'abilities'          => AbilitiesSetting::schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),

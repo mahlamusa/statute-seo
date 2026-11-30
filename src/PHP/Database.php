@@ -58,6 +58,7 @@ class Database {
         self::create_ai_runs_table();
         self::create_ai_conversations_table();
         self::create_ai_messages_table();
+        self::create_ability_log_table();
 
         if ( self::tables_exist() ) {
             update_option( self::SCHEMA_VERSION_OPTION, self::SCHEMA_VERSION, true );
@@ -520,6 +521,57 @@ class Database {
     }
 
     /**
+     * Create or upgrade the AI agent log table.
+     *
+     * One row per run of a Statute SEO ability that writes, made by an AI
+     * agent through the Abilities API: who ran which ability on which
+     * objects, the credits charged and the result. Reads and refused calls
+     * are not logged. `object_ids` holds a JSON array of at most 500 IDs.
+     * Rows older than 90 days are pruned daily.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_ability_log_table(): void {
+        global $wpdb;
+
+        $table_name      = self::get_ability_log_table();
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            ability varchar(100) NOT NULL,
+            object_type varchar(20) NOT NULL DEFAULT 'none',
+            object_ids text DEFAULT NULL,
+            credits int(10) unsigned NOT NULL DEFAULT 0,
+            result varchar(20) NOT NULL,
+            error_code varchar(50) DEFAULT NULL,
+            job_id char(36) DEFAULT NULL,
+            PRIMARY KEY  (id),
+            KEY created_at (created_at),
+            KEY user_id (user_id),
+            KEY ability (ability)
+        ) $charset_collate;";
+
+        self::apply_schema( $sql );
+    }
+
+    /**
+     * Get the AI agent log table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_ability_log_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_ability_log';
+    }
+
+    /**
      * Get the name of every table the plugin creates.
      *
      * Uninstall drops these when the site chose to delete its data, so a
@@ -539,6 +591,7 @@ class Database {
             self::get_ai_runs_table(),
             self::get_ai_conversations_table(),
             self::get_ai_messages_table(),
+            self::get_ability_log_table(),
         );
     }
 

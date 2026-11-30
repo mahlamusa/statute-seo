@@ -18,6 +18,7 @@ All modules are free and are switched on and off in **Statute SEO > Modules**. S
 | Module | What it does | Settings | Read more |
 |---|---|---|---|
 | **404 Monitor** | Logs requests for pages that don't exist, so you can redirect them. Adds the **404 Monitor** tab to Status & Tools. | **Settings > 404 Monitor** | [Track 404 errors](../redirects/06-404-monitor.md) |
+| **AI Agent Access** | Lets AI agents read and improve your SEO through the WordPress Abilities API and the MCP Adapter, with the permissions of the user they sign in as, a credit limit per call and the **AI agent** log in Status & Tools > Logs. On by default. | **Max credits per agent call** on its module card | [Connect an AI agent](../ai-tools/17-connect-an-ai-agent.md) |
 | **Content AI writer** | Content AI: inline commands, the writing tools, the article wizard, chat, AI images, product copy and Elementor controls, with the AI page **Write**, **History** and **Templates** tabs. On by default. Voice profiles, custom templates and the history are kept when it is off. | **Statute SEO > AI** | [Content AI overview](../content-ai/01-content-ai-overview.md) |
 | **Image SEO** | Adds alt and title text to images that have none, built from a format such as the post title. | **Settings > Image SEO** | [Add missing image alt and title text automatically](03-image-seo.md) |
 | **Instant Indexing** | Tells IndexNow search engines (such as Bing and Yandex) when you publish, update or unpublish content. Adds the **Instant Indexing** tab and the top bar **Submit URLs** button. | **Status & Tools > Instant Indexing** | [Notify search engines instantly with IndexNow](../sitemaps-and-indexing/06-instant-indexing.md) |
@@ -62,7 +63,7 @@ These work without switching anything on:
 
 ## Default state
 
-On new installs, Sitemap, Rich Snippet, Redirections, 404 Monitor, Site Auditor, Link Counter and Content AI writer are switched on. Instant Indexing, Local SEO, Image SEO and Role Manager stay off until you switch them on. Integration modules are on while their partner plugin is active, unless you switch them off; Statute SEO remembers that choice. Sites that already saved their module choices keep them.
+On new installs, Sitemap, Rich Snippet, Redirections, 404 Monitor, Site Auditor, Link Counter, Content AI writer and AI Agent Access are switched on. Instant Indexing, Local SEO, Image SEO and Role Manager stay off until you switch them on. Integration modules are on while their partner plugin is active, unless you switch them off; Statute SEO remembers that choice. Sites that already saved their module choices keep them.
 
 ## Related
 
