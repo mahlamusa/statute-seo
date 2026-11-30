@@ -25,6 +25,9 @@ class AbilityLogPresenter {
     /**
      * Object IDs the tab lists before it counts the rest; only these get links.
      *
+     * Keep it equal to `SHOWN_IDS` in `assets/js/pages/logs/agentLog.js`,
+     * which lists this many IDs.
+     *
      * @since 1.0.0
      *
      * @var int

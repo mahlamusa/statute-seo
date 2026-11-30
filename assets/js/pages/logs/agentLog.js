@@ -22,6 +22,9 @@ const OWN_NAMESPACE = 'statute-seo/'
 /**
  * Object IDs listed before the rest are counted.
  *
+ * Keep it equal to `AbilityLogPresenter::SHOWN_IDS` in PHP, which gives edit
+ * links for this many IDs only.
+ *
  * @since 1.0.0
  *
  * @type {number}
