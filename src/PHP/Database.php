@@ -528,9 +528,9 @@ class Database {
      * objects, the credits charged and the result. Reads and refused calls
      * are not logged. `object_ids` holds a JSON array of at most 500 IDs.
      * `credit_estimate` holds the most a run that spends credits could
-     * charge, as the credit guard worked it out, for runs billed as they
-     * finish; it is null for free runs and failed runs. Rows older than 90
-     * days are pruned daily.
+     * charge, as the credit guard worked it out; the Logs tab shows it while
+     * a run billed as it finishes has charged nothing yet. It is null for
+     * free runs and failed runs. Rows older than 90 days are pruned daily.
      *
      * @since 1.0.0
      *
