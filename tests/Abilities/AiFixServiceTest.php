@@ -91,6 +91,25 @@ class AiFixServiceTest extends AbilitiesTestCase {
                 return $this->alt[ (int) $id ] ?? '';
             }
         );
+        // Posts below 500, attachments from 500, a custom type from 800, nothing above 900.
+        Functions\when( 'get_post_type' )->alias(
+            static function ( $id ) {
+                if ( (int) $id > 900 ) {
+                    return false;
+                }
+                if ( (int) $id >= 800 ) {
+                    return 'wp_block';
+                }
+
+                return (int) $id >= 500 ? 'attachment' : 'post';
+            }
+        );
+        Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'post_type_exists' )->alias(
+            static function ( $type ): bool {
+                return in_array( $type, array( 'post', 'page', 'attachment', 'wp_block' ), true );
+            }
+        );
     }
 
     /**
@@ -244,6 +263,46 @@ class AiFixServiceTest extends AbilitiesTestCase {
         );
 
         $this->assertSame( 'success', $outcome->result() );
+    }
+
+    /**
+     * Optimize sends only posts of the tracked types; an attachment, another type and a missing ID are skipped alike.
+     *
+     * @return void
+     */
+    public function test_optimize_skips_untracked_and_missing_ids(): void {
+        $this->optimize->shouldReceive( 'queue' )->once()->with( array( 7 ), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            array(
+                'batch_id'    => 'batch-11',
+                'queued'      => 1,
+                'skipped'     => 0,
+                'too_long'    => 0,
+                'in_progress' => 0,
+                'not_audited' => 0,
+            )
+        );
+
+        $outcome = $this->service()->optimize( array( 'post_ids' => array( 7, 501, 801, 999 ) ) );
+
+        $output = $outcome->output();
+        $this->assertSame( 1, $output['queued'] );
+        $this->assertSame( 3, $output['skipped'] );
+        $this->assertSame( 'partial', $outcome->result() );
+    }
+
+    /**
+     * Optimize of only untracked or missing IDs hands the service nothing, which refuses as for uneditable posts.
+     *
+     * @return void
+     */
+    public function test_optimize_of_only_missing_ids_sends_nothing(): void {
+        $this->optimize->shouldReceive( 'queue' )->once()->with( array(), 3, OptimizeMetrics::group_keys(), false )->andReturn(
+            new WP_Error( 'no_valid_posts', 'Nothing to optimize' )
+        );
+
+        $error = $this->service()->optimize( array( 'post_ids' => array( 501, 999 ) ) );
+
+        $this->assertSame( 'no_valid_posts', $error->get_error_code() );
     }
 
     /**

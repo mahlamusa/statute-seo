@@ -200,7 +200,8 @@ class BulkMetaService {
         $candidates  = array_unique( array_map( 'intval', $post_ids ) );
         $in_progress = 0;
         foreach ( $candidates as $post_id ) {
-            if ( ! isset( $needed[ $post_id ] ) && $this->selector->in_flight( $post_id ) ) {
+            // A post the user cannot edit is skipped, as in the selector, even while its job runs.
+            if ( ! isset( $needed[ $post_id ] ) && current_user_can( 'edit_post', $post_id ) && $this->selector->in_flight( $post_id ) ) {
                 ++$in_progress;
             }
         }

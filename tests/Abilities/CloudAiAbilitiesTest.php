@@ -23,7 +23,6 @@ use StatuteSeo\Abilities\Support\CloudRequirement;
 use StatuteSeo\Abilities\Support\CreditGuard;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use WP_Error;
-use WP_Post;
 
 /**
  * Covers the four definitions (names, annotations, module gate, schemas,
@@ -53,7 +52,7 @@ class CloudAiAbilitiesTest extends AbilitiesTestCase {
     private array $alt = array();
 
     /**
-     * Set up the post and attachment stubs.
+     * Set up the mocked service and the alt text stub.
      *
      * @return void
      */
@@ -62,32 +61,6 @@ class CloudAiAbilitiesTest extends AbilitiesTestCase {
         $this->fixes = Mockery::mock( AiFixService::class );
         $this->alt   = array();
 
-        Functions\when( 'get_post' )->alias(
-            static function ( $id ) {
-                if ( (int) $id > 900 ) {
-                    return null;
-                }
-                $post            = new WP_Post();
-                $post->ID        = (int) $id;
-                $post->post_type = (int) $id >= 500 ? 'attachment' : 'post';
-
-                return $post;
-            }
-        );
-        Functions\when( 'get_post_type' )->alias(
-            static function ( $id ) {
-                if ( (int) $id > 900 ) {
-                    return false;
-                }
-
-                return (int) $id >= 500 ? 'attachment' : 'post';
-            }
-        );
-        Functions\when( 'wp_attachment_is_image' )->alias(
-            static function ( $id ): bool {
-                return (int) $id < 800;
-            }
-        );
         Functions\when( 'get_post_meta' )->alias(
             function ( $id, $key = '' ) {
                 return '_wp_attachment_image_alt' === $key ? ( $this->alt[ (int) $id ] ?? '' ) : '';

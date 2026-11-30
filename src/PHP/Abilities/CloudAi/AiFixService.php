@@ -18,6 +18,7 @@ use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\ImageAlt\ImageAltService;
 use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\Services\BulkOptimizeService;
+use StatuteSeo\TrackedPostTypes;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -133,6 +134,12 @@ class AiFixService {
     /**
      * Queue Optimize for posts.
      *
+     * Only posts of the tracked post types are handed to the service, as the
+     * Posts list offers Optimize for no others: an attachment or a post of
+     * another type could otherwise be audited and then charged for. Every
+     * other ID, a missing one included, is counted as skipped, the same as a
+     * post the user cannot edit, so the answer never tells whether it exists.
+     *
      * @since 1.0.0
      *
      * @param array<string, mixed> $input Input with `post_ids`, and optionally `groups` and `featured_image`.
@@ -144,7 +151,17 @@ class AiFixService {
         $post_ids = AiFixEstimates::ids( $input['post_ids'] ?? array() );
         $groups   = OptimizeMetrics::sanitize_groups( $input['groups'] ?? OptimizeMetrics::group_keys() );
 
-        $result = $this->optimize->queue( $post_ids, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
+        // Only the post types the Posts list offers Optimize for; any other ID, a missing one included, is skipped as uneditable.
+        $tracked = array_values(
+            array_filter(
+                $post_ids,
+                static function ( int $id ): bool {
+                    return in_array( get_post_type( $id ), TrackedPostTypes::get(), true );
+                }
+            )
+        );
+
+        $result = $this->optimize->queue( $tracked, $user_id, $groups, rest_sanitize_boolean( (string) ( $input['featured_image'] ?? '' ) ) );
         if ( is_wp_error( $result ) ) {
             return $this->cloud_error( $result );
         }
@@ -152,7 +169,7 @@ class AiFixService {
         $job_id = $this->jobs->create( AiFixJobStatus::OPTIMIZE, $result['batch_id'], $user_id );
         $counts = array(
             'queued'      => $result['queued'],
-            'skipped'     => $result['skipped'],
+            'skipped'     => $result['skipped'] + count( $post_ids ) - count( $tracked ),
             'too_long'    => $result['too_long'],
             'in_progress' => $result['in_progress'],
             'not_audited' => $result['not_audited'],
