@@ -83,12 +83,14 @@ class SchemaOutput {
      * Article for posts are core output, plus CollectionPage on knowledge base
      * category, tag and archive pages. The Rich Snippet module adds the per-post
      * schema type choice and the complex types through the graph filter.
+     * Reads the main query, so {@see SchemaPreview} points it at a post to
+     * build that post's graph outside the front end.
      *
      * @since 1.0.0
      *
      * @return array
      */
-    private function build_graph() {
+    public function build_graph() {
         $graph = array();
 
         // WebSite schema on all pages.

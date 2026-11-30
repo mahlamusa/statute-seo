@@ -145,13 +145,6 @@ class PostSeoAbilities implements AbilityProvider {
      */
     private function find_posts(): AbilityDefinition {
         $service = $this->service;
-        $flag    = static function ( string $description ): array {
-            return array(
-                'type'        => 'boolean',
-                'default'     => false,
-                'description' => $description,
-            );
-        };
 
         return ( new AbilityDefinition(
             'statute-seo/find-posts',
@@ -159,61 +152,13 @@ class PostSeoAbilities implements AbilityProvider {
             __( 'Finds posts of the post types Statute SEO tracks by their SEO: score range, missing SEO title, meta description or focus keyword, noindex, or an audit check they fail or warn on (the check ids get-post-seo returns). Filters combine with AND. Returns one page of up to 100 posts with their score, SEO title, description and failing check ids, and the total number of matching posts. Published posts only unless status says otherwise. Password protected posts the user may not read are left out, as in the Statute SEO posts list.', 'statute-seo' ),
             array(
                 'type'       => 'object',
-                'properties' => array(
-                    'post_type'             => array(
-                        'type'        => 'string',
-                        'maxLength'   => 20,
-                        'description' => __( 'One post type, such as post or page. All tracked post types when left out.', 'statute-seo' ),
-                    ),
-                    'status'                => array(
-                        'type'        => 'string',
-                        'enum'        => array_merge( PostSeoAbilityService::STATUSES, array( 'any' ) ),
-                        'default'     => 'publish',
-                        'description' => __( 'Post status; any means every status but trash.', 'statute-seo' ),
-                    ),
-                    'search'                => array(
-                        'type'        => 'string',
-                        'maxLength'   => 200,
-                        'description' => __( 'Text to search the posts for.', 'statute-seo' ),
-                    ),
-                    'score_min'             => array(
-                        'type'        => 'integer',
-                        'minimum'     => 0,
-                        'maximum'     => 100,
-                        'description' => __( 'Lowest SEO score. Posts never audited have no score and are left out by a score filter.', 'statute-seo' ),
-                    ),
-                    'score_max'             => array(
-                        'type'        => 'integer',
-                        'minimum'     => 0,
-                        'maximum'     => 100,
-                        'description' => __( 'Highest SEO score.', 'statute-seo' ),
-                    ),
-                    'missing_title'         => $flag( __( 'Only posts without an SEO title of their own.', 'statute-seo' ) ),
-                    'missing_description'   => $flag( __( 'Only posts without a meta description of their own.', 'statute-seo' ) ),
-                    'missing_focus_keyword' => $flag( __( 'Only posts without a focus keyword.', 'statute-seo' ) ),
-                    'noindex'               => $flag( __( 'Only posts whose own robots directives say noindex.', 'statute-seo' ) ),
-                    'failing_check'         => array(
-                        'type'        => 'string',
-                        'pattern'     => '^[a-z0-9_-]+$',
-                        'maxLength'   => 64,
-                        'description' => __( 'Only posts whose last audit fails or warns on this check id, such as seo_title_length.', 'statute-seo' ),
-                    ),
-                    'orderby'               => array(
-                        'type'    => 'string',
-                        'enum'    => array( 'date', 'title', 'score' ),
-                        'default' => 'date',
-                    ),
-                    'order'                 => array(
-                        'type'    => 'string',
-                        'enum'    => array( 'asc', 'desc' ),
-                        'default' => 'desc',
-                    ),
-                    'page'                  => array(
+                'properties' => self::filter_properties() + array(
+                    'page'     => array(
                         'type'    => 'integer',
                         'minimum' => 1,
                         'default' => 1,
                     ),
-                    'per_page'              => array(
+                    'per_page' => array(
                         'type'    => 'integer',
                         'minimum' => 1,
                         'maximum' => 100,
@@ -267,6 +212,77 @@ class PostSeoAbilities implements AbilityProvider {
                 return AbilityOutcome::of( $service->find( $input ) );
             }
         ) )->with_guard( array( self::class, 'tracked_post_type' ) );
+    }
+
+    /**
+     * Input properties of the find posts filters, without paging.
+     *
+     * Shared by the find posts ability and the filter of the bulk audit
+     * ability, so both take the same filters.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array<string, mixed>> Property schemas by name.
+     */
+    public static function filter_properties(): array {
+        $flag = static function ( string $description ): array {
+            return array(
+                'type'        => 'boolean',
+                'default'     => false,
+                'description' => $description,
+            );
+        };
+
+        return array(
+            'post_type'             => array(
+                'type'        => 'string',
+                'maxLength'   => 20,
+                'description' => __( 'One post type, such as post or page. All tracked post types when left out.', 'statute-seo' ),
+            ),
+            'status'                => array(
+                'type'        => 'string',
+                'enum'        => array_merge( PostSeoAbilityService::STATUSES, array( 'any' ) ),
+                'default'     => 'publish',
+                'description' => __( 'Post status; any means every status but trash.', 'statute-seo' ),
+            ),
+            'search'                => array(
+                'type'        => 'string',
+                'maxLength'   => 200,
+                'description' => __( 'Text to search the posts for.', 'statute-seo' ),
+            ),
+            'score_min'             => array(
+                'type'        => 'integer',
+                'minimum'     => 0,
+                'maximum'     => 100,
+                'description' => __( 'Lowest SEO score. Posts never audited have no score and are left out by a score filter.', 'statute-seo' ),
+            ),
+            'score_max'             => array(
+                'type'        => 'integer',
+                'minimum'     => 0,
+                'maximum'     => 100,
+                'description' => __( 'Highest SEO score.', 'statute-seo' ),
+            ),
+            'missing_title'         => $flag( __( 'Only posts without an SEO title of their own.', 'statute-seo' ) ),
+            'missing_description'   => $flag( __( 'Only posts without a meta description of their own.', 'statute-seo' ) ),
+            'missing_focus_keyword' => $flag( __( 'Only posts without a focus keyword.', 'statute-seo' ) ),
+            'noindex'               => $flag( __( 'Only posts whose own robots directives say noindex.', 'statute-seo' ) ),
+            'failing_check'         => array(
+                'type'        => 'string',
+                'pattern'     => '^[a-z0-9_-]+$',
+                'maxLength'   => 64,
+                'description' => __( 'Only posts whose last audit fails or warns on this check id, such as seo_title_length.', 'statute-seo' ),
+            ),
+            'orderby'               => array(
+                'type'    => 'string',
+                'enum'    => array( 'date', 'title', 'score' ),
+                'default' => 'date',
+            ),
+            'order'                 => array(
+                'type'    => 'string',
+                'enum'    => array( 'asc', 'desc' ),
+                'default' => 'desc',
+            ),
+        );
     }
 
     /**

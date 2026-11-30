@@ -9,7 +9,6 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\BulkAuditService;
-use StatuteSeo\TrackedPostTypes;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -84,21 +83,16 @@ class BulkAuditController {
      * @return WP_REST_Response The number of posts queued, as `queued`, and of the other IDs, as `skipped`.
      */
     public function queue( WP_REST_Request $request ): WP_REST_Response {
-        $tracked     = TrackedPostTypes::get();
-        $post_ids    = $this->post_ids( $request );
-        $tracked_ids = array_filter(
-            $post_ids,
-            static function ( int $post_id ) use ( $tracked ): bool {
-                return in_array( get_post_type( $post_id ), $tracked, true );
-            }
+        $result = ( new BulkAuditService() )->queue_tracked( $this->post_ids( $request ) );
+
+        // Missing and untracked posts count as skipped too, so the counts never tell which IDs exist.
+        return new WP_REST_Response(
+            array(
+                'queued'  => count( $result['queued'] ),
+                'skipped' => count( $result['skipped'] ),
+            ),
+            200
         );
-
-        $result = ( new BulkAuditService() )->queue( $tracked_ids );
-
-        // Count missing and untracked posts as skipped too, so the counts never tell which IDs exist.
-        $result['skipped'] += count( $post_ids ) - count( $tracked_ids );
-
-        return new WP_REST_Response( $result, 200 );
     }
 
     /**
@@ -113,13 +107,8 @@ class BulkAuditController {
      * @return true|WP_Error True when allowed.
      */
     public function check_permission( WP_REST_Request $request ) {
-        $post_ids = $this->post_ids( $request );
-        _prime_post_caches( $post_ids, false, false );
-
-        foreach ( $post_ids as $post_id ) {
-            if ( current_user_can( 'edit_post', $post_id ) ) {
-                return true;
-            }
+        if ( BulkAuditService::can_queue_any( $this->post_ids( $request ) ) ) {
+            return true;
         }
 
         return new WP_Error(

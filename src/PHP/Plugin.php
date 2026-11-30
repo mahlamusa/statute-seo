@@ -91,6 +91,7 @@ use StatuteSeo\Services\ContentBrief\ContentBriefTool;
 use StatuteSeo\Services\RankTracking\RankTrackingTool;
 use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
+use StatuteSeo\Jobs\BulkAuditFanOutJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
 use StatuteSeo\Jobs\GscSyncJob;
 use StatuteSeo\Jobs\HubHeartbeatJob;
@@ -481,6 +482,7 @@ class Plugin {
 
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
+        JobDispatcher::register( new BulkAuditFanOutJob() );
         JobDispatcher::register( new GenerateMetaOnPublishJob() );
         JobDispatcher::register( new OgImageRenderJob() );
         JobDispatcher::register( new ImageAltContentJob() );

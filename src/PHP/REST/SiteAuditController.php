@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Audit\SiteAuditEngine;
+use StatuteSeo\Services\SiteHealthAccess;
 use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -174,13 +175,16 @@ class SiteAuditController {
     }
 
     /**
-     * Permission callback: manage_options.
+     * Permission callback: the Site Auditor capability or manage_options.
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object.
+     *
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST permission_callback signature.
         unset( $_request );
-        return current_user_can( 'statute_seo_site_auditor' ) || current_user_can( 'manage_options' );
+        return SiteHealthAccess::can_audit_site();
     }
 }
