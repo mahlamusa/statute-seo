@@ -125,11 +125,29 @@ class LinkExtractor {
         }
 
         // The www. prefix check (if site_host lacks it, but url has it, or vice versa).
-        if ( ltrim( strtolower( (string) $parsed_host ), 'www.' ) === ltrim( strtolower( $site_host ), 'www.' ) ) {
+        if ( self::without_www( (string) $parsed_host ) === self::without_www( $site_host ) ) {
             return 'internal';
         }
 
         return 'external';
+    }
+
+    /**
+     * Lowercase a host and drop a leading www. label.
+     *
+     * Only the whole www. label is removed, so web.example.com stays
+     * web.example.com and w.example.com does not become example.com.
+     *
+     * @since 1.0.0
+     *
+     * @param string $host Host name.
+     *
+     * @return string Host without a leading www. label.
+     */
+    private static function without_www( string $host ): string {
+        $host = strtolower( $host );
+
+        return str_starts_with( $host, 'www.' ) ? substr( $host, 4 ) : $host;
     }
 
     /**

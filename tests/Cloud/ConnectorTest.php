@@ -412,6 +412,12 @@ class ConnectorTest extends TestCase {
                 throw new RuntimeException( $url ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Test double carrying the redirect URL, never output.
             }
         );
+        Functions\when( 'wp_create_nonce' )->justReturn( 'good-nonce' );
+        Functions\when( 'wp_verify_nonce' )->alias(
+            static function ( $nonce, $action ) {
+                return 'good-nonce' === $nonce && Connector::NONCE_ACTION === $action ? 1 : false;
+            }
+        );
     }
 
     /**
@@ -444,19 +450,26 @@ class ConnectorTest extends TestCase {
      * @since 1.0.0
      *
      * @param array $token_response Answer to the token request.
+     * @param array $override       Query arguments to replace in the callback request; null removes one.
      *
      * @return string The redirect URL.
      */
-    private function run_callback( array $token_response ): string {
+    private function run_callback( array $token_response, array $override = array() ): string {
         Functions\when( 'wp_remote_post' )->justReturn( $token_response );
         $state = substr( (string) key( $this->transients ), strlen( 'statute_seo_oauth_verifier_' ) );
         parse_str( (string) wp_parse_url( reset( $this->transients )['redirect_uri'], PHP_URL_QUERY ), $query );
-        $_GET = array_merge(
-            $query,
-            array(
-                'code'  => 'auth-code',
-                'state' => $state,
-            )
+        $_GET = array_filter(
+            array_merge(
+                $query,
+                array(
+                    'code'  => 'auth-code',
+                    'state' => $state,
+                ),
+                $override
+            ),
+            static function ( $value ) {
+                return null !== $value;
+            }
         );
 
         try {
@@ -498,8 +511,42 @@ class ConnectorTest extends TestCase {
         $stored = $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/post.php?post=5&action=edit' );
 
         $this->assertSame( 'https://example.test/wp-admin/post.php?post=5&action=edit', $stored['return_url'] );
-        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&statute_cloud_oauth=1', $stored['redirect_uri'] );
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&statute_cloud_oauth=1&statute_cloud_nonce=good-nonce', $stored['redirect_uri'] );
         $this->assertSame( 'https://example.test/wp-admin/post.php?post=5&action=edit&cloud_connected=1', $this->run_callback( $this->token_ok() ) );
+    }
+
+    /**
+     * A callback without the nonce is refused before the code is exchanged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_callback_without_nonce_is_refused_before_the_exchange(): void {
+        $this->stub_connect_flow();
+        $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/upload.php' );
+
+        $redirect = $this->run_callback( $this->token_ok(), array( Connector::NONCE_ARG => null ) );
+
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&cloud_error=return_not_verified', $redirect );
+        $this->assertCount( 1, $this->transients, 'The code was not exchanged, so the pending flow is left alone.' );
+    }
+
+    /**
+     * A callback with a nonce that does not verify is refused before the code is exchanged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_callback_with_bad_nonce_is_refused_before_the_exchange(): void {
+        $this->stub_connect_flow();
+        $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/upload.php' );
+
+        $redirect = $this->run_callback( $this->token_ok(), array( Connector::NONCE_ARG => 'bad-nonce' ) );
+
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&cloud_error=return_not_verified', $redirect );
+        $this->assertCount( 1, $this->transients, 'The code was not exchanged, so the pending flow is left alone.' );
     }
 
     /**

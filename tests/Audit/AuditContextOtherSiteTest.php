@@ -207,7 +207,8 @@ class AuditContextOtherSiteTest extends TestCase {
     }
 
     /**
-     * With the opt-in on, an image on another site is requested.
+     * With the opt-in on, an image on another site is requested through the
+     * safe request functions, which refuse local and private addresses.
      *
      * @since 1.0.0
      *
@@ -215,7 +216,8 @@ class AuditContextOtherSiteTest extends TestCase {
      */
     public function test_image_on_other_site_is_requested_once_opted_in(): void {
         $this->stored = array( 'broken_links' => array( 'check_external' => true ) );
-        Functions\expect( 'wp_remote_head' )->once()->with( 'https://cdn.other.test/og.jpg', Mockery::any() )->andReturn(
+        Functions\expect( 'wp_remote_head' )->never();
+        Functions\expect( 'wp_safe_remote_head' )->once()->with( 'https://cdn.other.test/og.jpg', Mockery::any() )->andReturn(
             array(
                 'response' => array( 'code' => 200 ),
                 'headers'  => array( 'content-length' => '1234' ),
@@ -240,6 +242,7 @@ class AuditContextOtherSiteTest extends TestCase {
      */
     public function test_images_on_this_site_are_requested_by_default(): void {
         Functions\when( 'site_url' )->justReturn( 'https://wp.example.test' );
+        Functions\expect( 'wp_safe_remote_head' )->never();
         Functions\expect( 'wp_remote_head' )->times( 3 )->andReturn(
             array(
                 'response' => array( 'code' => 200 ),
@@ -367,7 +370,7 @@ class AuditContextOtherSiteTest extends TestCase {
      */
     public function test_og_image_on_other_site_is_checked_once_opted_in(): void {
         $this->stored = array( 'broken_links' => array( 'check_external' => true ) );
-        Functions\expect( 'wp_remote_head' )->once()->andReturn(
+        Functions\expect( 'wp_safe_remote_head' )->once()->andReturn(
             array(
                 'response' => array( 'code' => 200 ),
                 'headers'  => array( 'content-length' => '1000' ),
@@ -377,5 +380,31 @@ class AuditContextOtherSiteTest extends TestCase {
         $result = ( new OgImagePresent() )->evaluate( $this->post_with_social_image( 'https://cdn.other.test/og.jpg' ), $this->context() );
 
         $this->assertSame( 'pass', $result->status );
+    }
+
+    /**
+     * Only a whole leading www. label is ignored when telling this site from others.
+     *
+     * The site www.web.com must not treat eb.com as its own, and
+     * w.example.com is another site than example.com.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_only_a_leading_www_label_counts_as_the_same_site(): void {
+        Functions\when( 'home_url' )->justReturn( 'https://www.web.com' );
+        Functions\when( 'site_url' )->justReturn( 'https://www.web.com' );
+        Functions\expect( 'wp_remote_head' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 200 ),
+                'headers'  => array( 'content-length' => '50' ),
+            )
+        );
+
+        $ctx = $this->context();
+        $this->assertSame( 200, $ctx->head( 'https://web.com/a.jpg' )['code'] );
+        $this->assertSame( AuditContext::NOT_CHECKED_OTHER_SITE, $ctx->head( 'https://eb.com/b.jpg' )['code'] );
+        $this->assertSame( AuditContext::NOT_CHECKED_OTHER_SITE, $ctx->head( 'https://w.web.com/c.jpg' )['code'] );
     }
 }

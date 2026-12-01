@@ -214,7 +214,9 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**.
 
 == Development and source code ==
 
-The complete, human-readable source code ships inside the plugin download. The minified files under `assets/dist/` are built from these files, which are in the plugin folder next to them:
+Source code: https://github.com/mahlamusa/statute-seo
+
+The same human-readable sources and build configuration also ship inside the plugin, next to the minified files under `assets/dist/` that are built from them:
 
 * `src/PHP/`: the PHP code (PSR-4 autoloaded, plain readable PHP).
 * `assets/js/` and `assets/css/`: the Vue 3 and JavaScript sources for the admin screens, the SEO drawer and the writing tools, compiled into the minified files under `assets/dist/`.
@@ -225,9 +227,9 @@ The complete, human-readable source code ships inside the plugin download. The m
 To rebuild `assets/dist/` from the plugin folder:
 
 1. Run `npm ci` to install the JavaScript build dependencies pinned in `package-lock.json`.
-2. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. Run `npm run dev` for the Vite development server.
+2. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. It runs Vite with `vite.config.js`, then with `vite.licensio-kb.config.js`. Run `npm run dev` for the Vite development server.
 
-Once the plugin is published on WordPress.org, the same source is also available in its SVN repository at https://plugins.svn.wordpress.org/statute-seo/ and can be browsed at https://plugins.trac.wordpress.org/browser/statute-seo/.
+Once the plugin is published on WordPress.org, the same source will also be available in its SVN repository at https://plugins.svn.wordpress.org/statute-seo/ and can be browsed at https://plugins.trac.wordpress.org/browser/statute-seo/.
 
 = How files under `assets/dist/` map to readable source =
 

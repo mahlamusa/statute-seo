@@ -55,3 +55,9 @@ describe('takeConnectCallback', () => {
         expect(connectErrorMessage(code)).not.toBe(connectErrorMessage('other'))
     })
 })
+
+describe('connectErrorMessage', () => {
+    it('explains a return this site could not confirm the user started', () => {
+        expect(connectErrorMessage('return_not_verified')).toContain('could not confirm that you started the connection')
+    })
+})
