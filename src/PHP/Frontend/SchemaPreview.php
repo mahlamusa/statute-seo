@@ -50,6 +50,9 @@ class SchemaPreview {
     /**
      * The JSON-LD of a post.
      *
+     * The breadcrumb trail is built afresh for the post, and forgotten
+     * afterwards so the request's own trail is built again for its page.
+     *
      * @since 1.0.0
      *
      * @param WP_Post $post Post.
@@ -74,10 +77,12 @@ class SchemaPreview {
         $wp_query        = $query;
         $wp_the_query    = $query;
         $GLOBALS['post'] = $post;
+        Breadcrumbs::reset();
         try {
             $graph = $this->output->build_graph();
         } finally {
             list( $wp_query, $wp_the_query, $GLOBALS['post'] ) = $saved;
+            Breadcrumbs::reset();
         }
         // phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
 
