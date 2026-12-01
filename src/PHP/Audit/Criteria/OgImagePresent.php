@@ -16,6 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * category image), then the default image from
  * Settings > Social, the same order the head output uses.
  * Uses a HEAD request to check image availability and Content-Length for size.
+ * An image on another site is only requested once the user turns on checking
+ * links and images on other sites; until then the result is info.
  *
  * @since 1.0.0
  */
@@ -83,6 +85,13 @@ final class OgImagePresent extends AbstractCriterion {
         }
 
         $head = $ctx->head( $image_url );
+
+        if ( AuditContext::NOT_CHECKED_OTHER_SITE === $head['code'] ) {
+            return $this->not_checked_on_other_site(
+                /* translators: %s: image URL. */
+                sprintf( __( 'The Open Graph image %s is on another site, so it was not checked.', 'statute-seo' ), $image_url )
+            );
+        }
 
         if ( -1 === $head['code'] ) {
             /* translators: %s is the URL */

@@ -15,6 +15,8 @@ defined( 'ABSPATH' ) || exit;
  * → Facebook image → featured image → Web Story poster → knowledge base
  * article content and category image, or the Facebook chain
  * when the post mirrors its Facebook data), the same one the head output uses.
+ * An image on another site is only requested once the user turns on checking
+ * links and images on other sites; until then the result is info.
  *
  * @since 1.0.0
  */
@@ -79,6 +81,13 @@ final class TwitterCardPresent extends AbstractCriterion {
         }
 
         $head = $ctx->head( $image_url );
+
+        if ( AuditContext::NOT_CHECKED_OTHER_SITE === $head['code'] ) {
+            return $this->not_checked_on_other_site(
+                /* translators: %s: image URL. */
+                sprintf( __( 'The Twitter Card image %s is on another site, so it was not checked.', 'statute-seo' ), $image_url )
+            );
+        }
 
         if ( -1 === $head['code'] ) {
             /* translators: %s is the URL */

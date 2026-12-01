@@ -35,7 +35,7 @@ A post that has never been scanned shows "No broken links recorded for this post
 
 ## How links are checked
 
-Broken link detection is on by default. Statute SEO checks the links in a post's content when you save it and in a daily background scan. A link counts as broken if it returns a 4xx or 5xx status, times out or cannot be reached. External links are checked only once you turn on **Check external links**.
+Broken link detection is on by default. Statute SEO checks the links in a post's content when you save it and in a daily background scan. A link counts as broken if it returns a 4xx or 5xx status, times out or cannot be reached. External links are checked only once you turn on **Check links and images on other sites**.
 
 To change these settings, go to **Statute SEO > Settings > Broken Link Detection**. See [Find and fix broken links](../settings-and-tools/03-broken-link-detection.md).
 

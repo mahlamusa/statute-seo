@@ -395,7 +395,7 @@ class BulkActions {
         $post_type = $this->listed_post_type();
         $this->show_optimize_notice( $post_type );
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display flag set by handle_audit_action() on the redirect URL we control; absint() below caps untrusted input. No state change.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display flag set by handle_audit() on the redirect URL we control; absint() below sanitises untrusted input. No state change.
         if ( ! isset( $_GET['statute_seo_audited'] ) ) {
             return;
         }

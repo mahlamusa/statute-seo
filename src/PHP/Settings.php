@@ -1469,8 +1469,8 @@ class Settings {
                     'default' => true,
                 ),
                 'check_external'  => array(
-                    'label'   => __( 'Check external links', 'statute-seo' ),
-                    'help'    => __( 'Off by default. When on, links pointing to other domains are checked alongside internal links, so a request goes to each linked site.', 'statute-seo' ),
+                    'label'   => __( 'Check links and images on other sites', 'statute-seo' ),
+                    'help'    => __( 'Off by default. When on, links to other sites in your content are checked alongside links to your own site, and the SEO audit checks images hosted on other sites (content images and the social sharing image), so a request goes to each of those sites. When off, only links and images on your own site are requested.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
