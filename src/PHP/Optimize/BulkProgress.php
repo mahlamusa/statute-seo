@@ -412,6 +412,13 @@ class BulkProgress {
      * still end without it, the caller writes anyway rather than drop the
      * change.
      *
+     * Once the wait ends, this request's cached copy of the batches is
+     * dropped, so the caller reads what other requests wrote meanwhile. A
+     * cancel reads the batches before it asks Statute Cloud, and without an
+     * external object cache WordPress would answer the read under the lock
+     * from that earlier copy, so a batch started during the cancel call
+     * would be lost.
+     *
      * @since 1.0.0
      *
      * @param int $user_id User ID.
@@ -423,12 +430,19 @@ class BulkProgress {
         do {
             $token = OptionLock::acquire( self::LOCK_PREFIX . $user_id, self::LOCK_STALE_AFTER );
             if ( null !== $token ) {
-                return $token;
+                break;
             }
             usleep( 50000 );
         } while ( microtime( true ) < $deadline );
 
-        return null;
+        // With an external object cache the transient is read from that shared cache, so only the options cache is dropped.
+        if ( ! wp_using_ext_object_cache() ) {
+            wp_cache_delete( 'notoptions', 'options' );
+            wp_cache_delete( '_transient_' . self::TRANSIENT_PREFIX . $user_id, 'options' );
+            wp_cache_delete( '_transient_timeout_' . self::TRANSIENT_PREFIX . $user_id, 'options' );
+        }
+
+        return $token;
     }
 
     /**

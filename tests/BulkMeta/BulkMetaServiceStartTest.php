@@ -52,6 +52,7 @@ class BulkMetaServiceStartTest extends TestCase {
         Functions\when( 'get_option' )->justReturn( '' );
         Functions\when( 'apply_filters' )->returnArg( 2 );
         Functions\when( 'current_time' )->justReturn( '2026-11-30 10:00:00' );
+        Functions\when( 'wp_using_ext_object_cache' )->justReturn( true );
         Functions\when( 'get_transient' )->alias(
             function ( $name ) {
                 return $this->transients[ $name ] ?? false;

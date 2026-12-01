@@ -114,8 +114,12 @@ class FakeClaimDb {
      * @param array<string, string> $where Column conditions (option_name, optionally option_value).
      *
      * @return int Rows deleted.
+     * @throws LogicException When the delete is not a lock release.
      */
     public function delete( $table, $where ) {
+        if ( $this->options !== $table || ! isset( $where['option_name'] ) ) {
+            throw new LogicException( 'Unexpected database query.' );
+        }
         if ( null !== $this->before_delete ) {
             ( $this->before_delete )();
         }

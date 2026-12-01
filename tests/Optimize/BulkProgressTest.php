@@ -332,6 +332,36 @@ class BulkProgressTest extends TestCase {
     }
 
     /**
+     * A cancel reads the batches again under the lock, past the copy this request cached before it asked Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancel_drops_the_cached_batches_before_writing(): void {
+        $progress = $this->started();
+        $this->assertTrue( $progress->has( 3, 'b-1' ) );
+
+        $dropped = array();
+        Functions\when( 'wp_cache_delete' )->alias(
+            static function ( $key, $group ) use ( &$dropped ) {
+                $dropped[] = $group . ':' . $key;
+                return true;
+            }
+        );
+        $progress->cancel( 3, 'b-1', 'Cancelled.', false );
+
+        $this->assertSame(
+            array(
+                'options:notoptions',
+                'options:_transient_' . BulkProgress::TRANSIENT_PREFIX . '3',
+                'options:_transient_timeout_' . BulkProgress::TRANSIENT_PREFIX . '3',
+            ),
+            $dropped
+        );
+    }
+
+    /**
      * A lock on the user's batches left by a request that died is taken over, so a new batch is still recorded.
      *
      * @since 1.0.0

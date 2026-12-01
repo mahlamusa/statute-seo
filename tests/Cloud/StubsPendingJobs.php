@@ -94,6 +94,7 @@ trait StubsPendingJobs {
 
         // Post meta stand-ins read the test's own arrays, so there is no meta cache to drop.
         Functions\when( 'wp_cache_delete' )->justReturn( true );
+        Functions\when( 'wp_using_ext_object_cache' )->justReturn( false );
 
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
