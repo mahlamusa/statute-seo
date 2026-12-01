@@ -9,7 +9,7 @@
 namespace StatuteSeo\ImageAlt;
 
 use StatuteSeo\Cloud\Jobs\ImageAltHandler;
-use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\Plugin;
 use WP_Error;
 
@@ -20,7 +20,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Only images without alt text are sent, so alt text someone wrote is never
  * replaced and never charged for. An image whose alt text job is still
- * running is not sent again either, so it is never paid for twice. Images on a public https site are sent as
+ * running, or that an overlapping run is still sending ({@see PostJobClaims}),
+ * is not sent again either, so it is never paid for twice. Images on a public https site are sent as
  * URLs; images on a local or private site, or URLs the cloud refuses as
  * unsafe, are sent as data in batches under the cloud's size cap. A batch the
  * cloud finds too large, or that holds an image it cannot read, is split in
@@ -219,58 +220,64 @@ class ImageAltService {
         );
         $ids    = array_slice( $ids, 0, self::MAX_PER_RUN );
 
-        $outcomes = array();
-        $public   = array();
-        $private  = array();
-        foreach ( $ids as $id ) {
-            // A missing ID reads like one the user cannot edit, so the outcome never tells whether it exists.
-            if ( 'attachment' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
-                ++$result['unsupported'];
-                $outcomes[ $id ] = 'not_editable';
-                continue;
+        // Each image is claimed before its running-job check, so an overlapping run never sends it too.
+        $claims = new PostJobClaims( ImageAltHandler::TYPE );
+        try {
+            $outcomes = array();
+            $public   = array();
+            $private  = array();
+            foreach ( $ids as $id ) {
+                // A missing ID reads like one the user cannot edit, so the outcome never tells whether it exists.
+                if ( 'attachment' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+                    ++$result['unsupported'];
+                    $outcomes[ $id ] = 'not_editable';
+                    continue;
+                }
+                if ( ! wp_attachment_is_image( $id ) ) {
+                    ++$result['unsupported'];
+                    $outcomes[ $id ] = 'unsupported';
+                    continue;
+                }
+                if ( self::has_alt( $id ) ) {
+                    ++$result['has_alt'];
+                    $outcomes[ $id ] = 'has_alt';
+                    continue;
+                }
+                if ( ! $claims->claim( $id ) ) {
+                    ++$result['in_progress'];
+                    $outcomes[ $id ] = 'in_progress';
+                    continue;
+                }
+                $item = $this->builder->build( $id );
+                if ( null === $item ) {
+                    ++$result['unsupported'];
+                    $outcomes[ $id ] = 'unsupported';
+                    continue;
+                }
+                // Until its batch is sent; an image left when a cloud error stops the run keeps it.
+                $outcomes[ $id ] = 'not_sent';
+                if ( $item['public'] ) {
+                    $public[] = $item;
+                } else {
+                    $private[] = $item;
+                }
             }
-            if ( ! wp_attachment_is_image( $id ) ) {
-                ++$result['unsupported'];
-                $outcomes[ $id ] = 'unsupported';
-                continue;
-            }
-            if ( self::has_alt( $id ) ) {
-                ++$result['has_alt'];
-                $outcomes[ $id ] = 'has_alt';
-                continue;
-            }
-            if ( null !== LatestPostJob::in_flight( $id, ImageAltHandler::TYPE ) ) {
-                ++$result['in_progress'];
-                $outcomes[ $id ] = 'in_progress';
-                continue;
-            }
-            $item = $this->builder->build( $id );
-            if ( null === $item ) {
-                ++$result['unsupported'];
-                $outcomes[ $id ] = 'unsupported';
-                continue;
-            }
-            // Until its batch is sent; an image left when a cloud error stops the run keeps it.
-            $outcomes[ $id ] = 'not_sent';
-            if ( $item['public'] ) {
-                $public[] = $item;
-            } else {
-                $private[] = $item;
-            }
+
+            $job            = array(
+                'user_id'        => $user_id,
+                'update_content' => $update_content,
+            );
+            $this->deadline = null;
+            $this->send( $public, false, $job, $result, $outcomes );
+            $this->send( $private, true, $job, $result, $outcomes );
+
+            return array(
+                'result'   => $result,
+                'outcomes' => $outcomes,
+            );
+        } finally {
+            $claims->release();
         }
-
-        $job            = array(
-            'user_id'        => $user_id,
-            'update_content' => $update_content,
-        );
-        $this->deadline = null;
-        $this->send( $public, false, $job, $result, $outcomes );
-        $this->send( $private, true, $job, $result, $outcomes );
-
-        return array(
-            'result'   => $result,
-            'outcomes' => $outcomes,
-        );
     }
 
     /**

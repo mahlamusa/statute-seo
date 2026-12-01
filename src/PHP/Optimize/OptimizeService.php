@@ -11,6 +11,7 @@ namespace StatuteSeo\Optimize;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Plugin;
 use WP_Error;
@@ -56,6 +57,15 @@ class OptimizeService {
      * @var string
      */
     public const NO_SCOPE = 'no_scope';
+
+    /**
+     * Error code for a post another request is still sending for optimization.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const IN_PROGRESS = 'in_progress';
 
     /**
      * Request builder.
@@ -113,7 +123,9 @@ class OptimizeService {
      * Queue a single-post optimize job.
      *
      * While an optimize job (single or bulk) is still running for the post,
-     * that job is returned instead of paying for a second one.
+     * that job is returned instead of paying for a second one. While another
+     * request is still sending one, IN_PROGRESS is returned, so the post is
+     * never sent twice.
      *
      * @since 1.0.0
      *
@@ -122,31 +134,39 @@ class OptimizeService {
      * @param bool     $featured_image Whether to set a missing featured image once the result is applied.
      *
      * @return JobReceipt|WP_Error Job receipt (the running job's when one exists), or an error (NO_SCOPE without groups,
-     *         NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
+     *         NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG, IN_PROGRESS or a cloud error).
      */
     public function queue_post( WP_Post $post, array $groups, bool $featured_image = false ): JobReceipt|WP_Error {
         if ( empty( $groups ) ) {
             return self::no_scope_error();
         }
 
-        $running = LatestPostJob::in_flight( (int) $post->ID, 'optimize' );
-        if ( null !== $running ) {
-            return new JobReceipt( $running['job_id'], 'queued', null );
+        $claims = new PostJobClaims( 'optimize' );
+        if ( ! $claims->claim( (int) $post->ID ) ) {
+            $running = LatestPostJob::in_flight( (int) $post->ID, 'optimize' );
+
+            return null !== $running
+                ? new JobReceipt( $running['job_id'], 'queued', null )
+                : new WP_Error( self::IN_PROGRESS, __( 'This post is already being sent for optimization. Wait a moment, then check its progress.', 'statute-seo' ), array( 'status' => 409 ) );
         }
 
-        $payload = $this->prepare( $post, $groups );
-        if ( is_wp_error( $payload ) ) {
-            return $payload;
-        }
+        try {
+            $payload = $this->prepare( $post, $groups );
+            if ( is_wp_error( $payload ) ) {
+                return $payload;
+            }
 
-        $job            = self::job_record( $post, $payload, $featured_image );
-        $job['user_id'] = get_current_user_id();
+            $job            = self::job_record( $post, $payload, $featured_image );
+            $job['user_id'] = get_current_user_id();
 
-        $receipt = Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
-        if ( ! is_wp_error( $receipt ) ) {
-            OptimizeStatus::set( (int) $post->ID, OptimizeStatus::QUEUED );
+            $receipt = Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
+            if ( ! is_wp_error( $receipt ) ) {
+                OptimizeStatus::set( (int) $post->ID, OptimizeStatus::QUEUED );
+            }
+            return $receipt;
+        } finally {
+            $claims->release();
         }
-        return $receipt;
     }
 
     /**

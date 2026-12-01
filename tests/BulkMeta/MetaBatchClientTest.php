@@ -843,6 +843,52 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
+     * Two runs whose selections overlap, or by two users, never send the same post twice.
+     *
+     * The second run, started while the first waits on Statute Cloud, reports
+     * the shared post as in progress and sends only the post the first did not.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_overlapping_selections_send_a_shared_post_once(): void {
+        $this->stub_queueable_posts();
+        $api     = Mockery::mock( ApiClient::class );
+        $service = new BulkMetaService( $api );
+        $sent    = array();
+        $second  = null;
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )
+            ->twice()
+            ->andReturnUsing(
+                function ( $endpoint, $body ) use ( $service, &$sent, &$second ) {
+                    $ids    = array_column( $body['posts'], 'post_id' );
+                    $sent[] = $ids;
+                    if ( 1 === count( $sent ) ) {
+                        $second = $service->queue_with_outcomes( array( 2, 3 ), 8, array( 'title', 'description' ), 'empty' );
+                    }
+                    return $this->batch_response( 'b-' . count( $sent ), $ids );
+                }
+            );
+
+        $first = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 2, $first['queued'] );
+        $this->assertSame( array( array( 1, 2 ), array( 3 ) ), $sent, 'The shared post is sent and charged once.' );
+        $this->assertSame(
+            array(
+                2 => 'in_progress',
+                3 => 'queued',
+            ),
+            $second['outcomes']
+        );
+        $this->assertSame( 1, $second['result']['in_progress'] );
+        $this->assertSame( 0, $second['result']['skipped'] );
+        $this->assertSame( array(), $this->db->rows, 'Every claim is released.' );
+    }
+
+    /**
      * A failed submission releases the lock, so the user can try again at once.
      *
      * @since 1.0.0

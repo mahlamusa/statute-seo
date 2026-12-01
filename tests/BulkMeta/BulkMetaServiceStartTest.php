@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\BulkMeta\BulkMetaService;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use WP_Error;
 
 /**
@@ -39,6 +40,7 @@ class BulkMetaServiceStartTest extends TestCase {
      */
     protected function setUp(): void {
         parent::setUp();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the locks.
         Monkey\setUp();
         $this->transients = array();
 
@@ -69,6 +71,7 @@ class BulkMetaServiceStartTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();

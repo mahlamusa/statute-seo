@@ -92,6 +92,9 @@ trait StubsPendingJobs {
         $this->transient_expires = array();
         $this->connection_stamp  = '';
 
+        // Post meta stand-ins read the test's own arrays, so there is no meta cache to drop.
+        Functions\when( 'wp_cache_delete' )->justReturn( true );
+
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
                 if ( 'statute_seo_settings' === $name ) {

@@ -15,6 +15,7 @@ use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 
 /**
@@ -45,6 +46,7 @@ class BulkProgressTest extends TestCase {
      */
     protected function setUp(): void {
         parent::setUp();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the locks.
         Monkey\setUp();
 
         $this->meta = array();
@@ -86,6 +88,7 @@ class BulkProgressTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         parent::tearDown();
     }
@@ -297,6 +300,51 @@ class BulkProgressTest extends TestCase {
         $this->assertSame( 0, $this->batch_status( $progress, 'b-1' )['completed'] );
         $this->assertArrayNotHasKey( 11, $this->meta );
         $this->assertSame( array(), $progress->statuses( 99 ) );
+    }
+
+    /**
+     * A batch started while another request writes the user's batches waits for it, so both batches are kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_batches_started_together_are_both_kept(): void {
+        $db   = $GLOBALS['wpdb'];
+        $name = BulkProgress::LOCK_PREFIX . '3';
+        // Another request holds the lock while it records its own batch.
+        $db->rows[ $name ] = time() . '-other';
+        $attempts          = 0;
+        $db->before_insert = function () use ( $db, $name, &$attempts ) {
+            ++$attempts;
+            if ( 2 === $attempts ) {
+                $db->before_insert = null;
+                unset( $db->rows[ $name ] );
+                $this->start( new BulkProgress(), 'b-1', array( 10, 11 ) );
+            }
+        };
+
+        $progress = $this->start( new BulkProgress(), 'b-2', array( 12 ), BulkProgress::KIND_META );
+
+        $this->assertSame( array( 'b-1', 'b-2' ), array_column( $progress->statuses( 3 ), 'batch_id' ) );
+        $this->assertSame( array( true, true ), array_column( $progress->statuses( 3 ), 'active' ) );
+        $this->assertSame( array(), $db->rows, 'The lock is released.' );
+    }
+
+    /**
+     * A lock on the user's batches left by a request that died is taken over, so a new batch is still recorded.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_a_stale_lock_does_not_block_a_new_batch(): void {
+        $GLOBALS['wpdb']->rows[ BulkProgress::LOCK_PREFIX . '3' ] = ( time() - 60 ) . '-dead';
+
+        $progress = $this->started();
+
+        $this->assertSame( array( 'b-1' ), array_column( $progress->statuses( 3 ), 'batch_id' ) );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows );
     }
 
     /**

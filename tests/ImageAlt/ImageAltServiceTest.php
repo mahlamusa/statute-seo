@@ -15,9 +15,11 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Jobs\ImageAltHandler;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\ImageAlt\ImageAltClient;
 use StatuteSeo\ImageAlt\ImageAltRequestBuilder;
 use StatuteSeo\ImageAlt\ImageAltService;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 
@@ -60,6 +62,7 @@ class ImageAltServiceTest extends TestCase {
      */
     protected function setUp(): void {
         parent::setUp();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the locks.
         Monkey\setUp();
 
         $this->alts = array();
@@ -76,6 +79,7 @@ class ImageAltServiceTest extends TestCase {
         Functions\when( 'wp_attachment_is_image' )->justReturn( true );
         Functions\when( 'current_user_can' )->justReturn( true );
         Functions\when( 'get_locale' )->justReturn( 'de_DE' );
+        Functions\when( 'wp_cache_delete' )->justReturn( true );
         Functions\when( 'get_post_meta' )->alias(
             function ( $id ) {
                 return $this->alts[ $id ] ?? '';
@@ -91,6 +95,7 @@ class ImageAltServiceTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         if ( is_file( $this->file ) ) {
             unlink( $this->file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture cleanup.
         }
@@ -433,6 +438,52 @@ class ImageAltServiceTest extends TestCase {
         );
         $this->assertCount( 1, $this->sent );
         $this->assertNull( $result['error'] );
+    }
+
+    /**
+     * An image another run is still sending is not sent again and is reported as in progress.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_image_another_run_is_sending_is_in_progress(): void {
+        $other = new PostJobClaims( ImageAltHandler::TYPE );
+        $other->claim( 1 );
+
+        $run = $this->service( array( 1, 2 ), true, array( $this, 'accept' ) )->queue_with_outcomes( array( 1, 2 ), 5, false );
+
+        $this->assertSame(
+            array(
+                1 => 'in_progress',
+                2 => 'queued',
+            ),
+            $run['outcomes']
+        );
+        $this->assertSame( 1, $run['result']['in_progress'] );
+        $this->assertSame( array( 2 ), array_column( $this->sent[0], 'attachment_id' ), 'Only the free image is sent and charged.' );
+        $this->assertSame( array( PostJobClaims::PREFIX . ImageAltHandler::TYPE . '_1' ), array_keys( $GLOBALS['wpdb']->rows ) );
+    }
+
+    /**
+     * A run releases its claims after a cloud error stops it, as after a run that queued.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_claims_are_released_when_a_cloud_error_stops_the_run(): void {
+        $respond = static function () {
+            return new WP_Error( 'http_request_failed', 'Timed out.' );
+        };
+
+        $run = $this->service( array( 1, 2 ), true, $respond )->queue_with_outcomes( array( 1, 2 ), 5, false );
+
+        $this->assertNotNull( $run['result']['error'] );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows );
+
+        $this->service( array( 1, 2 ), true, array( $this, 'accept' ) )->queue( array( 1, 2 ), 5, false );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows );
     }
 
     /**

@@ -22,6 +22,7 @@ use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\BulkCancelService;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 
@@ -86,6 +87,7 @@ class BulkCancelServiceTest extends TestCase {
      */
     protected function setUp(): void {
         parent::setUp();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the locks.
         Monkey\setUp();
 
         $this->stub_pending_jobs();
@@ -188,6 +190,7 @@ class BulkCancelServiceTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
