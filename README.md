@@ -35,8 +35,8 @@ The plugin contacts no other site until you turn a feature on that needs it. [re
 
 ## Installation
 
-1. Download the latest release zip, or install **Statute SEO** from **Plugins > Add New Plugin** once it is listed on WordPress.org.
-2. Upload it from **Plugins > Add New Plugin > Upload Plugin** and activate it.
+1. Install **Statute SEO** from **Plugins > Add New Plugin** once it is listed on WordPress.org, or upload a zip from [Releases](https://github.com/mahlamusa/statute-seo/releases) in **Plugins > Add New Plugin > Upload Plugin**.
+2. Activate it.
 3. Follow the setup wizard, then review **Statute SEO > Modules** and **Statute SEO > Settings**.
 
 ## Development
@@ -66,7 +66,7 @@ Checks to run before a pull request:
 
 ```bash
 vendor/bin/phpunit
-vendor/bin/phpcs
+vendor/bin/phpcs --standard=phpcs.xml src/PHP/
 vendor/bin/phpstan analyse -c phpstan.neon --memory-limit=2G
 npm test
 ```

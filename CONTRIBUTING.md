@@ -35,8 +35,8 @@ Then activate **Statute SEO** in **Plugins**.
 5. Run the checks:
 
    ```bash
-   vendor/bin/phpcbf      # fix what can be fixed automatically
-   vendor/bin/phpcs
+   vendor/bin/phpcbf --standard=phpcs.xml src/PHP/   # fix what can be fixed automatically
+   vendor/bin/phpcs --standard=phpcs.xml src/PHP/
    vendor/bin/phpstan analyse -c phpstan.neon --memory-limit=2G
    vendor/bin/phpunit
    npm test
