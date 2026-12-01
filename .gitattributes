@@ -48,3 +48,10 @@
 /login.yaml              export-ignore
 /auth.json               export-ignore
 /dashboard-chip.png      export-ignore
+
+# GitHub repository files, not part of the plugin download.
+/README.md               export-ignore
+/CONTRIBUTING.md         export-ignore
+/SECURITY.md             export-ignore
+/LICENSE                 export-ignore
+/.github/                export-ignore
