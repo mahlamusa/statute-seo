@@ -251,6 +251,34 @@ class AbilityLogTest extends AbilitiesTestCase {
     }
 
     /**
+     * Expired jobs are pruned in batches too, until a batch is not full.
+     *
+     * @return void
+     */
+    public function test_prune_removes_expired_jobs_in_batches(): void {
+        $log = Mockery::mock( AbilityLogRepository::class );
+        $log->shouldReceive( 'delete_older_than' )->once()->andReturn( 0 );
+        $jobs = Mockery::mock( JobRegistry::class );
+        $jobs->shouldReceive( 'prune_expired' )->with( AbilityLogPruneJob::BATCH )->times( 3 )->andReturn( AbilityLogPruneJob::BATCH, AbilityLogPruneJob::BATCH, 7 );
+
+        $this->assertSame( 0, ( new AbilityLogPruneJob( $log, $jobs ) )->prune(), 'Only log rows are counted.' );
+    }
+
+    /**
+     * A full backlog of expired jobs stops after the most batches a run allows.
+     *
+     * @return void
+     */
+    public function test_prune_of_expired_jobs_stops_at_the_batch_limit(): void {
+        $log = Mockery::mock( AbilityLogRepository::class );
+        $log->shouldReceive( 'delete_older_than' )->once()->andReturn( 0 );
+        $jobs = Mockery::mock( JobRegistry::class );
+        $jobs->shouldReceive( 'prune_expired' )->times( AbilityLogPruneJob::MAX_BATCHES )->andReturn( AbilityLogPruneJob::BATCH );
+
+        $this->assertSame( 0, ( new AbilityLogPruneJob( $log, $jobs ) )->prune(), 'Only log rows are counted.' );
+    }
+
+    /**
      * The Logs tab route answers a page with dates and names, and the filter options.
      *
      * @return void

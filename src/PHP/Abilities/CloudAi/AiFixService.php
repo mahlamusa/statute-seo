@@ -130,7 +130,7 @@ class AiFixService {
 
         $items = $this->items( $post_ids, $run['outcomes'], 'post_id' );
 
-        return $this->outcome( $job_id, $items, $post_ids, count( $items['queued'] ) < count( $post_ids ) );
+        return $this->outcome( $job_id, $items, count( $items['queued'] ) < count( $post_ids ) );
     }
 
     /**
@@ -173,7 +173,7 @@ class AiFixService {
 
         $items = $this->items( $post_ids, $run['outcomes'], 'post_id' );
 
-        return $this->outcome( $job_id, $items, $post_ids, count( $items['queued'] ) < count( $post_ids ) );
+        return $this->outcome( $job_id, $items, count( $items['queued'] ) < count( $post_ids ) );
     }
 
     /**
@@ -218,7 +218,7 @@ class AiFixService {
         // The mapped message, as the ability error would say nothing was charged.
         $items['error'] = $error instanceof WP_Error ? CloudErrorMapper::map( $error )['message'] : null;
 
-        return $this->outcome( $job_id, $items, $ids, $result['queued'] < count( $missing ) );
+        return $this->outcome( $job_id, $items, $result['queued'] < count( $missing ) );
     }
 
     /**
@@ -274,7 +274,7 @@ class AiFixService {
      */
     private function refusal( WP_Error $error, array $post_ids, array $outcomes ) {
         if ( 'no_valid_posts' === $error->get_error_code() ) {
-            return $this->outcome( null, $this->items( $post_ids, $outcomes, 'post_id' ), $post_ids, true );
+            return $this->outcome( null, $this->items( $post_ids, $outcomes, 'post_id' ), true );
         }
 
         return $this->cloud_error( $error );
@@ -287,13 +287,12 @@ class AiFixService {
      *
      * @param string|null          $job_id  Job ID, or null when nothing was queued.
      * @param array<string, mixed> $items   Queued IDs, skipped items and any other output.
-     * @param int[]                $ids     Posts or images the call named.
      * @param bool                 $partial Whether some items were not queued.
      *
      * @return AbilityOutcome Outcome; credits are charged as the results arrive, so none are recorded yet.
      */
-    private function outcome( ?string $job_id, array $items, array $ids, bool $partial ): AbilityOutcome {
-        $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $items )->with_object_ids( $ids );
+    private function outcome( ?string $job_id, array $items, bool $partial ): AbilityOutcome {
+        $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $items )->with_object_ids( $items['queued'] );
         if ( null !== $job_id ) {
             $outcome = $outcome->with_job_id( $job_id );
         }

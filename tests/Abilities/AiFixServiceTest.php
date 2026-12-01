@@ -219,7 +219,7 @@ class AiFixServiceTest extends AbilitiesTestCase {
             $output['skipped']
         );
         $this->assertSame( 'partial', $outcome->result() );
-        $this->assertSame( array( 4, 5 ), $outcome->object_ids() );
+        $this->assertSame( array( 4 ), $outcome->object_ids(), 'The agent log names only the queued posts.' );
         $this->assertSame( $output['job_id'], $outcome->job_id() );
 
         $job = $this->job( $output['job_id'] );
@@ -440,8 +440,10 @@ class AiFixServiceTest extends AbilitiesTestCase {
             )
         );
 
-        $output = $this->service()->optimize( array( 'post_ids' => array( 9, 10, 801 ) ) )->output();
+        $outcome = $this->service()->optimize( array( 'post_ids' => array( 9, 10, 801 ) ) );
+        $output  = $outcome->output();
 
+        $this->assertSame( array(), $outcome->object_ids(), 'A run that queued nothing names no post in the agent log.' );
         $this->assertEachIdOnce( $output, array( 9, 10, 801 ), 'post_id' );
         $this->assertSame( array( 'not_editable', 'not_audited', 'not_editable' ), array_column( $output['skipped'], 'reason' ) );
     }
@@ -546,6 +548,7 @@ class AiFixServiceTest extends AbilitiesTestCase {
         $this->assertSame( array( 500 ), $outcome->output()['queued'] );
         $this->assertSame( 'not_sent', $outcome->output()['skipped'][0]['reason'] );
         $this->assertSame( 'partial', $outcome->result() );
+        $this->assertSame( array( 500 ), $outcome->object_ids(), 'The agent log names only the images sent.' );
         $this->assertSame( '500', $this->job( $outcome->output()['job_id'] )['ref'], 'The job follows only the images sent.' );
         $this->assertNotNull( $outcome->output()['job_id'] );
         $this->assertStringContainsString( 'enough Statute Cloud credits', $outcome->output()['error'] );

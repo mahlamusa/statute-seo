@@ -159,16 +159,39 @@ class AbilityLogPruneJob extends AbstractJob implements RecurringJobInterface {
      */
     public function prune(): int {
         $before  = gmdate( 'Y-m-d H:i:s', time() - self::RETENTION_DAYS * DAY_IN_SECONDS );
+        $deleted = $this->in_batches(
+            function () use ( $before ): int {
+                return $this->log->delete_older_than( $before, self::BATCH );
+            }
+        );
+
+        $this->in_batches(
+            function (): int {
+                return $this->jobs->prune_expired( self::BATCH );
+            }
+        );
+
+        return $deleted;
+    }
+
+    /**
+     * Run a batch delete until a batch is not full, at most {@see self::MAX_BATCHES} times.
+     *
+     * @since 1.0.0
+     *
+     * @param callable(): int $delete Deletes one batch of {@see self::BATCH} and returns how many it deleted.
+     *
+     * @return int Items deleted in all batches.
+     */
+    private function in_batches( callable $delete ): int {
         $deleted = 0;
         for ( $batch = 0; $batch < self::MAX_BATCHES; $batch++ ) {
-            $removed  = $this->log->delete_older_than( $before, self::BATCH );
+            $removed  = $delete();
             $deleted += $removed;
             if ( $removed < self::BATCH ) {
                 break;
             }
         }
-
-        $this->jobs->prune_expired( self::BATCH );
 
         return $deleted;
     }
