@@ -2,6 +2,8 @@
 namespace StatuteSeo\Audit;
 
 use StatuteSeo\Frontend\PostSeoMeta;
+use StatuteSeo\Services\LinkExtractor;
+use StatuteSeo\Settings;
 use StatuteSeo\Utils\UrlProbe;
 use WP_Post;
 use Elementor\Plugin;
@@ -105,6 +107,18 @@ class AuditContext {
     private const HTTP_TIMEOUT = 5;
 
     /**
+     * HTTP result code for a URL on another site that was not requested.
+     *
+     * Images on other sites are only requested once the user turns on
+     * Settings > Broken Link Detection > Check links and images on other sites.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const NOT_CHECKED_OTHER_SITE = -2;
+
+    /**
      * Build context from a post, pre-computing shared values.
      *
      * The SEO title and meta description are the ones the post's page
@@ -198,6 +212,9 @@ class AuditContext {
      * is returned, so servers that reject HEAD are not reported as broken.
      * Results are stored in a 24-hour site transient keyed by URL.
      * On timeout, returns code -1 so callers can emit an info result.
+     * A URL on another site is not requested, and returns code
+     * {@see self::NOT_CHECKED_OTHER_SITE}, unless the user opted in to
+     * checking links and images on other sites.
      *
      * @since 1.0.0
      *
@@ -264,6 +281,13 @@ class AuditContext {
      * @return array{code: int, size: int|null} HTTP result.
      */
     private function http_request( string $url, string $method ): array {
+        if ( ! self::may_request( $url ) ) {
+            return array(
+                'code' => self::NOT_CHECKED_OTHER_SITE,
+                'size' => null,
+            );
+        }
+
         if ( isset( $this->http_cache[ $url ] ) ) {
             return $this->http_cache[ $url ];
         }
@@ -302,6 +326,35 @@ class AuditContext {
         $this->http_cache[ $url ] = $result;
 
         return $result;
+    }
+
+    /**
+     * Whether the audit may send a request to a URL.
+     *
+     * URLs on this site (the host of the home or WordPress address, or a
+     * relative URL) are always allowed. URLs on other sites are allowed only
+     * when Settings > Broken Link Detection > Check links and images on other
+     * sites is on, which is off by default.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url URL to check.
+     *
+     * @return bool True when the URL may be requested.
+     */
+    private static function may_request( string $url ): bool {
+        if ( (bool) Settings::get( 'broken_links', 'check_external', false ) ) {
+            return true;
+        }
+
+        foreach ( array( home_url(), site_url() ) as $site_url ) {
+            $site_host = (string) wp_parse_url( $site_url, PHP_URL_HOST );
+            if ( 'external' !== LinkExtractor::classify_url( $url, $site_host ) ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

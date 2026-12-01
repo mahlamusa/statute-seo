@@ -16,7 +16,10 @@ defined( 'ABSPATH' ) || exit;
  * - warning : any image between the pass and warn thresholds
  * - fail    : any image over the warn threshold (default 1MB)
  *
- * Uses HEAD requests with 24h transient caching per URL.
+ * Uses HEAD requests with 24h transient caching per URL. Images on other
+ * sites are only requested once the user turns on checking links and images
+ * on other sites; until then a post whose images on this site are all under
+ * the pass threshold gets an info result saying which were not checked.
  *
  * @since 1.0.0
  */
@@ -94,12 +97,18 @@ final class ImageWeightUnderThreshold extends AbstractCriterion {
             return $this->info( __( 'No images in content — image-weight check skipped.', 'statute-seo' ) );
         }
 
-        $urls  = array_unique( $matches[1] );
-        $count = count( $urls );
-        $worst = 'pass';
+        $urls        = array_unique( $matches[1] );
+        $count       = count( $urls );
+        $worst       = 'pass';
+        $not_checked = 0;
 
         foreach ( $urls as $url ) {
             $head = $ctx->head( $url );
+
+            if ( AuditContext::NOT_CHECKED_OTHER_SITE === $head['code'] ) {
+                ++$not_checked;
+                continue;
+            }
 
             if ( -1 === $head['code'] ) {
                 // Timeout — skip; already returns info from head() caller level.
@@ -141,6 +150,27 @@ final class ImageWeightUnderThreshold extends AbstractCriterion {
                     __( 'One or more images are between %1$s and %2$s — consider optimising.', 'statute-seo' ),
                     $pass_size,
                     $warn_size
+                )
+            );
+        }
+
+        if ( $not_checked === $count ) {
+            return $this->not_checked_on_other_site(
+                sprintf(
+                    /* translators: %d: number of images. */
+                    _n( '%d image is on another site, so it was not checked.', 'All %d images are on other sites, so they were not checked.', $count, 'statute-seo' ),
+                    $count
+                )
+            );
+        }
+
+        if ( $not_checked > 0 ) {
+            return $this->not_checked_on_other_site(
+                sprintf(
+                    /* translators: 1: number of images on other sites. 2: recommended image file size, for example 500 KB. */
+                    _n( '%1$d image is on another site, so it was not checked. The images on this site are under %2$s.', '%1$d images are on other sites, so they were not checked. The images on this site are under %2$s.', $not_checked, 'statute-seo' ),
+                    $not_checked,
+                    $pass_size
                 )
             );
         }

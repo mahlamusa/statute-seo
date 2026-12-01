@@ -179,4 +179,129 @@ class GscOAuthReturnTest extends TestCase {
         $_GET = array();
         $this->addToAssertionCount( 1 );
     }
+
+    /**
+     * Stub a user who can manage the settings and a nonce check that accepts only `good-nonce`.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, string> $query Query arguments of the return request.
+     *
+     * @return void
+     */
+    private function stub_return_request( array $query ): void {
+        $_GET = $query;
+        Functions\when( 'current_user_can' )->justReturn( true );
+        Functions\when( 'wp_unslash' )->returnArg();
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'wp_verify_nonce' )->alias(
+            static function ( $nonce, $action ) {
+                return 'good-nonce' === $nonce && GscOAuthReturn::NONCE_ACTION === $action ? 1 : false;
+            }
+        );
+    }
+
+    /**
+     * A return without the nonce is refused and the session is not exchanged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_return_without_nonce_is_refused_before_the_exchange(): void {
+        $this->stub_return_request(
+            array(
+                GscOAuthReturn::STATUS_ARG  => 'ok',
+                GscOAuthReturn::SESSION_ARG => 'sess-1',
+            )
+        );
+        $service = Mockery::mock( GscService::class );
+        $service->shouldNotReceive( 'handle_oauth_return' );
+
+        $this->assertSame( self::PAGE . '&gsc_error=return_not_verified', $this->handler( $service )->handle_request() );
+
+        $_GET = array();
+    }
+
+    /**
+     * A return with a nonce that does not verify is refused and the session is not exchanged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_return_with_bad_nonce_is_refused_before_the_exchange(): void {
+        $this->stub_return_request(
+            array(
+                GscOAuthReturn::STATUS_ARG  => 'ok',
+                GscOAuthReturn::SESSION_ARG => 'sess-1',
+                GscOAuthReturn::NONCE_ARG   => 'bad-nonce',
+            )
+        );
+        $service = Mockery::mock( GscService::class );
+        $service->shouldNotReceive( 'handle_oauth_return' );
+
+        $this->assertSame( self::PAGE . '&gsc_error=return_not_verified', $this->handler( $service )->handle_request() );
+
+        $_GET = array();
+    }
+
+    /**
+     * A return with a valid nonce exchanges the session.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_return_with_valid_nonce_exchanges_the_session(): void {
+        $this->stub_return_request(
+            array(
+                GscOAuthReturn::STATUS_ARG  => 'ok',
+                GscOAuthReturn::SESSION_ARG => 'sess-1',
+                GscOAuthReturn::NONCE_ARG   => 'good-nonce',
+            )
+        );
+        $service = Mockery::mock( GscService::class );
+        $service->shouldReceive( 'handle_oauth_return' )->once()->with( 'sess-1' )->andReturn( array( 'account_email' => 'a@example.test' ) );
+
+        $this->assertSame( self::PAGE . '&gsc_connected=1', $this->handler( $service )->handle_request() );
+
+        $_GET = array();
+    }
+
+    /**
+     * A user who cannot manage the settings is left alone, even with a valid nonce.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_return_for_user_without_capability_is_ignored(): void {
+        $this->stub_return_request(
+            array(
+                GscOAuthReturn::STATUS_ARG => 'ok',
+                GscOAuthReturn::NONCE_ARG  => 'good-nonce',
+            )
+        );
+        Functions\when( 'current_user_can' )->justReturn( false );
+        $service = Mockery::mock( GscService::class );
+        $service->shouldNotReceive( 'handle_oauth_return' );
+
+        $this->assertNull( $this->handler( $service )->handle_request() );
+
+        $_GET = array();
+    }
+
+    /**
+     * The return URL sent to Statute Cloud carries a nonce for the connect action.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_return_url_carries_the_nonce(): void {
+        Functions\expect( 'wp_create_nonce' )->once()->with( GscOAuthReturn::NONCE_ACTION )->andReturn( 'abc123' );
+
+        $this->assertSame( self::PAGE . '&statute_gsc_nonce=abc123', GscOAuthReturn::return_url() );
+    }
 }

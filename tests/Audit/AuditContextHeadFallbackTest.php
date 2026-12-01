@@ -36,6 +36,12 @@ class AuditContextHeadFallbackTest extends TestCase {
         Monkey\setUp();
         Functions\when( 'get_site_transient' )->justReturn( false );
         Functions\when( 'set_site_transient' )->justReturn( true );
+        Functions\when( '__' )->returnArg();
+        // The audit requests images on this site; example.test is this site.
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test' );
+        Functions\when( 'site_url' )->justReturn( 'https://example.test' );
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
         Functions\when( 'is_wp_error' )->alias(
             static function ( $thing ) {
                 return $thing instanceof WP_Error;

@@ -14,7 +14,7 @@ SEO for WordPress: titles, meta, schema, sitemaps, redirects and site audits, wi
 
 Statute SEO controls how every post, page, term and author appears in search and on social networks, scores content against 42 SEO and readability checks, and audits the whole site so you know what to fix next.
 
-Everything works without an account except the optional AI tools, Content AI writing, rank tracking and Search Console reports, which need a free Statute Cloud connection. Without one, the plugin contacts other sites only for IndexNow and external link checks, both off by default, and when the SEO audit checks images your posts use that are hosted elsewhere (see External services).
+Everything works without an account except the optional AI tools, Content AI writing, rank tracking and Search Console reports, which need a free Statute Cloud connection. Without one, the plugin contacts other sites only for IndexNow and for checking links and images hosted on other sites, both off by default (see External services).
 
 Most features are modules in **Statute SEO > Modules** that you can turn on or off.
 
@@ -142,14 +142,14 @@ Yes. The WooCommerce module turns on by itself while WooCommerce is active and a
 Nothing is sent to Statute Cloud until you connect the site, and even then the Hub sync stays off until you turn on **Send daily site stats to the Hub**. Without Statute Cloud, only these make requests from your site:
 
 * Instant Indexing, off by default: once you turn it on in **Statute SEO > Modules**, it submits the address of each item of a chosen post type that you publish, update or unpublish to IndexNow.
-* Broken link detection checks links to your own site. It checks links to other websites only once you turn on **Check external links** (off by default).
-* The SEO audit, when a post is saved and when you run it, loads your own pages and checks the images each post embeds and its social image, which may be hosted on other sites.
+* Broken link detection checks links to your own site. It checks links to other websites only once you turn on **Check links and images on other sites** (off by default).
+* The SEO audit, when a post is saved and when you run it, loads your own pages and checks the images each post embeds and its social image when they are on your own site. It checks images hosted on other sites only once you turn on **Check links and images on other sites**.
 
 See External services below for every remote request, what it sends and when.
 
 = What happens to my data when I delete the plugin? =
 
-By default your SEO data is kept, so you can reinstall without losing work. To remove all of it, turn on **Delete all data on uninstall** in **Statute SEO > Settings > General** (Danger zone) before deleting the plugin. With that setting on, deleting the plugin also stops rank tracking for the site and asks Statute Cloud to revoke the site's access token.
+By default your SEO data is kept, so you can reinstall without losing work. To remove all of it, turn on **Delete all data on uninstall** in **Statute SEO > Settings > General** (Danger zone) before deleting the plugin. With that setting on, deleting the plugin also stops rank tracking for the site and asks Statute Cloud to revoke the site's access token. On a multisite network each site's data follows that site's own setting, and the SEO data stored with user accounts, which all sites share, is removed only when every site has the setting on.
 
 = Which third-party libraries does it bundle? =
 
@@ -209,28 +209,25 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**.
 
 = Requests to your own site and to linked pages =
 
-* Broken link detection (on by default, in **Statute SEO > Settings**) sends a plain HEAD or GET request, with the user agent "Statute SEO Broken Link Checker", to each link to your own site in your content when a post is saved and in a daily scan. It requests links to other websites only once you turn on **Check external links** (off by default).
-* The SEO audit, when a post is saved and when you run it, loads the post's page from your site and sends a HEAD or GET request to each image the post embeds and to its social image, including images hosted on other sites. The Site Auditor, when you run it, also requests your sitemap address if the Sitemap module is off.
+* Broken link detection (on by default, in **Statute SEO > Settings**) sends a plain HEAD or GET request, with the user agent "Statute SEO Broken Link Checker", to each link to your own site in your content when a post is saved and in a daily scan. It requests links to other websites only once you turn on **Check links and images on other sites** in **Statute SEO > Settings > Broken Link Detection** (off by default).
+* The SEO audit, when a post is saved and when you run it, loads the post's page from your site and sends a HEAD or GET request to each image the post embeds and to its social image when they are on your own site. Images hosted on other sites are requested only once you turn on the same **Check links and images on other sites** setting; until then the audit reports them as not checked. The Site Auditor, when you run it, also requests your sitemap address if the Sitemap module is off.
 
 == Development and source code ==
 
-The complete, human-readable source code for Statute SEO is in the public WordPress.org SVN repository for this plugin:
-
-* **Browse source:** https://plugins.trac.wordpress.org/browser/statute-seo/trunk/
-* **SVN checkout:** `svn checkout https://plugins.svn.wordpress.org/statute-seo/trunk/ statute-seo`
-
-The `trunk/` directory contains:
+The complete, human-readable source code ships inside the plugin download. The minified files under `assets/dist/` are built from these files, which are in the plugin folder next to them:
 
 * `src/PHP/`: the PHP code (PSR-4 autoloaded, plain readable PHP).
 * `assets/js/` and `assets/css/`: the Vue 3 and JavaScript sources for the admin screens, the SEO drawer and the writing tools, compiled into the minified files under `assets/dist/`.
-* `package.json`, `package-lock.json`, `vite.config.js` and `composer.json`: the build configuration needed to reproduce the `assets/dist/` files.
+* `package.json`, `package-lock.json`, `vite.config.js` and `vite.licensio-kb.config.js`: the build configuration and pinned build dependencies needed to reproduce the `assets/dist/` files.
+* `composer.json`: the PHP autoloader and runtime dependency (Action Scheduler). The installed PHP dependencies ship in `vendor/`.
 * The current `assets/dist/` build, with a source map (`*.js.map`) beside every script.
 
-To rebuild `assets/dist/` from a `trunk/` checkout:
+To rebuild `assets/dist/` from the plugin folder:
 
-1. Run `composer install --no-dev` to install the PHP dependencies (the autoloader and Action Scheduler).
-2. Run `npm ci` to install the JavaScript build dependencies pinned in `package-lock.json`.
-3. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. Run `npm run dev` for the Vite development server.
+1. Run `npm ci` to install the JavaScript build dependencies pinned in `package-lock.json`.
+2. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. Run `npm run dev` for the Vite development server.
+
+Once the plugin is published on WordPress.org, the same source is also available in its SVN repository at https://plugins.svn.wordpress.org/statute-seo/ and can be browsed at https://plugins.trac.wordpress.org/browser/statute-seo/.
 
 = How files under `assets/dist/` map to readable source =
 
@@ -239,6 +236,7 @@ Each minified script has a source map beside it (for example `assets/dist/js/das
 * `assets/dist/js/{entry}.min.js`: one admin screen or editor integration. Source: `assets/js/entries/{entry}.js` (for example `dashboard.min.js` comes from `assets/js/entries/dashboard.js`). Entries: `dashboard`, `site-auditor`, `status-tools`, `modules`, `ai`, `settings`, `onboarding`, `search-console`, `redirections`, `list-table-scores`, `media-alt-text`, `writing-block-editor`, `writing-classic`, `writing-elementor`, `writing-product`.
 * `assets/dist/js/statute-seo-drawer.min.js`: the SEO drawer. Source: `assets/js/seo-drawer/main.js`.
 * `assets/dist/js/writing-tinymce.min.js`: the Content AI button of the classic editor. Source: `assets/js/writing/classic/tinymcePlugin.js`.
+* `assets/dist/js/licensio-kb.min.js`: the Licensio Knowledge Base integration, built on its own by `vite.licensio-kb.config.js`. Source: `assets/js/integrations/licensio-kb.js`.
 * `assets/dist/js/{name}-{hash}.min.js`: shared chunks that Vite splits out when two or more entry points import the same module. They hold only code from `assets/js/` and the bundled libraries listed in the FAQ (from `node_modules/`).
 * `assets/dist/css/{name}.min.css`: CSS compiled from `assets/css/design-system.css` and the styles in the Vue single-file components under `assets/js/`.
 

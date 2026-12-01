@@ -5,6 +5,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Service class for extracting and classifying links from HTML content.
+ *
+ * @since 1.0.0
  */
 class LinkExtractor {
 
@@ -80,11 +82,17 @@ class LinkExtractor {
     /**
      * Classify a URL as internal, external, or ignored.
      *
+     * Also used by the SEO audit to tell images on this site from images on
+     * other sites, which it only requests once the user opts in.
+     *
+     * @since 1.0.0
+     *
      * @param string $url       The URL to classify.
      * @param string $site_host The host of the current site.
+     *
      * @return string 'internal', 'external', or 'ignored'.
      */
-    private static function classify_url( string $url, string $site_host ): string {
+    public static function classify_url( string $url, string $site_host ): string {
         $url = trim( $url );
 
         // Ignored protocols or empty hrefs.

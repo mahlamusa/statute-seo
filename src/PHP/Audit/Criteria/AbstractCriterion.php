@@ -83,6 +83,24 @@ abstract class AbstractCriterion implements CriterionInterface {
     }
 
     /**
+     * Build the info result for images on other sites that were not requested.
+     *
+     * Adds where to turn on checking images on other sites to the sentence
+     * saying what was not checked.
+     *
+     * @since 1.0.0
+     *
+     * @param string $not_checked Translated sentence saying what was not checked.
+     *
+     * @return CriterionResult Result with status info.
+     */
+    protected function not_checked_on_other_site( string $not_checked ): CriterionResult {
+        return $this->info(
+            $not_checked . ' ' . __( 'To check images on other sites, turn on Check links and images on other sites in Statute SEO > Settings > Broken Link Detection.', 'statute-seo' )
+        );
+    }
+
+    /**
      * Build an na result (excluded from scoring, used for unsupported locales).
      *
      * @since 1.0.0

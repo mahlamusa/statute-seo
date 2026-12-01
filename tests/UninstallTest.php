@@ -41,6 +41,24 @@ class UninstallTest extends TestCase {
     private array $requests = array();
 
     /**
+     * Query that deletes the plugin's user meta.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const USERMETA_DELETE = "DELETE FROM wp_usermeta WHERE meta_key LIKE '\\_statute\\_seo\\_%'";
+
+    /**
+     * Query that deletes the plugin's site transients from network meta.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const SITEMETA_DELETE = "DELETE FROM wp_sitemeta WHERE meta_key LIKE '\\_site\\_transient\\_statute\\_seo\\_%' OR meta_key LIKE '\\_site\\_transient\\_timeout\\_statute\\_seo\\_%'";
+
+    /**
      * Set up Brain\Monkey, the stubs uninstall.php needs and the database double.
      *
      * @since 1.0.0
@@ -408,18 +426,19 @@ class UninstallTest extends TestCase {
     }
 
     /**
-     * Stub a network of two sites, of which only the first chose data deletion.
+     * Stub a network of two sites, of which the first chose data deletion.
      *
      * Switching to a site points the database double at that site's tables
      * and records the switch.
      *
      * @since 1.0.0
      *
-     * @param array<int, string> $switches Switches made, as `to <id>` and `back`, passed by reference.
+     * @param array<int, string> $switches     Switches made, as `to <id>` and `back`, passed by reference.
+     * @param bool               $second_opted Whether the second site also chose data deletion.
      *
      * @return void
      */
-    private function stub_network( array &$switches ): void {
+    private function stub_network( array &$switches, bool $second_opted = false ): void {
         $current = 1;
         Functions\when( 'is_multisite' )->justReturn( true );
         Functions\when( 'get_sites' )->justReturn( array( 1, 2 ) );
@@ -442,9 +461,9 @@ class UninstallTest extends TestCase {
             }
         );
         Functions\when( 'get_option' )->alias(
-            static function ( $name, $default_value = false ) use ( &$current ) {
+            static function ( $name, $default_value = false ) use ( &$current, $second_opted ) {
                 if ( 'statute_seo_settings' === $name ) {
-                    return array( 'general' => array( 'delete_data_on_uninstall' => 1 === $current ) );
+                    return array( 'general' => array( 'delete_data_on_uninstall' => 1 === $current || $second_opted ) );
                 }
                 return $default_value;
             }
@@ -452,23 +471,60 @@ class UninstallTest extends TestCase {
     }
 
     /**
-     * On multisite, data deletion also removes the site transients and their
-     * timeouts from network meta.
+     * When every site of a network chose data deletion, the user meta and the
+     * site transients in network meta, which all sites share, are deleted once.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_data_deletion_removes_site_transients_from_network_meta_on_multisite(): void {
+    public function test_network_uninstall_deletes_shared_data_once_when_every_site_chose_deletion(): void {
+        $switches = array();
+        $this->stub_network( $switches, true );
+
+        $this->run_uninstall();
+
+        $counts = array_count_values( $this->queries );
+        $this->assertSame( 1, $counts[ self::USERMETA_DELETE ] ?? 0 );
+        $this->assertSame( 1, $counts[ self::SITEMETA_DELETE ] ?? 0 );
+        $this->assertContains( 'DROP TABLE IF EXISTS `wp_2_statute_seo_404_logs`', $this->queries );
+    }
+
+    /**
+     * When only some sites of a network chose data deletion, the user meta
+     * and network meta the other sites still use are kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_network_uninstall_keeps_shared_data_when_a_site_kept_its_data(): void {
         $switches = array();
         $this->stub_network( $switches );
 
         $this->run_uninstall();
 
-        $this->assertContains(
-            "DELETE FROM wp_sitemeta WHERE meta_key LIKE '\\_site\\_transient\\_statute\\_seo\\_%' OR meta_key LIKE '\\_site\\_transient\\_timeout\\_statute\\_seo\\_%'",
-            $this->queries
-        );
+        $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
+        foreach ( $this->queries as $query ) {
+            $this->assertStringNotContainsString( 'wp_usermeta', $query );
+            $this->assertStringNotContainsString( 'wp_sitemeta', $query );
+        }
+    }
+
+    /**
+     * On a single site with data deletion chosen, the user meta is deleted.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_single_site_data_deletion_deletes_user_meta(): void {
+        $this->stub_options( true );
+        Functions\when( 'wp_remote_post' )->justReturn( array( 'response' => array( 'code' => 200 ) ) );
+
+        $this->run_uninstall();
+
+        $this->assertContains( self::USERMETA_DELETE, $this->queries );
     }
 
     /**
