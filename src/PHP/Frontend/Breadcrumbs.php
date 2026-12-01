@@ -18,6 +18,15 @@ defined( 'ABSPATH' ) || exit;
 class Breadcrumbs {
 
     /**
+     * Trail items of the current request, or null before they are built.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, array{name: string, url: string}>|null
+     */
+    private static ?array $items = null;
+
+    /**
      * Register WordPress hooks.
      *
      * @return void
@@ -92,6 +101,7 @@ class Breadcrumbs {
      *
      * Memoised per request: callers (`OpenGraphOutput`, `SchemaOutput`, the
      * shortcode, the public render method) hit this multiple times per page.
+     * {@see self::reset()} forgets the trail when the queried object changes.
      *
      * Posts use their primary category and other post types their primary
      * term, when one is chosen. Pages and other hierarchical post types list
@@ -104,9 +114,8 @@ class Breadcrumbs {
      * @return array<int, array{name: string, url: string}> Trail items.
      */
     public static function build_items() {
-        static $cache = null;
-        if ( null !== $cache ) {
-            return $cache;
+        if ( null !== self::$items ) {
+            return self::$items;
         }
 
         $items = array();
@@ -128,8 +137,8 @@ class Breadcrumbs {
 
         if ( is_front_page() ) {
             // Only Home on the front page — no trail needed.
-            $cache = $items;
-        return $cache;
+            self::$items = $items;
+            return $items;
         }
 
         if ( is_singular() ) {
@@ -295,8 +304,23 @@ class Breadcrumbs {
          */
         $items = apply_filters( 'statute_seo_breadcrumbs_items', $items );
 
-        $cache = $items;
-        return $cache;
+        self::$items = $items;
+        return $items;
+    }
+
+    /**
+     * Forget the trail built for this request.
+     *
+     * For code that points the main query at another post within one
+     * request, such as the schema preview, so the next trail is built for
+     * that post.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public static function reset(): void {
+        self::$items = null;
     }
 
     /**

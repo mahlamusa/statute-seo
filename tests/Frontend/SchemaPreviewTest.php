@@ -9,14 +9,19 @@
 namespace StatuteSeo\Tests\Frontend;
 
 use Brain\Monkey;
+use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use StatuteSeo\Frontend\Breadcrumbs;
 use StatuteSeo\Frontend\SchemaOutput;
 use StatuteSeo\Frontend\SchemaPreview;
+use stdClass;
 use WP_Post;
+use WP_Query;
 
 require_once dirname( __DIR__ ) . '/Sitemap/stubs/WP_Query.php';
+require_once __DIR__ . '/stubs/Breadcrumbs_Test_Post.php';
 
 /**
  * The graph is built with the main query pointing at the post, and the main
@@ -25,6 +30,7 @@ require_once dirname( __DIR__ ) . '/Sitemap/stubs/WP_Query.php';
  * @since 1.0.0
  *
  * @covers \StatuteSeo\Frontend\SchemaPreview
+ * @covers \StatuteSeo\Frontend\Breadcrumbs
  */
 class SchemaPreviewTest extends TestCase {
 
@@ -137,5 +143,73 @@ class SchemaPreviewTest extends TestCase {
             $this->assertSame( 'broken', $exception->getMessage() );
         }
         $this->assertSame( 'before', $GLOBALS['wp_the_query'] );
+    }
+
+    /**
+     * Each preview in one process builds the trail of its own post, and the
+     * page's own trail is neither reused by nor replaced by a preview.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_each_preview_builds_its_own_breadcrumb_trail(): void {
+        Mockery::mock( 'alias:\StatuteSeo\Settings' )->shouldReceive( 'get' )->andReturnUsing(
+            static function ( $group, $key, $default_value ) {
+                return $default_value;
+            }
+        );
+        $page = $this->page( 9 );
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+        Functions\when( 'is_front_page' )->justReturn( false );
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->alias(
+            static function () use ( $page ) {
+                return $GLOBALS['wp_query'] instanceof WP_Query ? $GLOBALS['wp_query']->queried_object : $page;
+            }
+        );
+        Functions\when( 'get_queried_object_id' )->alias(
+            static function () {
+                return get_queried_object()->ID;
+            }
+        );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_the_title' )->alias(
+            static function ( $post_id ) {
+                return 'Title ' . $post_id;
+            }
+        );
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/p/' );
+        Functions\when( 'apply_filters' )->returnArg( 2 );
+
+        $output = Mockery::mock( SchemaOutput::class );
+        $output->shouldReceive( 'build_graph' )->andReturnUsing(
+            static function (): array {
+                return array( array_column( Breadcrumbs::build_items(), 'name' ) );
+            }
+        );
+        $preview = new SchemaPreview( $output );
+
+        $this->assertSame( array( 'Home', 'Title 9' ), array_column( Breadcrumbs::build_items(), 'name' ) );
+        $this->assertSame( array( array( 'Home', 'Title 5' ) ), $preview->of( $this->page( 5 ) )['@graph'] );
+        $this->assertSame( array( array( 'Home', 'Title 6' ) ), $preview->of( $this->page( 6 ) )['@graph'] );
+        $this->assertSame( array( 'Home', 'Title 9' ), array_column( Breadcrumbs::build_items(), 'name' ) );
+    }
+
+    /**
+     * A page without a parent.
+     *
+     * @param int $id Post ID.
+     *
+     * @return WP_Post Page.
+     */
+    private function page( int $id ): WP_Post {
+        $page            = new Breadcrumbs_Test_Post( new stdClass() );
+        $page->ID        = $id;
+        $page->post_type = 'page';
+
+        return $page;
     }
 }
