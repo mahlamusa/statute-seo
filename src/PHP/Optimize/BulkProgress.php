@@ -10,6 +10,7 @@ namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\ConnectionStamp;
+use StatuteSeo\Cloud\OptionLock;
 use StatuteSeo\Cloud\PendingJobs;
 
 defined( 'ABSPATH' ) || exit;
@@ -25,7 +26,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * The batches (kind, posts, start time, cancel flag and message), keyed by
  * batch ID, live in a per-user transient written only when a batch starts or
- * is cancelled. Each batch is dropped once it is older than a pending job, so
+ * is cancelled, under a per-user {@see OptionLock}, so two batches started
+ * together are both kept. Each batch is dropped once it is older than a pending job, so
  * the banner keeps it until every result can have arrived, or once the site
  * disconnects from Statute Cloud, which refuses its results. Each post's
  * outcome is added to that post's own meta by its webhook, one row per batch,
@@ -52,6 +54,37 @@ class BulkProgress {
      * @var string
      */
     public const META_KEY = '_statute_seo_optimize_batch';
+
+    /**
+     * Option name prefix of the lock on a user's batches, followed by the user ID.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const LOCK_PREFIX = 'statute_seo_bulk_progress_lock_';
+
+    /**
+     * Seconds after which the lock on a user's batches counts as left behind by a request that died.
+     *
+     * Reading and writing the batches takes milliseconds.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const LOCK_STALE_AFTER = 5;
+
+    /**
+     * Seconds a request waits for the lock on a user's batches.
+     *
+     * Longer than the stale age, so a lock left behind is always taken over.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const LOCK_WAIT = 7;
 
     /**
      * Post outcome after a successful webhook.
@@ -121,18 +154,23 @@ class BulkProgress {
      * @return void
      */
     public function start( int $user_id, BatchReceipt $receipt, string $kind ): void {
-        $batches                       = $this->batches( $user_id );
-        $batches[ $receipt->batch_id ] = array(
-            'kind'       => $kind,
-            'batch_id'   => $receipt->batch_id,
-            'post_ids'   => array_keys( $receipt->jobs ),
-            'jobs'       => $receipt->jobs,
-            'cancelled'  => false,
-            'started_at' => current_time( 'mysql' ),
-            'queued_at'  => time(),
-            'connection' => ConnectionStamp::current(),
-        );
-        $this->save( $user_id, $batches );
+        $lock = $this->lock( $user_id );
+        try {
+            $batches                       = $this->batches( $user_id );
+            $batches[ $receipt->batch_id ] = array(
+                'kind'       => $kind,
+                'batch_id'   => $receipt->batch_id,
+                'post_ids'   => array_keys( $receipt->jobs ),
+                'jobs'       => $receipt->jobs,
+                'cancelled'  => false,
+                'started_at' => current_time( 'mysql' ),
+                'queued_at'  => time(),
+                'connection' => ConnectionStamp::current(),
+            );
+            $this->save( $user_id, $batches );
+        } finally {
+            $this->unlock( $user_id, $lock );
+        }
     }
 
     /**
@@ -257,14 +295,19 @@ class BulkProgress {
      * @return bool False when the batch is not recorded.
      */
     public function cancel( int $user_id, string $batch_id, string $message, bool $forget_jobs ): bool {
-        $batches = $this->batches( $user_id );
-        if ( ! isset( $batches[ $batch_id ] ) ) {
-            return false;
-        }
+        $lock = $this->lock( $user_id );
+        try {
+            $batches = $this->batches( $user_id );
+            if ( ! isset( $batches[ $batch_id ] ) ) {
+                return false;
+            }
 
-        $batches[ $batch_id ]['cancelled']      = true;
-        $batches[ $batch_id ]['cancel_message'] = $message;
-        $this->save( $user_id, $batches );
+            $batches[ $batch_id ]['cancelled']      = true;
+            $batches[ $batch_id ]['cancel_message'] = $message;
+            $this->save( $user_id, $batches );
+        } finally {
+            $this->unlock( $user_id, $lock );
+        }
 
         if ( $forget_jobs ) {
             foreach ( (array) $batches[ $batch_id ]['jobs'] as $job_id ) {
@@ -359,5 +402,62 @@ class BulkProgress {
      */
     private function save( int $user_id, array $batches ): void {
         set_transient( self::TRANSIENT_PREFIX . $user_id, $batches, PendingJobs::ttl() );
+    }
+
+    /**
+     * Wait for the lock on a user's batches.
+     *
+     * Retries until the lock is free; a lock left by a request that died is
+     * taken over once stale, which happens within the wait. Should the wait
+     * still end without it, the caller writes anyway rather than drop the
+     * change.
+     *
+     * Once the wait ends, this request's cached copy of the batches is
+     * dropped, so the caller reads what other requests wrote meanwhile. A
+     * cancel reads the batches before it asks Statute Cloud, and without an
+     * external object cache WordPress would answer the read under the lock
+     * from that earlier copy, so a batch started during the cancel call
+     * would be lost.
+     *
+     * @since 1.0.0
+     *
+     * @param int $user_id User ID.
+     *
+     * @return string|null Token of the lock this request holds, or null when it could not be taken within the wait.
+     */
+    private function lock( int $user_id ): ?string {
+        $deadline = microtime( true ) + self::LOCK_WAIT;
+        do {
+            $token = OptionLock::acquire( self::LOCK_PREFIX . $user_id, self::LOCK_STALE_AFTER );
+            if ( null !== $token ) {
+                break;
+            }
+            usleep( 50000 );
+        } while ( microtime( true ) < $deadline );
+
+        // With an external object cache the transient is read from that shared cache, so only the options cache is dropped.
+        if ( ! wp_using_ext_object_cache() ) {
+            wp_cache_delete( 'notoptions', 'options' );
+            wp_cache_delete( '_transient_' . self::TRANSIENT_PREFIX . $user_id, 'options' );
+            wp_cache_delete( '_transient_timeout_' . self::TRANSIENT_PREFIX . $user_id, 'options' );
+        }
+
+        return $token;
+    }
+
+    /**
+     * Release the lock on a user's batches.
+     *
+     * @since 1.0.0
+     *
+     * @param int         $user_id User ID.
+     * @param string|null $token   Token from {@see self::lock()}; null when the lock was not taken.
+     *
+     * @return void
+     */
+    private function unlock( int $user_id, ?string $token ): void {
+        if ( null !== $token ) {
+            OptionLock::release( self::LOCK_PREFIX . $user_id, $token );
+        }
     }
 }

@@ -12,15 +12,18 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\BulkOptimizeService;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 use WP_Post;
@@ -56,6 +59,7 @@ class OptimizeInFlightTest extends TestCase {
      */
     protected function setUp(): void {
         parent::setUp();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the locks.
         Monkey\setUp();
 
         $this->meta = array();
@@ -178,6 +182,111 @@ class OptimizeInFlightTest extends TestCase {
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
         $this->assertStringContainsString( 'already being optimized', $result->get_error_message() );
+    }
+
+    /**
+     * A post another request is still sending is not sent again, is reported as in progress, and is not charged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_skips_a_post_another_run_is_sending(): void {
+        Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
+        $other = new PostJobClaims( 'optimize' );
+        $other->claim( 5 );
+
+        $optimizer = Mockery::mock( OptimizeService::class );
+        $optimizer->shouldReceive( 'prepare_stored' )->andReturnUsing(
+            static function ( WP_Post $post ) {
+                return array( 'post_id' => (int) $post->ID );
+            }
+        );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )
+            ->once()
+            ->with( array( array( 'post_id' => 6 ) ), Mockery::type( 'array' ), 3 )
+            ->andReturn( new BatchReceipt( 'batch-1', array( 6 => 'job-6' ), 'queued' ) );
+
+        $run = ( new BulkOptimizeService( $api, $optimizer ) )->queue_with_outcomes( array( 5, 6 ), 3, array( 'basic' ), false );
+
+        $this->assertSame(
+            array(
+                5 => 'in_progress',
+                6 => 'queued',
+            ),
+            $run['outcomes']
+        );
+        $this->assertSame( 1, $run['result']['in_progress'] );
+        $this->assertSame( array( PostJobClaims::PREFIX . 'optimize_5' ), $this->held_locks(), 'Only the other request still holds a claim.' );
+    }
+
+    /**
+     * A bulk run releases its claims whether Statute Cloud took the batch, refused it or the request threw.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_releases_its_claims_on_every_outcome(): void {
+        Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
+        $optimizer = Mockery::mock( OptimizeService::class );
+        $optimizer->shouldReceive( 'prepare_stored' )->andReturn( array( 'post_id' => 5 ) );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )->andReturn(
+            new BatchReceipt( 'batch-1', array( 5 => 'job-5' ), 'queued' ),
+            new WP_Error( 'http_request_failed', 'Timed out.' )
+        );
+        $service = new BulkOptimizeService( $api, $optimizer );
+
+        $service->queue( array( 5 ), 3, array( 'basic' ) );
+        $this->assertSame( array(), $this->held_locks(), 'Released after the batch was queued.' );
+
+        $this->assertInstanceOf( WP_Error::class, $service->queue( array( 6 ), 3, array( 'basic' ) ) );
+        $this->assertSame( array(), $this->held_locks(), 'Released after a cloud error or timeout.' );
+
+        $throwing = Mockery::mock( ApiClient::class );
+        $throwing->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $throwing->shouldReceive( 'bulk_optimize' )->andThrow( new RuntimeException( 'Boom.' ) );
+        try {
+            ( new BulkOptimizeService( $throwing, $optimizer ) )->queue( array( 7 ), 3, array( 'basic' ) );
+            $this->fail( 'The exception must reach the caller.' );
+        } catch ( RuntimeException $e ) {
+            $this->assertSame( array(), $this->held_locks(), 'Released when the request threw.' );
+        }
+    }
+
+    /**
+     * A single optimize of a post another request is still sending is refused as in progress, without a cloud call.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_single_optimize_refuses_a_post_another_request_is_sending(): void {
+        $other = new PostJobClaims( 'optimize' );
+        $other->claim( 5 );
+        $post     = new WP_Post();
+        $post->ID = 5;
+
+        $result = ( new OptimizeService() )->queue_post( $post, array( 'basic' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( OptimizeService::IN_PROGRESS, $result->get_error_code() );
+        $this->assertSame( array( 'status' => 409 ), $result->get_error_data() );
+    }
+
+    /**
+     * Option names of the locks held in the options table stand-in.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Lock names.
+     */
+    private function held_locks(): array {
+        return array_keys( $GLOBALS['wpdb']->rows );
     }
 
     /**
@@ -504,7 +613,7 @@ class OptimizeInFlightTest extends TestCase {
         foreach ( array( 'wp_remote_get', 'wp_remote_head', 'wp_remote_request', 'wp_safe_remote_get', 'wp_safe_remote_head' ) as $http ) {
             Functions\expect( $http )->never();
         }
-        $GLOBALS['wpdb'] = Mockery::mock( 'wpdb' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Any database query fails the test.
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Lock queries only; any other database query fails the test.
     }
 
     /**

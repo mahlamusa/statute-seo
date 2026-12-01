@@ -8,11 +8,14 @@
 
 namespace StatuteSeo\Tests\Cloud;
 
+use LogicException;
+
 /**
  * Stands in for $wpdb with just the queries {@see \StatuteSeo\Cloud\OptionLock} runs.
  *
  * Rows live in `$rows`, keyed by option name. INSERT IGNORE inserts only a
- * missing name, as the unique option_name key does.
+ * missing name, as the unique option_name key does. Any other query throws,
+ * so a test that installs it also fails on an unexpected database query.
  *
  * @since 1.0.0
  */
@@ -68,8 +71,12 @@ class FakeClaimDb {
      * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
      *
      * @return int Rows inserted.
+     * @throws LogicException When the query is not a lock insert.
      */
     public function query( $prepared ) {
+        if ( ! is_array( $prepared ) || 0 !== strpos( $prepared[0], 'INSERT IGNORE' ) ) {
+            throw new LogicException( 'Unexpected database query.' );
+        }
         if ( null !== $this->before_insert ) {
             ( $this->before_insert )();
         }
@@ -89,8 +96,12 @@ class FakeClaimDb {
      * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
      *
      * @return string|null Value, or null when there is no row.
+     * @throws LogicException When the query is not a lock read.
      */
     public function get_var( $prepared ) {
+        if ( ! is_array( $prepared ) || 0 !== strpos( $prepared[0], 'SELECT option_value' ) ) {
+            throw new LogicException( 'Unexpected database query.' );
+        }
         return $this->rows[ $prepared[1][0] ] ?? null;
     }
 
@@ -103,8 +114,12 @@ class FakeClaimDb {
      * @param array<string, string> $where Column conditions (option_name, optionally option_value).
      *
      * @return int Rows deleted.
+     * @throws LogicException When the delete is not a lock release.
      */
     public function delete( $table, $where ) {
+        if ( $this->options !== $table || ! isset( $where['option_name'] ) ) {
+            throw new LogicException( 'Unexpected database query.' );
+        }
         if ( null !== $this->before_delete ) {
             ( $this->before_delete )();
         }

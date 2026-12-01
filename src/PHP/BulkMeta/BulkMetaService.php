@@ -11,7 +11,9 @@ namespace StatuteSeo\BulkMeta;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\MetaBatchClient;
+use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\OptionLock;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Plugin;
 use StatuteSeo\Utils\PostTypeLabels;
@@ -34,6 +36,8 @@ defined( 'ABSPATH' ) || exit;
  * selection until the batch is recorded, so a double click on the confirm
  * button queues and charges one batch: the second request either finds the
  * lock held or, once the first is recorded, finds its posts still running.
+ * Each post sent is also claimed on its own ({@see PostJobClaims}), so runs
+ * with overlapping selections, or by two users, never send a post twice.
  *
  * There is no undo, by design: an empty field is filled as soon as its result
  * arrives, so nothing is lost, and a field that already has a value changes
@@ -207,9 +211,11 @@ class BulkMetaService {
             );
         }
 
+        $claims = new PostJobClaims( BulkMetaHandler::TYPE );
         try {
-            return $this->queue_selection( $api_client, $post_ids, $user_id, $fields, $mode );
+            return $this->queue_selection( $api_client, $post_ids, $user_id, $fields, $mode, $claims );
         } finally {
+            $claims->release();
             OptionLock::release( $lock_name, $lock );
         }
     }
@@ -217,28 +223,39 @@ class BulkMetaService {
     /**
      * Select the posts and submit their batch, while the caller holds the queue lock.
      *
+     * Each selected post is claimed before it is sent; a post another run is
+     * still sending is reported as in progress. The caller releases the claims.
+     *
      * @since 1.0.0
      *
-     * @param ApiClient $api_client Statute Cloud client.
-     * @param int[]     $post_ids   Candidate post IDs.
-     * @param int       $user_id    User the batch runs for.
-     * @param string[]  $fields     Sanitized field keys to fill.
-     * @param string    $mode       Selection mode.
+     * @param ApiClient     $api_client Statute Cloud client.
+     * @param int[]         $post_ids   Candidate post IDs.
+     * @param int           $user_id    User the batch runs for.
+     * @param string[]      $fields     Sanitized field keys to fill.
+     * @param string        $mode       Selection mode.
+     * @param PostJobClaims $claims     Claims of the run, taken here for the posts sent.
      *
      * @return array{result: array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error, outcomes: array<int, string>}
      *         Receipt and counts as described on {@see self::queue()}, or error, and the outcome by post ID.
      */
-    private function queue_selection( ApiClient $api_client, array $post_ids, int $user_id, array $fields, string $mode ): array {
+    private function queue_selection( ApiClient $api_client, array $post_ids, int $user_id, array $fields, string $mode, PostJobClaims $claims ): array {
         $builder = new BulkMetaRequestBuilder();
         $posts   = array();
         $needed  = array();
+        $busy    = array();
         foreach ( $this->selector->select( $post_ids, $fields, $mode ) as $post_id => $post_fields ) {
             $post  = get_post( $post_id );
             $entry = $post instanceof WP_Post ? $builder->build( $post ) : null;
-            if ( null !== $entry ) {
-                $posts[]            = $entry;
-                $needed[ $post_id ] = $post_fields;
+            if ( null === $entry ) {
+                continue;
             }
+            // The selector skipped posts whose job runs; another run may still be sending this one.
+            if ( ! $claims->claim( $post_id ) ) {
+                $busy[ $post_id ] = true;
+                continue;
+            }
+            $posts[]            = $entry;
+            $needed[ $post_id ] = $post_fields;
         }
 
         $candidates  = array_unique( array_map( 'intval', $post_ids ) );
@@ -248,6 +265,9 @@ class BulkMetaService {
             if ( isset( $needed[ $post_id ] ) ) {
                 // Until the cloud answers; a post it does not take a job for stays failed.
                 $outcomes[ $post_id ] = 'failed';
+            } elseif ( isset( $busy[ $post_id ] ) ) {
+                ++$in_progress;
+                $outcomes[ $post_id ] = 'in_progress';
             } elseif ( current_user_can( 'edit_post', $post_id ) && $this->selector->in_flight( $post_id ) ) {
                 // A post the user cannot edit is skipped, as in the selector, even while its job runs.
                 ++$in_progress;
@@ -283,7 +303,7 @@ class BulkMetaService {
 
         $queued = count( $receipt->jobs );
         // A post queued for its empty fields is counted as queued, not as waiting for its audit.
-        $waiting = count( array_diff( $this->selector->not_audited(), array_keys( $receipt->jobs ) ) );
+        $waiting = count( array_diff( $this->selector->not_audited(), array_keys( $receipt->jobs ), array_keys( $busy ) ) );
         return array(
             'result'   => array(
                 'receipt'     => $receipt,
