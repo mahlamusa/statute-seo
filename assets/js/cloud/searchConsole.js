@@ -126,6 +126,8 @@ export function gscConnectErrorMessage(code) {
             return __( 'Google Search Console did not connect: Google took too long to answer. Connect again.', 'statute-seo' )
         case 'cloud_unreachable':
             return __( 'Google Search Console did not connect: this site could not reach Statute Cloud to finish connecting. Try again in a few minutes.', 'statute-seo' )
+        case 'return_not_verified':
+            return __( 'Google Search Console did not connect: this site could not confirm that you started the connection, or it was started too long ago. Connect again from this page.', 'statute-seo' )
         default:
             return __( 'Google Search Console did not connect. Connect again.', 'statute-seo' )
     }

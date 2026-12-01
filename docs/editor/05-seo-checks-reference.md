@@ -70,7 +70,7 @@ Readability depends on your site language. See [Readability checks and supported
 
 ## Technical
 
-The JSON-LD, canonical and hreflang checks load the **published** page from your site. The Open Graph and Twitter image checks load the image itself. The other checks read the saved post and its SEO settings.
+The JSON-LD, canonical and hreflang checks load the **published** page from your site. The Open Graph, Twitter and image size checks load the image itself, but only for images on your own site. Images hosted on other sites are checked only once you turn on **Check links and images on other sites** in **Statute SEO > Settings > Broken Link Detection**; until then those checks show **Info** (not checked) and do not count towards the score. The other checks read the saved post and its SEO settings.
 
 | Check | Passes when | Warning / fail | How to fix |
 |---|---|---|---|
@@ -78,8 +78,8 @@ The JSON-LD, canonical and hreflang checks load the **published** page from your
 | Self-referencing canonical (6) | The canonical URL points to the page itself. | Warning if it points to another page on your site, fail if it points to another site or is missing. | Clear or correct the canonical in the [Advanced tab](08-advanced-tab.md). |
 | Not noindex (9) | The page can be indexed. | Fail if it is set to noindex. | Untick **noindex** in the Advanced tab, unless you mean to hide the page. |
 | Hreflang (4) | There are no hreflang tags, or they use valid language codes. | Fail on an invalid code. | Fix the language settings in your translation plugin. |
-| Open Graph image (5) | An Open Graph image is set and loads. | Warning if it is larger than 2 MB, fail if it is missing or broken. | Set a featured image or an OG image in the [Social tab](07-social-tab.md). |
-| Twitter image (3) | A Twitter card image is set and loads. | Warning if it is larger than 2 MB, fail if it is missing or broken. | Set a Twitter image, an OG image or a featured image. The Twitter image falls back to the post's OG image, then its featured image, but not to the default OG image from Settings > Social. |
+| Open Graph image (5) | An Open Graph image is set and loads. | Warning if it is larger than 2 MB, fail if it is missing or broken. Info if the image is on another site and checking images on other sites is off. | Set a featured image or an OG image in the [Social tab](07-social-tab.md). |
+| Twitter image (3) | A Twitter card image is set and loads. | Warning if it is larger than 2 MB, fail if it is missing or broken. Info if the image is on another site and checking images on other sites is off. | Set a Twitter image, an OG image or a featured image. The Twitter image falls back to the post's OG image, then its featured image, but not to the default OG image from Settings > Social. |
 | No H1 in content (6) | The content has no H1 (the post title is the H1). | Fail if the content contains H1 headings. | Change those headings to H2. |
 | Heading hierarchy (4) | No heading levels are skipped. | Warning for one skipped level, fail for more. | Do not jump from H2 straight to H4. |
 
@@ -87,7 +87,7 @@ The JSON-LD, canonical and hreflang checks load the **published** page from your
 
 | Check | Passes when | Warning / fail | How to fix |
 |---|---|---|---|
-| Image size (4) | All images in the content are under 500 KB. | Warning for images of 500 KB to 1 MB, fail above 1 MB. Info if there are no images. | Compress or resize images. |
+| Image size (4) | All images in the content are under 500 KB. | Warning for images of 500 KB to 1 MB, fail above 1 MB. Info if there are no images, or if images on other sites were not checked and none on your site is too large. | Compress or resize images. |
 | Image alt text (6) | All images in the content have alt text. | Warning if one image has none, fail if several do. Info if there are no images. | Add alt text in the image block settings. |
 | Featured image (4) | A featured image is set. | Warning if the post type does not support featured images, fail if none is set. | Set a featured image. |
 

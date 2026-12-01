@@ -40,6 +40,11 @@ class ImageWeightUnderThresholdTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
+        // The audit requests images on this site; example.test is this site.
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test' );
+        Functions\when( 'site_url' )->justReturn( 'https://example.test' );
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
         Functions\when( '_n' )->alias(
             static function ( $single, $plural, $number ) {
                 return 1 === $number ? $single : $plural;

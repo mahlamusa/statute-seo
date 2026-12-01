@@ -36,6 +36,33 @@ defined( 'ABSPATH' ) || exit;
 final class Connector {
 
     /**
+     * Query argument holding the nonce made when the user started connecting.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NONCE_ARG = 'statute_cloud_nonce';
+
+    /**
+     * Nonce action for starting and finishing the Statute Cloud connection.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NONCE_ACTION = 'statute_seo_cloud_connect';
+
+    /**
+     * Error code sent to the landing page when the nonce is missing or invalid.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const INVALID_NONCE_ERROR = 'return_not_verified';
+
+    /**
      * Credential store singleton.
      *
      * @since 1.0.0
@@ -155,9 +182,10 @@ final class Connector {
     /**
      * Start the OAuth authorization flow and return the redirect URL.
      *
-     * The callback lands on the `return_page` Statute SEO page. A valid
-     * `return_url` (the admin screen the user connected from) is kept with
-     * the OAuth state so the callback can send the user back there.
+     * The callback lands on the `return_page` Statute SEO page, with a nonce
+     * for the current user that the callback checks before it exchanges the
+     * code. A valid `return_url` (the admin screen the user connected from)
+     * is kept with the OAuth state so the callback can send the user back there.
      *
      * @since 1.0.0
      *
@@ -173,7 +201,7 @@ final class Connector {
             $return_page = 'statute-seo';
         }
 
-        $redirect_uri  = admin_url( 'admin.php?page=' . $return_page . '&statute_cloud_oauth=1' );
+        $redirect_uri  = add_query_arg( self::NONCE_ARG, wp_create_nonce( self::NONCE_ACTION ), admin_url( 'admin.php?page=' . $return_page . '&statute_cloud_oauth=1' ) );
         $site_url      = (string) home_url( '/' );
         $return_url    = ( new ConnectReturnUrl() )->validate( (string) $request->get_param( 'return_url' ) );
         $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url, $return_url );
@@ -314,7 +342,8 @@ final class Connector {
      * Detect and process the OAuth callback query parameters in the admin URL.
      *
      * Runs on admin_init. If ?statute_cloud_oauth=1&code=...&state=... is
-     * present, completes the token exchange and redirects without the OAuth
+     * present with the nonce made when this user started connecting,
+     * completes the token exchange and redirects without the OAuth
      * params: on success to the screen the user connected from when it is
      * still valid, otherwise to the Statute SEO page the callback landed on
      * with the error code as `cloud_error`.
@@ -328,14 +357,27 @@ final class Connector {
             return;
         }
 
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended
         if ( empty( $_GET['statute_cloud_oauth'] ) ) {
             return;
         }
 
+        // Errors, and a missing or no longer valid return URL, land on the
+        // Statute SEO page the callback arrived on (the Dashboard for unknown
+        // pages), which shows the result.
+        $return_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : 'statute-seo'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which Statute SEO page to redirect to, limited to statute-seo pages below.
+        if ( 0 !== strpos( $return_page, 'statute-seo' ) ) {
+            $return_page = 'statute-seo';
+        }
+        $redirect = admin_url( 'admin.php?page=' . $return_page );
+
+        $nonce = isset( $_GET[ self::NONCE_ARG ] ) ? sanitize_key( wp_unslash( (string) $_GET[ self::NONCE_ARG ] ) ) : '';
+        if ( ! wp_verify_nonce( $nonce, self::NONCE_ACTION ) ) {
+            wp_safe_redirect( add_query_arg( 'cloud_error', self::INVALID_NONCE_ERROR, $redirect ) );
+            exit;
+        }
+
         $code  = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['code'] ) ) : '';
         $state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['state'] ) ) : '';
-        // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
         if ( '' === $code || '' === $state ) {
             return;
@@ -344,16 +386,6 @@ final class Connector {
         // Read the return URL first: handle_callback() deletes the state transient.
         $return_url = $this->oauth->get_return_url( $state );
         $result     = $this->oauth->handle_callback( $code, $state );
-
-        // Errors, and a missing or no longer valid return URL, land on the
-        // Statute SEO page the callback arrived on (the Dashboard for unknown
-        // pages), which shows the result.
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
-        $return_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : 'statute-seo';
-        if ( 0 !== strpos( $return_page, 'statute-seo' ) ) {
-            $return_page = 'statute-seo';
-        }
-        $redirect = admin_url( 'admin.php?page=' . $return_page );
 
         if ( is_wp_error( $result ) ) {
             // Only the error code travels in the URL; the page turns it into a sentence, so a link cannot make the page show any text it likes.

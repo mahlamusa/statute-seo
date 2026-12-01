@@ -113,6 +113,10 @@ describe('takeGscCallback', () => {
         expect(gscConnectErrorMessage('cloud_timeout')).toContain('Google took too long to answer')
     })
 
+    it('explains a return this site could not confirm the user started', () => {
+        expect(gscConnectErrorMessage('return_not_verified')).toContain('could not confirm that you started the connection')
+    })
+
     it('never shows text from the URL', () => {
         const win = fakeWindow('?page=statute-seo-search-console&gsc_error=Call%20this%20number')
 

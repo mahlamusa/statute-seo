@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Admin\GscOAuthReturn;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\GscService;
 use StatuteSeo\Settings;
@@ -206,7 +207,9 @@ class GscController {
     /**
      * POST /gsc/connect — start the OAuth flow.
      *
-     * Returns an `authorize_url` the browser should be redirected to.
+     * Returns an `authorize_url` the browser should be redirected to. The
+     * return URL carries a nonce the return handler checks before it
+     * finishes connecting.
      *
      * @since 1.0.0
      *
@@ -215,8 +218,7 @@ class GscController {
      * @return WP_REST_Response
      */
     public function connect( WP_REST_Request $_request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        $return_url = admin_url( 'admin.php?page=statute-seo-search-console' );
-        $result     = $this->service()->start_oauth( $return_url );
+        $result = $this->service()->start_oauth( GscOAuthReturn::return_url() );
 
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result );

@@ -30,6 +30,8 @@ export function connectErrorMessage(code) {
             return __( 'Statute Cloud did not connect: this site could not reach Statute Cloud to finish connecting. Try again in a few minutes.', 'statute-seo' )
         case 'token_exchange_failed':
             return __( 'Statute Cloud did not connect: Statute Cloud did not accept the connection. Connect again.', 'statute-seo' )
+        case 'return_not_verified':
+            return __( 'Statute Cloud did not connect: this site could not confirm that you started the connection, or it was started too long ago. Connect again.', 'statute-seo' )
         default:
             return __( 'Statute Cloud did not connect. Connect again.', 'statute-seo' )
     }
