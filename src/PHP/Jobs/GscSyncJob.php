@@ -41,13 +41,14 @@ class GscSyncJob extends AbstractJob implements RecurringJobInterface {
      *
      * Mirrors the buttons on the Search Console dashboard so the first
      * paint after the daily sync hits cache for whichever range the user
-     * picks.
+     * picks. The performance ability offers the same presets, so its reads
+     * hit the same cache.
      *
      * @since 1.0.0
      *
      * @var int[]
      */
-    private const PRESET_DAYS = array( 7, 28, 90, 180 );
+    public const PRESET_DAYS = array( 7, 28, 90, 180 );
 
     /**
      * Search Console service the job pre-warms through.

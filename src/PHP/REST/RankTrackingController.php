@@ -257,7 +257,7 @@ class RankTrackingController {
      * Start tracking keywords.
      *
      * A keyword can only be added for a post the user may edit, as the
-     * overview shows that post's title.
+     * overview shows that post's title ({@see KeywordAccess::can_add()}).
      *
      * @since 1.0.0
      *
@@ -267,7 +267,7 @@ class RankTrackingController {
      */
     public function add_keywords( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'post_id' );
-        if ( $post_id > 0 && ! PostAccess::can_edit( $post_id ) ) {
+        if ( ! KeywordAccess::can_add( $post_id ) ) {
             return new WP_REST_Response(
                 array(
                     'code'    => 'invalid_post',

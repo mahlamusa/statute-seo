@@ -219,11 +219,14 @@ final class GscOAuthReturn {
     /**
      * Search Console page URL without query arguments of the connection.
      *
+     * Also the connect URL the search data abilities give while Search
+     * Console is not connected.
+     *
      * @since 1.0.0
      *
      * @return string Search Console page URL.
      */
-    private static function page_url(): string {
+    public static function page_url(): string {
         return admin_url( 'admin.php?page=statute-seo-search-console' );
     }
 }

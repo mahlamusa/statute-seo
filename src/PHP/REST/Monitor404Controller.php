@@ -8,12 +8,9 @@
 
 namespace StatuteSeo\REST;
 
-use StatuteSeo\Database;
-use StatuteSeo\Frontend\Monitor404;
-use StatuteSeo\Services\ModuleRegistry;
-use StatuteSeo\Services\RedirectionService;
+use StatuteSeo\Services\Monitor404Access;
+use StatuteSeo\Services\Monitor404Service;
 use StatuteSeo\Services\SiteWideAccess;
-use StatuteSeo\Utils\QueryCache;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -236,68 +233,14 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function get_logs( WP_REST_Request $request ): WP_REST_Response {
-        global $wpdb;
-
-        $table    = Database::get_404_logs_table();
-        $status   = $request->get_param( 'status' );
-        $search   = $request->get_param( 'search' );
-        $page     = max( 1, (int) $request->get_param( 'page' ) );
-        $per_page = min( 100, max( 1, (int) $request->get_param( 'per_page' ) ) );
-        $orderby  = in_array( $request->get_param( 'orderby' ), array( 'uri', 'hits', 'status', 'created_at', 'updated_at' ), true ) ? $request->get_param( 'orderby' ) : 'hits';
-        $order    = 'asc' === strtolower( $request->get_param( 'order' ) ) ? 'ASC' : 'DESC';
-
-        $where  = '1=1';
-        $values = array();
-
-        if ( $status && in_array( $status, array( 'active', 'redirected', 'ignored' ), true ) ) {
-            $where   .= ' AND status = %s';
-            $values[] = $status;
-        }
-
-        if ( $search ) {
-            $like     = '%' . $wpdb->esc_like( $search ) . '%';
-            $where   .= ' AND uri LIKE %s';
-            $values[] = $like;
-        }
-
-        $offset       = ( $page - 1 ) * $per_page;
-        $replacements = array_merge( array( $table ), $values, array( $per_page, $offset ) );
-
-        $cache_key = QueryCache::key( '404_logs_page', array( QueryCache::LOGS_404 ), array( $where, $values, $orderby, $order, $per_page, $offset ) );
-        $cached    = wp_cache_get( $cache_key, QueryCache::GROUP );
-
-        if ( false === $cached ) {
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where only contains literal SQL fragments with %s placeholders for $values; $orderby/$order are whitelisted via in_array() above. Custom table, cached in the object cache.
-            $total = (int) $wpdb->get_var(
-                $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", array_merge( array( $table ), $values ) )
-            );
-
-            $logs = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT * FROM %i WHERE {$where} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d",
-                    $replacements
-                ),
-                ARRAY_A
-            );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
-
-            $cached = array(
-                'total' => $total,
-                'logs'  => $logs ? $logs : array(),
-            );
-            wp_cache_set( $cache_key, $cached, QueryCache::GROUP, QueryCache::TTL );
-        }
-
-        $total = $cached['total'];
-        $logs  = $cached['logs'];
-
         return new WP_REST_Response(
-            array(
-                'logs'        => $logs,
-                'total'       => $total,
-                'page'        => $page,
-                'per_page'    => $per_page,
-                'total_pages' => (int) ceil( $total / $per_page ),
+            ( new Monitor404Service() )->logs(
+                (string) $request->get_param( 'status' ),
+                (string) $request->get_param( 'search' ),
+                (int) $request->get_param( 'page' ),
+                (int) $request->get_param( 'per_page' ),
+                (string) $request->get_param( 'orderby' ),
+                (string) $request->get_param( 'order' )
             ),
             200
         );
@@ -313,31 +256,13 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function create_redirect( WP_REST_Request $request ): WP_REST_Response {
-        global $wpdb;
-
-        $table         = Database::get_404_logs_table();
-        $id            = (int) $request->get_param( 'id' );
-        $redirect_to   = $request->get_param( 'redirect_to' );
-        $redirect_type = (int) $request->get_param( 'redirect_type' );
-        if ( ! in_array( $redirect_type, array( 301, 302 ), true ) ) {
-            $redirect_type = 301;
-        }
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Write to a custom table; invalidates the cached reads of the table below.
-        $result = $wpdb->update(
-            $table,
-            array(
-                'status'        => 'redirected',
-                'redirect_to'   => $redirect_to,
-                'redirect_type' => $redirect_type,
-                'updated_at'    => current_time( 'mysql' ),
-            ),
-            array( 'id' => $id ),
-            array( '%s', '%s', '%d', '%s' ),
-            array( '%d' )
+        $saved = ( new Monitor404Service() )->redirect(
+            (int) $request->get_param( 'id' ),
+            (string) $request->get_param( 'redirect_to' ),
+            (int) $request->get_param( 'redirect_type' )
         );
 
-        if ( false === $result ) {
+        if ( ! $saved ) {
             return new WP_REST_Response(
                 array(
                     'success' => false,
@@ -346,9 +271,6 @@ class Monitor404Controller {
                 500
             );
         }
-
-        QueryCache::invalidate( QueryCache::LOGS_404 );
-        Monitor404::clear_redirect_cache();
 
         return new WP_REST_Response(
             array(
@@ -369,25 +291,7 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function ignore_log( WP_REST_Request $request ): WP_REST_Response {
-        global $wpdb;
-
-        $table = Database::get_404_logs_table();
-        $id    = (int) $request->get_param( 'id' );
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Write to a custom table; invalidates the cached reads of the table below.
-        $wpdb->update(
-            $table,
-            array(
-                'status'     => 'ignored',
-                'updated_at' => current_time( 'mysql' ),
-            ),
-            array( 'id' => $id ),
-            array( '%s', '%s' ),
-            array( '%d' )
-        );
-
-        QueryCache::invalidate( QueryCache::LOGS_404 );
-        Monitor404::clear_redirect_cache();
+        ( new Monitor404Service() )->ignore( (int) $request->get_param( 'id' ) );
 
         return new WP_REST_Response(
             array(
@@ -408,16 +312,7 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function delete_log( WP_REST_Request $request ): WP_REST_Response {
-        global $wpdb;
-
-        $table = Database::get_404_logs_table();
-        $id    = (int) $request->get_param( 'id' );
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Write to a custom table; invalidates the cached reads of the table below.
-        $wpdb->delete( $table, array( 'id' => $id ), array( '%d' ) );
-
-        QueryCache::invalidate( QueryCache::LOGS_404 );
-        Monitor404::clear_redirect_cache();
+        ( new Monitor404Service() )->delete( (int) $request->get_param( 'id' ) );
 
         return new WP_REST_Response(
             array(
@@ -438,16 +333,10 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function bulk_action( WP_REST_Request $request ): WP_REST_Response {
-        global $wpdb;
-
-        $table         = Database::get_404_logs_table();
-        $action        = $request->get_param( 'action' );
-        $ids           = array_map( 'intval', (array) $request->get_param( 'ids' ) );
-        $redirect_to   = $request->get_param( 'redirect_to' );
-        $redirect_type = (int) $request->get_param( 'redirect_type' );
-        if ( ! in_array( $redirect_type, array( 301, 302 ), true ) ) {
-            $redirect_type = 301;
-        }
+        $service     = new Monitor404Service();
+        $action      = $request->get_param( 'action' );
+        $ids         = array_map( 'intval', (array) $request->get_param( 'ids' ) );
+        $redirect_to = $request->get_param( 'redirect_to' );
 
         if ( empty( $ids ) ) {
             return new WP_REST_Response(
@@ -458,8 +347,6 @@ class Monitor404Controller {
                 400
             );
         }
-
-        $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 
         switch ( $action ) {
             case 'redirect':
@@ -472,35 +359,17 @@ class Monitor404Controller {
                         400
                     );
                 }
-                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders is built from array_fill() with literal '%d' strings, $ids are passed through array_map('absint') above. Custom table write; the cached reads of the table are invalidated below.
-                $wpdb->query(
-                    $wpdb->prepare(
-                        "UPDATE %i SET status = 'redirected', redirect_to = %s, redirect_type = %d, updated_at = %s WHERE id IN ({$placeholders})",
-                        array_merge( array( $table, $redirect_to, $redirect_type, current_time( 'mysql' ) ), $ids )
-                    )
-                );
-                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+                $service->bulk_redirect( $ids, (string) $redirect_to, (int) $request->get_param( 'redirect_type' ) );
                 $message = __( 'Redirects created.', 'statute-seo' );
                 break;
 
             case 'ignore':
-                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders is built from array_fill() with literal '%d' strings, $ids validated as integers above. Custom table write; the cached reads of the table are invalidated below.
-                $wpdb->query(
-                    $wpdb->prepare(
-                        "UPDATE %i SET status = 'ignored', updated_at = %s WHERE id IN ({$placeholders})",
-                        array_merge( array( $table, current_time( 'mysql' ) ), $ids )
-                    )
-                );
-                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+                $service->bulk_ignore( $ids );
                 $message = __( 'Log entries ignored.', 'statute-seo' );
                 break;
 
             case 'delete':
-                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $placeholders is built from array_fill() with literal '%d' strings, $ids validated as integers above. Custom table write; the cached reads of the table are invalidated below.
-                $wpdb->query(
-                    $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$placeholders})", array_merge( array( $table ), $ids ) )
-                );
-                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $service->bulk_delete( $ids );
                 $message = __( 'Log entries deleted.', 'statute-seo' );
                 break;
 
@@ -513,9 +382,6 @@ class Monitor404Controller {
                     400
                 );
         }
-
-        QueryCache::invalidate( QueryCache::LOGS_404 );
-        Monitor404::clear_redirect_cache();
 
         return new WP_REST_Response(
             array(
@@ -537,27 +403,16 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function clear_all(): WP_REST_Response {
-        global $wpdb;
+        $keep_redirected = ! SiteWideAccess::can_manage();
 
-        $table = Database::get_404_logs_table();
-
-        if ( SiteWideAccess::can_manage() ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
-            $wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $table ) );
-            $message = __( 'All 404 logs cleared.', 'statute-seo' );
-        } else {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
-            $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE status != 'redirected'", $table ) );
-            $message = __( '404 logs cleared. Redirected entries were kept, because only administrators can remove redirects.', 'statute-seo' );
-        }
-
-        QueryCache::invalidate( QueryCache::LOGS_404 );
-        Monitor404::clear_redirect_cache();
+        ( new Monitor404Service() )->clear( $keep_redirected );
 
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => $message,
+                'message' => $keep_redirected
+                    ? __( '404 logs cleared. Redirected entries were kept, because only administrators can remove redirects.', 'statute-seo' )
+                    : __( 'All 404 logs cleared.', 'statute-seo' ),
             ),
             200
         );
@@ -573,42 +428,7 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function get_stats(): WP_REST_Response {
-        $cache_key = QueryCache::key( '404_logs_stats', array( QueryCache::LOGS_404 ), array() );
-        $cached    = wp_cache_get( $cache_key, QueryCache::GROUP );
-
-        if ( false === $cached ) {
-            global $wpdb;
-
-            $table = Database::get_404_logs_table();
-
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table, cached in the object cache.
-            $row = $wpdb->get_row(
-                $wpdb->prepare( "SELECT COUNT(*) as total, SUM(status = 'active') as active, SUM(status = 'redirected') as redirected FROM %i", $table ),
-                ARRAY_A
-            );
-
-            $top_uris = $wpdb->get_results( $wpdb->prepare( "SELECT uri, hits FROM %i WHERE status = 'active' ORDER BY hits DESC LIMIT 5", $table ), ARRAY_A );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
-
-            $cached = array(
-                'row'      => $row,
-                'top_uris' => $top_uris,
-            );
-            wp_cache_set( $cache_key, $cached, QueryCache::GROUP, QueryCache::TTL );
-        }
-
-        $row      = $cached['row'];
-        $top_uris = $cached['top_uris'];
-
-        return new WP_REST_Response(
-            array(
-                'total'      => (int) ( $row['total'] ?? 0 ),
-                'active'     => (int) ( $row['active'] ?? 0 ),
-                'redirected' => (int) ( $row['redirected'] ?? 0 ),
-                'top_uris'   => $top_uris ? $top_uris : array(),
-            ),
-            200
-        );
+        return new WP_REST_Response( ( new Monitor404Service() )->stats(), 200 );
     }
 
     /**
@@ -624,55 +444,20 @@ class Monitor404Controller {
      * @return WP_REST_Response|WP_Error 201 response with redirect_id on success, WP_Error on failure.
      */
     public function promote_to_redirect( WP_REST_Request $request ) {
-        if ( ! ModuleRegistry::is_enabled( 'redirections' ) ) {
-            return new WP_Error( 'module_disabled', __( 'Redirections module is not enabled.', 'statute-seo' ), array( 'status' => 400 ) );
-        }
-
-        global $wpdb;
-        $table = Database::get_404_logs_table();
-        $id    = (int) $request->get_param( 'id' );
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the row this request is about to change, so it must come from the database.
-        $log_row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, $id ), ARRAY_A );
-        if ( ! $log_row ) {
-            return new WP_Error( 'not_found', __( '404 log entry not found.', 'statute-seo' ), array( 'status' => 404 ) );
-        }
-
-        $service = new RedirectionService();
-        $result  = $service->create(
-            array(
-                'source_url'  => (string) $log_row['uri'],
-                'target_url'  => (string) $request->get_param( 'target_url' ),
-                'header_code' => (int) $request->get_param( 'header_code' ),
-                'status'      => 'active',
-            )
+        $result = ( new Monitor404Service() )->promote(
+            (int) $request->get_param( 'id' ),
+            (string) $request->get_param( 'target_url' ),
+            (int) $request->get_param( 'header_code' )
         );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Write to a custom table; invalidates the cached reads of the table below.
-        $wpdb->update(
-            $table,
-            array(
-                'status'        => 'redirected',
-                'redirect_to'   => (string) $request->get_param( 'target_url' ),
-                'redirect_type' => (int) $request->get_param( 'header_code' ),
-                'updated_at'    => current_time( 'mysql' ),
-            ),
-            array( 'id' => $id ),
-            array( '%s', '%s', '%d', '%s' ),
-            array( '%d' )
-        );
-
-        QueryCache::invalidate( QueryCache::LOGS_404 );
-        Monitor404::clear_redirect_cache();
-
         return new WP_REST_Response(
             array(
                 'success'     => true,
-                'redirect_id' => (int) $result,
+                'redirect_id' => $result,
             ),
             201
         );
@@ -686,7 +471,7 @@ class Monitor404Controller {
      * @return bool True when the current user may read and tidy the 404 log.
      */
     public function check_permission(): bool {
-        return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );
+        return Monitor404Access::can_view();
     }
 
     /**
@@ -700,7 +485,7 @@ class Monitor404Controller {
      * @return bool True when the current user may manage redirects.
      */
     public function check_redirect_permission(): bool {
-        return SiteWideAccess::can_manage();
+        return Monitor404Access::can_redirect();
     }
 
     /**
@@ -720,7 +505,7 @@ class Monitor404Controller {
     public function check_bulk_permission( WP_REST_Request $request ): bool {
         $action = sanitize_key( (string) $request->get_param( 'action' ) );
         if ( in_array( $action, self::LOG_ONLY_BULK_ACTIONS, true ) ) {
-            return $this->can_write_log_entries( (array) $request->get_param( 'ids' ) );
+            return Monitor404Access::can_write_entries( (array) $request->get_param( 'ids' ) );
         }
 
         return $this->check_redirect_permission();
@@ -740,58 +525,6 @@ class Monitor404Controller {
      * @return bool True when the current user may ignore or delete the entry.
      */
     public function check_log_write_permission( WP_REST_Request $request ): bool {
-        return $this->can_write_log_entries( array( $request->get_param( 'id' ) ) );
-    }
-
-    /**
-     * Whether the current user may ignore or delete the given log entries.
-     *
-     * @since 1.0.0
-     *
-     * @param array<int, mixed> $ids Log entry IDs.
-     *
-     * @return bool True for users who can manage redirects, or for log users when no entry is redirected.
-     */
-    private function can_write_log_entries( array $ids ): bool {
-        if ( $this->check_redirect_permission() ) {
-            return true;
-        }
-
-        if ( ! $this->check_permission() ) {
-            return false;
-        }
-
-        return ! $this->has_redirected_entries( $ids );
-    }
-
-    /**
-     * Whether any of the given log entries is redirected.
-     *
-     * @since 1.0.0
-     *
-     * @param array<int, mixed> $ids Log entry IDs.
-     *
-     * @return bool True when at least one entry has the `redirected` status.
-     */
-    private function has_redirected_entries( array $ids ): bool {
-        global $wpdb;
-
-        $ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
-        if ( empty( $ids ) ) {
-            return false;
-        }
-
-        $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders is built from array_fill() with literal '%d' strings and $ids are absint()ed. A permission check must read the current status, not a cached one.
-        $count = (int) $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COUNT(*) FROM %i WHERE status = 'redirected' AND id IN ({$placeholders})",
-                array_merge( array( Database::get_404_logs_table() ), $ids )
-            )
-        );
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-
-        return $count > 0;
+        return Monitor404Access::can_write_entries( array( $request->get_param( 'id' ) ) );
     }
 }
