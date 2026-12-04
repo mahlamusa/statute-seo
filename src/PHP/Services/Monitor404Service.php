@@ -56,6 +56,18 @@ class Monitor404Service {
     public const REDIRECT_TYPES = array( 301, 302 );
 
     /**
+     * Longest target URL a log entry or a redirect rule stores.
+     *
+     * Matches the varchar(2048) columns. Longer targets are refused, as the
+     * bulk write would otherwise be cut short by the database.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_TARGET_LENGTH = 2048;
+
+    /**
      * One page of the log.
      *
      * Each page is cached until the 404 logs table changes.
@@ -163,7 +175,7 @@ class Monitor404Service {
      * @return bool False when the database refused the write.
      */
     public function redirect( int $id, string $redirect_to, int $redirect_type ): bool {
-        if ( ! self::mark_redirected( $id, $redirect_to, self::redirect_type( $redirect_type ) ) ) {
+        if ( null !== self::target_error( $redirect_to ) || ! self::mark_redirected( $id, $redirect_to, self::redirect_type( $redirect_type ) ) ) {
             return false;
         }
 
@@ -226,10 +238,14 @@ class Monitor404Service {
      * @param string $redirect_to   Sanitized target URL.
      * @param int    $redirect_type 301 or 302; anything else is saved as 301.
      *
-     * @return bool False when the database refused the write.
+     * @return bool False when the target is too long or the database refused the write.
      */
     public function bulk_redirect( array $ids, string $redirect_to, int $redirect_type ): bool {
         global $wpdb;
+
+        if ( null !== self::target_error( $redirect_to ) ) {
+            return false;
+        }
 
         $placeholders = self::id_placeholders( $ids );
 
@@ -379,11 +395,16 @@ class Monitor404Service {
      * @param string $target_url  Sanitized target URL.
      * @param int    $header_code HTTP code of the rule, one of {@see RedirectionService::VALID_CODES}.
      *
-     * @return int|WP_Error ID of the new rule; `module_disabled` while Redirections is off, `not_found` without the entry, the error of {@see RedirectionService::create()}, or `db_error` when the entry cannot be marked redirected.
+     * @return int|WP_Error ID of the new rule; `module_disabled` while Redirections is off, `target_too_long` for a target longer than {@see self::MAX_TARGET_LENGTH}, `not_found` without the entry, the error of {@see RedirectionService::create()}, or `db_error` when the entry cannot be marked redirected.
      */
     public function promote( int $id, string $target_url, int $header_code ) {
         if ( ! ModuleRegistry::is_enabled( 'redirections' ) ) {
             return new WP_Error( 'module_disabled', __( 'Redirections module is not enabled.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+
+        $target_error = self::target_error( $target_url );
+        if ( null !== $target_error ) {
+            return $target_error;
         }
 
         $log_row = $this->find( $id );
@@ -413,6 +434,33 @@ class Monitor404Service {
         self::changed();
 
         return (int) $result;
+    }
+
+    /**
+     * The error for a target URL too long to store.
+     *
+     * Counts characters, as the varchar column does.
+     *
+     * @since 1.0.0
+     *
+     * @param string $redirect_to Sanitized target URL.
+     *
+     * @return WP_Error|null `target_too_long` with status 400 when the target is longer than {@see self::MAX_TARGET_LENGTH}, null otherwise.
+     */
+    public static function target_error( string $redirect_to ): ?WP_Error {
+        if ( mb_strlen( $redirect_to ) <= self::MAX_TARGET_LENGTH ) {
+            return null;
+        }
+
+        return new WP_Error(
+            'target_too_long',
+            sprintf(
+                /* translators: %d: maximum number of characters. */
+                __( 'The redirect URL is too long. Use at most %d characters.', 'statute-seo' ),
+                self::MAX_TARGET_LENGTH
+            ),
+            array( 'status' => 400 )
+        );
     }
 
     /**

@@ -77,7 +77,7 @@ class Monitor404ServicePromoteTest extends TestCase {
 
         Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' )->shouldReceive( 'is_enabled' )->andReturn( true );
         $this->redirects = Mockery::mock( 'overload:\StatuteSeo\Services\RedirectionService' );
-        $this->redirects->shouldReceive( 'create' )->once()->andReturn( 12 );
+        $this->redirects->shouldReceive( 'create' )->atMost()->once()->andReturn( 12 );
     }
 
     /**
@@ -189,5 +189,23 @@ class Monitor404ServicePromoteTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'db_error', $result->get_error_code() );
+    }
+
+    /**
+     * A target longer than the column answers target_too_long before any rule or entry is written.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_promote_refuses_a_target_longer_than_the_column(): void {
+        $this->redirects->shouldNotReceive( 'delete' );
+
+        $result = ( new Monitor404Service() )->promote( 5, '/' . str_repeat( 'a', Monitor404Service::MAX_TARGET_LENGTH ), 301 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'target_too_long', $result->get_error_code() );
+        $this->assertSame( 400, $result->get_error_data()['status'] );
+        $this->assertSame( array(), $this->db->writes );
     }
 }

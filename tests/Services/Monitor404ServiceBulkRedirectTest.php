@@ -143,4 +143,49 @@ class Monitor404ServiceBulkRedirectTest extends TestCase {
         $this->assertFalse( $response->get_data()['success'] );
         $this->assertCount( 2, $this->db->writes );
     }
+
+    /**
+     * A target of the stored maximum is written; one character more is refused with no write, and the route answers 400.
+     *
+     * @return void
+     */
+    public function test_bulk_redirect_refuses_a_target_longer_than_the_column(): void {
+        $longest = 'https://example.test/' . str_repeat( 'é', Monitor404Service::MAX_TARGET_LENGTH - 21 );
+
+        $this->assertTrue( ( new Monitor404Service() )->bulk_redirect( array( 1, 2 ), $longest, 301 ) );
+        $this->assertCount( 1, $this->db->writes );
+
+        $this->db->writes = array();
+        $request          = self::request();
+        $request->set_param( 'redirect_to', $longest . 'x' );
+
+        $this->assertFalse( ( new Monitor404Service() )->bulk_redirect( array( 1, 2 ), $longest . 'x', 301 ) );
+
+        $response = ( new Monitor404Controller() )->bulk_action( $request );
+
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertFalse( $response->get_data()['success'] );
+        $this->assertStringContainsString( '2048', $response->get_data()['message'] );
+        $this->assertSame( array(), $this->db->writes );
+    }
+
+    /**
+     * The single redirect route refuses a target longer than the column with a 400 and no write.
+     *
+     * @return void
+     */
+    public function test_single_redirect_refuses_a_target_longer_than_the_column(): void {
+        $request = new WP_REST_Request();
+        $request->set_param( 'id', 1 );
+        $request->set_param( 'redirect_to', '/' . str_repeat( 'a', Monitor404Service::MAX_TARGET_LENGTH ) );
+        $request->set_param( 'redirect_type', 301 );
+
+        $this->assertFalse( ( new Monitor404Service() )->redirect( 1, '/' . str_repeat( 'a', Monitor404Service::MAX_TARGET_LENGTH ), 301 ) );
+
+        $response = ( new Monitor404Controller() )->create_redirect( $request );
+
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertStringContainsString( '2048', $response->get_data()['message'] );
+        $this->assertSame( array(), $this->db->writes );
+    }
 }

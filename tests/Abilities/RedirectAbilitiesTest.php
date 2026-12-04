@@ -9,6 +9,7 @@
 namespace StatuteSeo\Tests\Abilities;
 
 use Brain\Monkey\Functions;
+use LogicException;
 use Mockery;
 use Mockery\MockInterface;
 use StatuteSeo\Abilities\AbilityDefinition;
@@ -935,5 +936,78 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( array(), $db->rules, 'The rule inserted for the entry is deleted again.' );
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
         $this->assertSame( 'db_error', $this->db->rows[1]['error_code'] );
+    }
+
+    /**
+     * A target that escaping makes longer than the stored maximum is refused before any rule is written.
+     *
+     * @return void
+     */
+    public function test_resolve_404_refuses_a_target_too_long_after_escaping(): void {
+        // Like core, escaping turns each space into %20.
+        Functions\when( 'esc_url_raw' )->alias(
+            static function ( $url ): string {
+                return str_replace( ' ', '%20', (string) $url );
+            }
+        );
+        $db              = new class() extends FakeAbilityLogDb {
+
+            /**
+             * Constructor.
+             */
+            public function __construct() {
+                parent::__construct(
+                    static function (): array {
+                        return array();
+                    }
+                );
+            }
+
+            /**
+             * The 404 log entry the ability checks for.
+             *
+             * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
+             * @param string                                 $output   Output type (unused).
+             *
+             * @return array<string, mixed> Row.
+             */
+            public function get_row( $prepared, $output = ARRAY_A ) {
+                unset( $prepared, $output );
+
+                return array(
+                    'id'  => '5',
+                    'uri' => '/missing/',
+                );
+            }
+
+            /**
+             * Fail the test on any update.
+             *
+             * @return void
+             * @throws LogicException Always.
+             */
+            public function update() {
+                throw new LogicException( 'No entry may be updated.' );
+            }
+        };
+        $this->db        = $db;
+        $GLOBALS['wpdb'] = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $this->monitor   = new Monitor404Service();
+        $this->redirects->shouldNotReceive( 'get' );
+        $target = '/' . str_repeat( ' ', 1000 ) . str_repeat( 'a', 1047 );
+        $this->assertSame( 2048, strlen( $target ) );
+
+        $error = $this->call(
+            'resolve-404',
+            array(
+                'id'         => 5,
+                'action'     => 'redirect',
+                'target_url' => $target,
+            )
+        );
+
+        $this->assertInstanceOf( WP_Error::class, $error );
+        $this->assertSame( 'invalid_input', $error->get_error_code() );
+        $this->assertStringContainsString( '2048', $error->get_error_data()['reason'] );
     }
 }
