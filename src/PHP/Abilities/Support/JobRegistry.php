@@ -242,17 +242,23 @@ class JobRegistry {
     }
 
     /**
-     * Delete up to a number of expired jobs.
+     * Delete up to a number of expired jobs, oldest first.
+     *
+     * Looks at every stored job, so live jobs ahead of expired ones do not
+     * keep the expired ones from being deleted.
      *
      * @since 1.0.0
      *
-     * @param int $limit Most jobs to look at.
+     * @param int $limit Most jobs to delete.
      *
      * @return int Jobs deleted.
      */
     public function prune_expired( int $limit ): int {
         $deleted = 0;
-        foreach ( $this->job_ids( $limit ) as $job_id ) {
+        foreach ( $this->job_ids() as $job_id ) {
+            if ( $deleted >= $limit ) {
+                break;
+            }
             if ( null === $this->find( $job_id ) && delete_option( self::OPTION_PREFIX . $job_id ) ) {
                 ++$deleted;
             }
@@ -312,21 +318,13 @@ class JobRegistry {
      *
      * @since 1.0.0
      *
-     * @param int|null $limit Most IDs to return, or null for all.
-     *
      * @return string[] Job IDs.
      */
-    private function job_ids( ?int $limit = null ): array {
+    private function job_ids(): array {
         global $wpdb;
 
-        $sql  = "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC";
-        $args = array( $wpdb->esc_like( self::OPTION_PREFIX ) . '%' );
-        if ( null !== $limit ) {
-            $sql   .= ' LIMIT %d';
-            $args[] = $limit;
-        }
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Job options are found by their prefix, only by the daily prune and privacy requests.
-        $names = $wpdb->get_col( $wpdb->prepare( $sql, $args ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Job options are found by their prefix, only by the daily prune and privacy requests.
+        $names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC", $wpdb->esc_like( self::OPTION_PREFIX ) . '%' ) );
 
         return array_map(
             static function ( $name ): string {
