@@ -126,4 +126,77 @@ class RedirectionServiceTest extends TestCase {
 
         $this->assertSame( array(), ( new RedirectionService() )->get_cached_redirects() );
     }
+
+    /**
+     * A rule is found by the hash of its source URL, with a numeric header code.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_by_source_reads_the_row_by_source_hash(): void {
+        $table = 'wp_statute_seo_redirections';
+
+        $wpdb         = Mockery::mock( 'stdClass' );
+        $wpdb->prefix = 'wp_';
+        $wpdb->shouldReceive( 'prepare' )->with( Mockery::pattern( '/SHOW TABLES LIKE/' ), $table )->andReturn( 'show' );
+        $wpdb->shouldReceive( 'get_var' )->with( 'show' )->andReturn( $table );
+        $wpdb->shouldReceive( 'prepare' )
+            ->with( 'SELECT * FROM %i WHERE source_hash = %s', $table, sha1( '/old/' ) )
+            ->andReturn( 'select' );
+        $wpdb->shouldReceive( 'get_row' )
+            ->with( 'select', ARRAY_A )
+            ->andReturn(
+                array(
+                    'id'          => '7',
+                    'source_url'  => '/old/',
+                    'header_code' => '410',
+                ),
+                null
+            );
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+        $service = new RedirectionService();
+        $this->assertSame( 410, $service->get_by_source( '/old/' )['header_code'] );
+        $this->assertNull( $service->get_by_source( '/old/' ) );
+    }
+
+    /**
+     * Several rules are read in one query; missing IDs are left out and no IDs reads nothing.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_many_reads_the_rows_in_one_query(): void {
+        $table = 'wp_statute_seo_redirections';
+
+        $wpdb         = Mockery::mock( 'stdClass' );
+        $wpdb->prefix = 'wp_';
+        $wpdb->shouldReceive( 'prepare' )->with( Mockery::pattern( '/SHOW TABLES LIKE/' ), $table )->andReturn( 'show' );
+        $wpdb->shouldReceive( 'get_var' )->with( 'show' )->andReturn( $table );
+        $wpdb->shouldReceive( 'prepare' )
+            ->once()
+            ->with( 'SELECT * FROM %i WHERE id IN (%d,%d) ORDER BY id ASC', array( $table, 3, 9 ) )
+            ->andReturn( 'select' );
+        $wpdb->shouldReceive( 'get_results' )
+            ->once()
+            ->with( 'select', ARRAY_A )
+            ->andReturn(
+                array(
+                    array(
+                        'id'          => '3',
+                        'header_code' => '301',
+                    ),
+                )
+            );
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+        $service = new RedirectionService();
+        $rows    = $service->get_many( array( 3, '9', 3, 0 ) );
+
+        $this->assertCount( 1, $rows );
+        $this->assertSame( 301, $rows[0]['header_code'] );
+        $this->assertSame( array(), $service->get_many( array() ) );
+    }
 }

@@ -8,7 +8,7 @@ order: 17
 excerpt: Let an AI agent in an app such as Claude Desktop, Claude Code, Cursor or VS Code read and improve your site's SEO through the WordPress MCP Adapter, with your permissions, a credit limit per call and a log of every change.
 plan: free
 screenshots: []
-updated: 2026-11-30
+updated: 2026-12-04
 ---
 
 Statute SEO offers its features to AI agents as WordPress *abilities*. An agent connected to your site through the **MCP Adapter** plugin can find and run them, for example to find posts with a low SEO score, fix their titles and descriptions, or check a site audit. The agent signs in as a WordPress user and can only do what that user can do in Statute SEO.
@@ -87,8 +87,14 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 | `recheck-broken-links` | Checks up to 2 broken links again now, for example after fixing them. Links that work again leave the list. | Free |
 | `get-post-links` | Lists a post's internal and external links with their anchor text. Needs **Link Counter**. | Free |
 | `get-schema-preview` | Returns the JSON-LD structured data a post prints on its page. | Free |
+| `list-redirects` | Lists your redirects with their source, target, HTTP code, status and hits, a page at a time. Search by source or target, or filter by status or code. Needs an Administrator. | Free |
+| `create-redirect` | Adds a redirect with code 301, 302, 307, 410 or 451. If the source already has a redirect, it changes nothing and answers that redirect. Needs an Administrator. | Free |
+| `update-redirect` | Changes the source, target, code or status of a redirect, and answers its values before and after. Needs an Administrator. | Free |
+| `delete-redirects` | Deletes up to 100 redirects and their hit logs, and answers each deleted redirect as it was. Needs an Administrator. | Free |
+| `list-404s` | Lists the missing addresses the 404 Monitor logged, most hits first, with their status. Needs **Status & Tools**. | Free |
+| `resolve-404` | Fixes a logged 404: redirects it with a new 301 or 302 redirect, as **Promote to Redirect** does, or ignores it. Redirecting needs an Administrator and the **Redirections** module. Ignoring needs **Status & Tools**, or an Administrator when the entry is already redirected. | Free |
 
-Abilities that belong to a module are offered only while that module is on: `get-post-links` needs **Link Counter**, and `start-site-audit` and `get-site-audit` need **Site Auditor**.
+Abilities that belong to a module are offered only while that module is on: `get-post-links` needs **Link Counter**, `start-site-audit` and `get-site-audit` need **Site Auditor**, the four redirect abilities need **Redirections**, and `list-404s` and `resolve-404` need **404 Monitor**.
 
 ## Permissions
 
