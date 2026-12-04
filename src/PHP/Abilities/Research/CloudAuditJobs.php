@@ -95,13 +95,18 @@ class CloudAuditJobs {
     /**
      * Start a cloud audit, or follow the one running.
      *
+     * An audit is followed only once its run is recorded and waiting for
+     * the result. While another request is still sending one, the latest
+     * run is the previous audit, so the `cloud_audit_running` error is
+     * answered instead of a job that would read that older result.
+     *
      * @since 1.0.0
      *
      * @return AbilityOutcome|WP_Error The job, and whether it follows an audit already running; or the error.
      */
     public function start() {
         $state   = $this->audit->start();
-        $running = is_wp_error( $state ) && SiteCloudAudit::RUNNING === $state->get_error_code();
+        $running = is_wp_error( $state ) && SiteCloudAudit::RUNNING === $state->get_error_code() && 'pending' === $this->audit->state()['status'];
         if ( is_wp_error( $state ) && ! $running ) {
             return $this->failure->error( $state );
         }

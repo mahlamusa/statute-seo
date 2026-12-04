@@ -393,15 +393,22 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $audit = Mockery::mock( SiteCloudAudit::class );
         $run   = Mockery::mock( CloudAuditRun::class );
         $run->shouldReceive( 'get' )->andReturn( array( 'job_id' => 'cloud-1' ) );
-        $audit->shouldReceive( 'start' )->twice()->andReturn(
+        $audit->shouldReceive( 'start' )->times( 3 )->andReturn(
+            new WP_Error( SiteCloudAudit::RUNNING, 'Running.', array( 'status' => 409 ) ),
             new WP_Error( SiteCloudAudit::RUNNING, 'Running.', array( 'status' => 409 ) ),
             array( 'status' => 'pending' )
         );
+        $audit->shouldReceive( 'state' )->twice()->andReturn( array( 'status' => 'pending' ), array( 'status' => 'completed' ) );
         $service = new CloudAuditJobs( $audit, $run, $this->failure(), $this->jobs );
 
         $following = $service->start();
         $this->assertTrue( $following->output()['already_running'] );
         $this->assertSame( 'cloud-1', $this->jobs->find( $following->job_id() )['ref'] );
+
+        $sending = $service->start();
+        $this->assertInstanceOf( WP_Error::class, $sending, 'Another request is still sending one, so the previous result is not followed.' );
+        $this->assertSame( SiteCloudAudit::RUNNING, $sending->get_error_code() );
+        $this->assertSame( 409, $sending->get_error_data()['status'] );
 
         $started = $service->start();
         $this->assertFalse( $started->output()['already_running'] );
