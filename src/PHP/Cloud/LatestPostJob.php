@@ -76,10 +76,25 @@ final class LatestPostJob {
      * @return void
      */
     public static function forget( int $post_id, string $type, string $job_id ): void {
-        $latest = self::get( $post_id, $type );
-        if ( null !== $latest && $latest['job_id'] === $job_id ) {
+        if ( self::is_latest( $post_id, $type, $job_id ) ) {
             delete_post_meta( $post_id, self::META_PREFIX . $type );
         }
+    }
+
+    /**
+     * Whether a job is the one submitted last for a post and tool.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $type    Job type.
+     * @param string $job_id  Job ID.
+     *
+     * @return bool False when a newer job replaced it or none is remembered.
+     */
+    public static function is_latest( int $post_id, string $type, string $job_id ): bool {
+        $latest = self::get( $post_id, $type );
+        return null !== $latest && $latest['job_id'] === $job_id;
     }
 
     /**

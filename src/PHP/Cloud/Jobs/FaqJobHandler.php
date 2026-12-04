@@ -9,6 +9,7 @@
 namespace StatuteSeo\Cloud\Jobs;
 
 use StatuteSeo\Cloud\Faq\FaqStatus;
+use StatuteSeo\Cloud\LatestPostJob;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,7 +18,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * Cleans the plain-text question and answer pairs and records them on the
  * post's FAQ status, where the editor drawer picks them up for review. A
- * failure webhook marks the status as failed.
+ * failure webhook marks the status as failed. A job that a newer FAQ request
+ * for the post replaced writes nothing, so its pairs or failure never show
+ * as the newer job's.
  *
  * @since 1.0.0
  */
@@ -75,12 +78,17 @@ final class FaqJobHandler {
      *
      * @since 1.0.0
      *
+     * @param string               $job_id  Job ID.
      * @param int                  $post_id Post the FAQ was generated for.
      * @param array<string, mixed> $result  Webhook result (`faqs` list of question and answer pairs).
      *
-     * @return bool False when the result holds no usable pair.
+     * @return bool False when the result holds no usable pair; true when a newer job replaced this one.
      */
-    public static function handle( int $post_id, array $result ): bool {
+    public static function handle( string $job_id, int $post_id, array $result ): bool {
+        if ( ! LatestPostJob::is_latest( $post_id, self::TYPE, $job_id ) ) {
+            return true;
+        }
+
         $faqs = self::clean_pairs( $result['faqs'] ?? array() );
         if ( empty( $faqs ) ) {
             FaqStatus::set( $post_id, FaqStatus::FAILED, array(), __( 'Statute Cloud returned no questions for this post.', 'statute-seo' ) );
@@ -103,14 +111,14 @@ final class FaqJobHandler {
      * @return void
      */
     public static function failed( string $job_id, array $job, array $payload ): void {
-        unset( $job_id );
-        if ( self::TYPE !== ( $job['type'] ?? '' ) ) {
+        $post_id = (int) ( $job['post_id'] ?? 0 );
+        if ( self::TYPE !== ( $job['type'] ?? '' ) || ! LatestPostJob::is_latest( $post_id, self::TYPE, $job_id ) ) {
             return;
         }
 
         $message = isset( $payload['error']['message'] ) ? (string) $payload['error']['message'] : '';
         FaqStatus::set(
-            (int) ( $job['post_id'] ?? 0 ),
+            $post_id,
             FaqStatus::FAILED,
             array(),
             '' !== $message ? $message : __( 'The FAQ could not be generated.', 'statute-seo' )

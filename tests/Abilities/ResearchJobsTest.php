@@ -454,6 +454,80 @@ class ResearchJobsTest extends AbilitiesTestCase {
     }
 
     /**
+     * The result or failure of a FAQ job replaced after the post changed never reads as the newer job's.
+     *
+     * @return void
+     */
+    public function test_replaced_faq_job_result_is_not_the_newer_jobs(): void {
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'wp_specialchars_decode' )->returnArg();
+        $sent = 0;
+        $this->api->shouldReceive( 'faq' )->twice()->andReturnUsing(
+            static function ( array $body ) use ( &$sent ): JobReceipt {
+                $job_id = 'cloud-' . ( ++$sent );
+                PendingJobs::add(
+                    $job_id,
+                    array(
+                        'post_id' => $body['post_id'],
+                        'type'    => FaqJobHandler::TYPE,
+                    )
+                );
+                LatestPostJob::remember( (int) $body['post_id'], FaqJobHandler::TYPE, $job_id, FaqRequestBuilder::hash( $body ) );
+                return new JobReceipt( $job_id, 'queued', null );
+            }
+        );
+        $content = 'Old text';
+        $builder = Mockery::mock( FaqRequestBuilder::class );
+        $builder->shouldReceive( 'build' )->andReturnUsing(
+            static function ( WP_Post $post ) use ( &$content ): array {
+                return array(
+                    'post_id' => $post->ID,
+                    'content' => $content,
+                );
+            }
+        );
+        $service = new PostAiService( new FaqService( $this->api, $builder ), new InternalLinksService( $this->api, new SitePostsProvider() ), $this->failure(), $this->jobs );
+
+        $first   = $service->faq( array( 'post_id' => 5 ) );
+        $content = 'Edited text';
+        $second  = $service->faq( array( 'post_id' => 5 ) );
+        $pair    = static function ( string $question ): array {
+            return array(
+                'faqs' => array(
+                    array(
+                        'question' => $question,
+                        'answer'   => 'A.',
+                    ),
+                ),
+            );
+        };
+
+        $deliver_old = function () use ( $pair ): void {
+            $this->assertTrue( FaqJobHandler::handle( 'cloud-1', 5, $pair( 'Old?' ) ), 'A replaced job still counts as handled.' );
+            FaqJobHandler::failed(
+                'cloud-1',
+                PendingJobs::get( 'cloud-1' ),
+                array( 'error' => array( 'message' => 'Old job failed' ) )
+            );
+        };
+
+        $deliver_old();
+        $this->assertSame( array( 'status' => 'running' ), $this->resolve( $second, array( $service, 'faq_status' ) ) );
+        $this->assertSame( FaqStatus::QUEUED, FaqStatus::get( 5 )['status'], 'The drawer keeps waiting for the newer job.' );
+        $this->assertSame( 'cancelled', $this->resolve( $first, array( $service, 'faq_status' ) )['status'] );
+
+        $this->assertTrue( FaqJobHandler::handle( 'cloud-2', 5, $pair( 'New?' ) ) );
+        $status = $this->resolve( $second, array( $service, 'faq_status' ) );
+        $this->assertSame( 'complete', $status['status'] );
+        $this->assertSame( 'New?', $status['result']['faqs'][0]['question'] );
+
+        // The replaced job answering after the newer one does not take its pairs back.
+        $deliver_old();
+        $this->assertSame( $status, $this->resolve( $second, array( $service, 'faq_status' ) ) );
+    }
+
+    /**
      * Mocked FAQ submission: remembers the job as the API client does.
      *
      * @param array<string, mixed> $body Request body.

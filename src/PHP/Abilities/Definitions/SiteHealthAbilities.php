@@ -204,7 +204,7 @@ class SiteHealthAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/start-bulk-audit',
             __( 'Start bulk SEO audit', 'statute-seo' ),
-            __( 'Queues a fresh Statute SEO audit of up to 500 posts, which re-runs the SEO checks and stores each post\'s score in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result lists each post\'s new score. Name the posts either by post_ids or by a filter, which takes the filters of statute-seo/find-posts and audits the first 500 posts it finds, in its order; matched then says how many posts the filter found and capped is true when there were more than 500. Posts you cannot edit, IDs that match no post (both not_editable) and posts of a type Statute SEO does not track (not_tracked) are listed in skipped and not audited.', 'statute-seo' ),
+            __( 'Queues a fresh Statute SEO audit of up to 500 posts, which re-runs the SEO checks and stores each post\'s score in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result lists each post\'s new score, null for a post you can no longer edit. Name the posts either by post_ids or by a filter, which takes the filters of statute-seo/find-posts and audits the first 500 posts it finds, in its order; matched then says how many posts the filter found and capped is true when there were more than 500. Posts you cannot edit, IDs that match no post (both not_editable) and posts of a type Statute SEO does not track (not_tracked) are listed in skipped and not audited.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'properties' => array(
@@ -294,7 +294,7 @@ class SiteHealthAbilities implements AbilityProvider {
                     if ( $progress['done'] < $progress['total'] ) {
                         $status['status'] = 0 === $progress['done'] ? 'queued' : 'running';
                     } else {
-                        $status['result'] = array( 'posts' => $progress['scores'] );
+                        $status['result'] = array( 'posts' => self::editable_scores( $progress['scores'] ) );
                     }
 
                     return $status;
@@ -609,6 +609,31 @@ class SiteHealthAbilities implements AbilityProvider {
      */
     private static function names_posts_once( array $input ): bool {
         return isset( $input['post_ids'] ) !== isset( $input['filter'] );
+    }
+
+    /**
+     * Bulk audit scores, with the score of each post the reader can no longer edit left out.
+     *
+     * The job status re-checks only that the reader may still start the
+     * audit, which one editable post is enough for, so access to each post
+     * is checked again here.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array{post_id: int, score: int|null}> $scores Score of each queued post.
+     *
+     * @return array<int, array{post_id: int, score: int|null}> The scores, null for a post the reader cannot edit.
+     */
+    private static function editable_scores( array $scores ): array {
+        _prime_post_caches( array_column( $scores, 'post_id' ), false, false );
+
+        foreach ( $scores as $index => $score ) {
+            if ( ! PostAccess::can_edit( $score['post_id'] ) ) {
+                $scores[ $index ]['score'] = null;
+            }
+        }
+
+        return $scores;
     }
 
     /**

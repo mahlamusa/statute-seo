@@ -161,8 +161,7 @@ class PostAiService {
     public function faq_status( array $job ): array {
         list( $post_id, $cloud_job_id ) = self::ref( $job['ref'] );
 
-        $latest = LatestPostJob::get( $post_id, FaqJobHandler::TYPE );
-        if ( null === $latest || $latest['job_id'] !== $cloud_job_id ) {
+        if ( ! LatestPostJob::is_latest( $post_id, FaqJobHandler::TYPE, $cloud_job_id ) ) {
             return self::replaced();
         }
 

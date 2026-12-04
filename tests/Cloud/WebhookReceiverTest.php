@@ -20,6 +20,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CloudContext;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\JobClaim;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
 use StatuteSeo\Tests\Optimize\BlockFixtures;
@@ -51,6 +52,13 @@ class WebhookReceiverTest extends TestCase {
      * @var FakeClaimDb
      */
     private FakeClaimDb $db;
+
+    /**
+     * Post meta the FAQ tests keep in memory, by post ID.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $post_meta = array();
 
     /**
      * Set up Brain\Monkey and the claim table.
@@ -716,18 +724,12 @@ class WebhookReceiverTest extends TestCase {
                 'post_id' => 4,
             )
         );
-        $stored = array();
-        Functions\when( 'update_post_meta' )->alias(
-            function ( $post_id, $key, $value ) use ( &$stored ) {
-                $stored[ $post_id ][ $key ] = $value;
-                return true;
-            }
-        );
+        $this->stub_faq_post_meta( 'j1' );
 
         $response = $receiver->handle( $request );
 
         $this->assertSame( 200, $response->get_status() );
-        $this->assertSame( 'completed', $stored[4]['_statute_seo_faq_status']['status'] );
+        $this->assertSame( 'completed', $this->post_meta[4]['_statute_seo_faq_status']['status'] );
         $this->assertSame(
             array(
                 array(
@@ -735,7 +737,7 @@ class WebhookReceiverTest extends TestCase {
                     'answer'   => 'A.',
                 ),
             ),
-            $stored[4]['_statute_seo_faq_status']['faqs']
+            $this->post_meta[4]['_statute_seo_faq_status']['faqs']
         );
         $this->assertSame( array(), $this->pending_jobs );
     }
@@ -779,20 +781,85 @@ class WebhookReceiverTest extends TestCase {
                 'post_id' => 4,
             )
         );
-        $stored = array();
-        Functions\when( 'update_post_meta' )->alias(
-            function ( $post_id, $key, $value ) use ( &$stored ) {
-                $stored[ $post_id ][ $key ] = $value;
-                return true;
-            }
-        );
+        $this->stub_faq_post_meta( 'j1' );
 
         $this->clock = 3 * HOUR_IN_SECONDS;
         $response    = $receiver->handle( $request );
 
         $this->assertSame( 200, $response->get_status() );
-        $this->assertSame( 'completed', $stored[4]['_statute_seo_faq_status']['status'] );
+        $this->assertSame( 'completed', $this->post_meta[4]['_statute_seo_faq_status']['status'] );
         $this->assertSame( array(), $this->pending_jobs );
+    }
+
+    /**
+     * A FAQ webhook for a job a newer FAQ request replaced leaves the post's FAQ status alone.
+     *
+     * @return void
+     */
+    public function test_handle_skips_faq_result_of_a_replaced_job(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'j1',
+                'type'    => 'faq',
+                'post_id' => 4,
+                'result'  => array(
+                    'post_id' => 4,
+                    'faqs'    => array(
+                        array(
+                            'question' => 'Old Q?',
+                            'answer'   => 'Old A.',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_textarea_field' )->returnArg( 1 );
+        Functions\when( 'wp_specialchars_decode' )->returnArg( 1 );
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'faq',
+                'post_id' => 4,
+            )
+        );
+        $this->stub_faq_post_meta( 'j2' );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertArrayNotHasKey( '_statute_seo_faq_status', $this->post_meta[4] );
+        $this->assertSame( array(), $this->pending_jobs );
+    }
+
+    /**
+     * Keep post meta in memory, with the given job as the latest FAQ job of post 4.
+     *
+     * @param string $latest_job_id Job ID remembered as the latest FAQ job of post 4.
+     *
+     * @return void
+     */
+    private function stub_faq_post_meta( string $latest_job_id ): void {
+        $this->post_meta = array();
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) {
+                $this->post_meta[ $post_id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) {
+                return $this->post_meta[ $post_id ][ $key ] ?? '';
+            }
+        );
+        LatestPostJob::remember( 4, 'faq', $latest_job_id, 'hash' );
     }
 
     /**

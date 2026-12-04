@@ -724,6 +724,28 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
             ),
             $complete['result']
         );
+
+        // Edit access to post 2 is revoked; post 1 still lets the reader follow the job.
+        $this->editable = array( 1 );
+        $revoked        = $this->jobs->status( $output['job_id'] );
+
+        $this->assertSame( 'complete', $revoked['status'] );
+        $this->assertSame( $complete['progress'], $revoked['progress'] );
+        $this->assertSame(
+            array(
+                'posts' => array(
+                    array(
+                        'post_id' => 1,
+                        'score'   => 80,
+                    ),
+                    array(
+                        'post_id' => 2,
+                        'score'   => null,
+                    ),
+                ),
+            ),
+            $revoked['result']
+        );
     }
 
     /**

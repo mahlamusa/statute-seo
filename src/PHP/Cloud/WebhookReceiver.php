@@ -429,7 +429,7 @@ final class WebhookReceiver {
                 break;
 
             case FaqJobHandler::TYPE:
-                return FaqJobHandler::handle( $post_id, $result );
+                return FaqJobHandler::handle( $job_id, $post_id, $result );
 
             case OgImageService::JOB_TYPE:
                 return OgImageJobHandler::handle( $job_id, $post_id, $result );
