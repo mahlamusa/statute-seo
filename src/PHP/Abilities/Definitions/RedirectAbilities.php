@@ -499,11 +499,17 @@ class RedirectAbilities implements AbilityProvider {
                     return $result;
                 }
 
-                return AbilityOutcome::of( $result )->with_object_ids( null === $result['redirect'] ? array() : array( $result['redirect']['id'] ) );
+                $outcome = AbilityOutcome::of( $result );
+                if ( 'redirect' !== $input['action'] ) {
+                    return $outcome->with_object_ids( array( $result['entry']['id'] ) );
+                }
+
+                // A redirect logs the rule it created, which is what an undo would remove.
+                return $outcome->with_object_type( 'redirect' )->with_object_ids( null === $result['redirect'] ? array() : array( $result['redirect']['id'] ) );
             }
         ) )
             ->for_module( '404-monitor' )
-            ->with_object_type( 'redirect' )
+            ->with_object_type( '404_entry' )
             ->with_guard(
                 static function ( array $input ) use ( $not_found ): ?WP_Error {
                     if ( ! in_array( $input['action'] ?? '', self::RESOLVE_ACTIONS, true ) ) {

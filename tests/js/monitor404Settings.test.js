@@ -20,6 +20,9 @@ const STORED = {
     log_limit: 500,
 }
 
+// The part of the settings schema the save response carries that bounds the log limit.
+const SCHEMA = { '404_monitor': { fields: { log_limit: { type: 'integer', min: 10, max: 100000 } } } }
+
 /**
  * Let pending requests and renders settle.
  *
@@ -136,27 +139,55 @@ describe('404 Monitor settings tab', () => {
         expect(message.success).not.toHaveBeenCalled()
     })
 
-    it('shows a cleared log limit and exclude list as stored, not as the defaults', async () => {
-        const stored = { ...STORED, exclude_patterns: '', log_limit: 0 }
+    it('shows a cleared exclude list as stored, not as the default', async () => {
+        const stored = { ...STORED, exclude_patterns: '' }
         api.post.mockResolvedValue({ data: { success: true, settings: { values: { '404_monitor': stored } } } })
         const el = await mountSettingsTab()
         const patterns = el.querySelector('textarea')
         patterns.value = ''
         patterns.dispatchEvent(new Event('input'))
-        const limit = el.querySelector('input[type="number"]')
-        limit.value = ''
-        limit.dispatchEvent(new Event('input'))
         await nextTick()
 
         await save(el)
 
         expect(message.success).toHaveBeenCalled()
         expect(el.querySelector('textarea').value).toBe('')
-        expect(el.querySelector('input[type="number"]').value).toBe('0')
 
         document.body.innerHTML = ''
         const again = await mountSettingsTab()
         expect(again.querySelector('textarea').value).toBe('')
-        expect(again.querySelector('input[type="number"]').value).toBe('0')
+    })
+
+    it.each([
+        ['5', 10],
+        ['', 10],
+        ['999999', 100000],
+    ])('accepts the log limit %j clamped by the server to %i', async (typed, clamped) => {
+        api.post.mockResolvedValue({ data: { success: true, settings: { schema: SCHEMA, values: { '404_monitor': { ...STORED, log_limit: clamped } } } } })
+        const el = await mountSettingsTab()
+        const limit = el.querySelector('input[type="number"]')
+        limit.value = typed
+        limit.dispatchEvent(new Event('input'))
+        await nextTick()
+
+        await save(el)
+
+        expect(message.success).toHaveBeenCalled()
+        expect(message.error).not.toHaveBeenCalled()
+        expect(el.querySelector('input[type="number"]').value).toBe(String(clamped))
+    })
+
+    it('shows an error when the stored log limit is not the clamped value sent', async () => {
+        api.post.mockResolvedValue({ data: { success: true, settings: { schema: SCHEMA, values: { '404_monitor': { ...STORED, log_limit: 500 } } } } })
+        const el = await mountSettingsTab()
+        const limit = el.querySelector('input[type="number"]')
+        limit.value = '2000'
+        limit.dispatchEvent(new Event('input'))
+        await nextTick()
+
+        await save(el)
+
+        expect(message.error).toHaveBeenCalledWith('Failed to save settings.')
+        expect(message.success).not.toHaveBeenCalled()
     })
 })

@@ -130,7 +130,7 @@ const SHORT_JOB_ID = 8
  *
  * @since 1.0.0
  *
- * @param {string} type Object type: post, term, user, redirect, setting or job.
+ * @param {string} type Object type: post, term, user, redirect, 404_entry, setting or job.
  * @param {number} count Number of objects.
  * @returns {string} Label; an unknown type is returned as it is.
  */
@@ -140,6 +140,7 @@ export function objectTypeLabel(type, count) {
         case 'term': return _n( 'Term', 'Terms', count, 'statute-seo' )
         case 'user': return _n( 'User', 'Users', count, 'statute-seo' )
         case 'redirect': return _n( 'Redirect', 'Redirects', count, 'statute-seo' )
+        case '404_entry': return _n( '404 entry', '404 entries', count, 'statute-seo' )
         case 'setting': return _n( 'Setting', 'Settings', count, 'statute-seo' )
         case 'job': return _n( 'Job', 'Jobs', count, 'statute-seo' )
         default: return String(type || '')
@@ -151,7 +152,7 @@ export function objectTypeLabel(type, count) {
  *
  * @since 1.0.0
  *
- * @param {string} type Object type: post, term, user, redirect, setting, job or none.
+ * @param {string} type Object type: post, term, user, redirect, 404_entry, setting, job or none.
  * @param {Array<number|string>} ids Object IDs, or setting keys.
  * @param {Array<{id: number, url: string}>} links Edit links the server gave for the posts the viewer may edit.
  * @returns {{label: string, items: Array<{id: number|string, url: string}>, more: string}|null} The type label, the first IDs with their edit link (empty when there is none) and the count of the rest; null when there are no objects.

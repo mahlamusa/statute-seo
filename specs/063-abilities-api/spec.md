@@ -267,7 +267,7 @@ New table `{prefix}statute_seo_ability_log`, created in `Database.php` with the 
 | `created_at` | datetime (UTC) | indexed |
 | `user_id` | bigint unsigned | indexed |
 | `ability` | varchar(100) | indexed |
-| `object_type` | varchar(20) | post, term, user, redirect, setting, job, none |
+| `object_type` | varchar(20) | post, term, user, redirect, 404_entry, setting, job, none |
 | `object_ids` | text | JSON array, capped at 500 ids |
 | `credits` | int unsigned | credits charged, 0 when free |
 | `credit_estimate` | int unsigned | nullable; the credit guard's estimate for runs that spend credits. Runs billed as they finish charge nothing by the time the row is saved, so the tab shows "up to" this value when `credits` is 0. Null for free and failed runs, and for a job run that started no job (it sent nothing to charge for). |

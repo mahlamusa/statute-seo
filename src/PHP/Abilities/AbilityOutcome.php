@@ -19,6 +19,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * - {@see self::with_object_ids()}: the posts, terms, users, redirects or
  *   setting keys the run touched (the log keeps the first 500);
+ * - {@see self::with_object_type()}: the type of those objects, when it
+ *   depends on what the run did rather than on the ability;
  * - {@see self::with_credits()}: the credits Statute Cloud charged;
  * - {@see self::with_job_id()}: the job a start ability created;
  * - {@see self::partial()}: some items were skipped.
@@ -47,6 +49,15 @@ final class AbilityOutcome {
      * @var array<int, int|string>
      */
     private array $object_ids = array();
+
+    /**
+     * Object type of this run, or null for the ability's type.
+     *
+     * @since 1.0.0
+     *
+     * @var string|null
+     */
+    private ?string $object_type = null;
 
     /**
      * Credits charged.
@@ -111,6 +122,23 @@ final class AbilityOutcome {
     public function with_object_ids( array $ids ): self {
         $copy             = clone $this;
         $copy->object_ids = array_values( $ids );
+
+        return $copy;
+    }
+
+    /**
+     * A copy that records the type of the objects the run touched, in place
+     * of the type the ability declares.
+     *
+     * @since 1.0.0
+     *
+     * @param string $object_type One of {@see AbilityDefinition::OBJECT_TYPES}.
+     *
+     * @return self Changed copy.
+     */
+    public function with_object_type( string $object_type ): self {
+        $copy              = clone $this;
+        $copy->object_type = $object_type;
 
         return $copy;
     }
@@ -186,6 +214,17 @@ final class AbilityOutcome {
      */
     public function object_ids(): array {
         return $this->object_ids;
+    }
+
+    /**
+     * Object type of this run.
+     *
+     * @since 1.0.0
+     *
+     * @return string|null Object type, or null for the ability's type.
+     */
+    public function object_type(): ?string {
+        return $this->object_type;
     }
 
     /**

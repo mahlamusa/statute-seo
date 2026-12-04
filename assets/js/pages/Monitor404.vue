@@ -633,6 +633,22 @@ const settings = reactive({
 })
 const savingSettings = ref(false)
 
+/**
+ * The integer the server stores for a sent value, as its settings sanitizer does: a whole number clamped to the field's min and max.
+ *
+ * @since 1.0.0
+ *
+ * @param {number|string} value Value of the field; a cleared field is ''.
+ * @param {{min?: number, max?: number}} field Field of the settings schema the server answered.
+ * @returns {number} Stored value.
+ */
+function storedInteger(value, field) {
+  let number = Math.trunc(Number(value)) || 0
+  if (field.min !== undefined) number = Math.max(Number(field.min), number)
+  if (field.max !== undefined) number = Math.min(Number(field.max), number)
+  return number
+}
+
 function loadSettings() {
   const allSettings = config.settings || {}
   applySettings(allSettings['404_monitor'] || {})
@@ -641,7 +657,7 @@ function loadSettings() {
 function applySettings(monitor) {
   settings.mode = monitor.mode || 'simple'
   settings.ignore_query_params = monitor.ignore_query_params !== false
-  // A cleared field is stored as '' or 0, so show it as stored instead of the default.
+  // A cleared exclude list is stored as '', so show it as stored instead of the default.
   settings.exclude_patterns = monitor.exclude_patterns ?? '/wp-admin/\n/wp-includes/\n/favicon.ico'
   settings.log_limit = monitor.log_limit ?? 1000
 }
@@ -658,10 +674,11 @@ async function saveSettings() {
     const { data } = await api.post('settings', { settings: { '404_monitor': sent } })
     // The endpoint answers with every group, filled with defaults, even when it wrote nothing.
     const stored = data?.success === true ? data.settings?.values?.['404_monitor'] : null
+    const limitField = data?.settings?.schema?.['404_monitor']?.fields?.log_limit || {}
     const applied = stored
       && stored.mode === sent.mode
       && stored.ignore_query_params === sent.ignore_query_params
-      && Number(stored.log_limit) === Number(sent.log_limit)
+      && Number(stored.log_limit) === storedInteger(sent.log_limit, limitField)
     if (!applied) {
       message.error( __( 'Failed to save settings.', 'statute-seo' ) )
       return

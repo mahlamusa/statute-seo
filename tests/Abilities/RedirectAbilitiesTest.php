@@ -68,6 +68,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $this->enable_modules( array( 'ai-agent-access', 'redirections', '404-monitor' ) );
         Functions\when( 'wp_register_ability' )->justReturn( null );
         Functions\when( 'sanitize_key' )->alias( 'strtolower' );
+        Functions\when( 'sanitize_text_field' )->returnArg();
         // Like core, a URL with a protocol WordPress refuses sanitizes to an empty string.
         Functions\when( 'esc_url_raw' )->alias(
             static function ( $url ): string {
@@ -491,6 +492,46 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
+     * A rule deleted after the guard found it answers not_found instead of a null the schema refuses.
+     *
+     * @return void
+     */
+    public function test_update_redirect_of_a_rule_deleted_before_the_write(): void {
+        $this->redirects->shouldReceive( 'get' )->with( 3 )->andReturn( self::redirect_row( 3 ), null );
+        $this->redirects->shouldReceive( 'update' )->once()->andReturn( true );
+
+        $error = $this->call(
+            'update-redirect',
+            array(
+                'id'     => 3,
+                'status' => 'inactive',
+            )
+        );
+
+        $this->assertSame( 'not_found', $error->get_error_code() );
+    }
+
+    /**
+     * A rule deleted after the write answers not_found instead of a null the schema refuses.
+     *
+     * @return void
+     */
+    public function test_update_redirect_of_a_rule_deleted_after_the_write(): void {
+        $this->redirects->shouldReceive( 'get' )->with( 3 )->andReturn( self::redirect_row( 3 ), self::redirect_row( 3 ), null );
+        $this->redirects->shouldReceive( 'update' )->once()->andReturn( true );
+
+        $error = $this->call(
+            'update-redirect',
+            array(
+                'id'     => 3,
+                'status' => 'inactive',
+            )
+        );
+
+        $this->assertSame( 'not_found', $error->get_error_code() );
+    }
+
+    /**
      * Updating a missing rule, or sending no field, is refused and not logged.
      *
      * @return void
@@ -512,6 +553,28 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         );
         $this->assertSame( 'invalid_input', $this->call( 'update-redirect', array( 'id' => 3 ) )->get_error_code() );
         $this->assertCount( 0, $this->db->rows );
+    }
+
+    /**
+     * Moving a rule to a source URL another rule has answers invalid_input.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_redirect_to_a_taken_source(): void {
+        $this->redirects->shouldReceive( 'get' )->with( 3 )->andReturn( self::redirect_row( 3 ) );
+        $this->redirects->shouldReceive( 'update' )->once()->andReturn( new WP_Error( 'duplicate_source', 'A redirect with this source URL already exists.' ) );
+
+        $result = $this->call(
+            'update-redirect',
+            array(
+                'id'         => 3,
+                'source_url' => '/taken/',
+            )
+        );
+
+        $this->assertSame( 'invalid_input', $result->get_error_code() );
     }
 
     /**
@@ -569,6 +632,33 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
+     * The search text is sanitized as the REST route sanitizes it.
+     *
+     * @return void
+     */
+    public function test_list_404s_sanitizes_the_search(): void {
+        Functions\when( 'sanitize_text_field' )->alias(
+            static function ( string $text ): string {
+                return '<b>old</b>' === $text ? 'old' : $text;
+            }
+        );
+        $this->monitor->shouldReceive( 'logs' )
+            ->once()
+            ->with( '', 'old', 1, 20, 'hits', 'desc' )
+            ->andReturn(
+                array(
+                    'logs'        => array(),
+                    'total'       => 0,
+                    'page'        => 1,
+                    'per_page'    => 20,
+                    'total_pages' => 0,
+                )
+            );
+
+        $this->call( 'list-404s', array( 'search' => '<b>old</b>' ) );
+    }
+
+    /**
      * Redirecting a 404 promotes it to a redirect rule and logs the new rule.
      *
      * @return void
@@ -595,6 +685,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 302, $output['entry']['redirect_type'] );
         $this->assertSame( 12, $output['redirect']['id'] );
         $this->assertSame( '[12]', $this->db->rows[1]['object_ids'] );
+        $this->assertSame( 'redirect', $this->db->rows[1]['object_type'] );
         $this->assertSame( 'statute-seo/resolve-404', $this->db->rows[1]['ability'] );
     }
 
@@ -619,6 +710,29 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 'ignored', $output['entry']['status'] );
         $this->assertNull( $output['redirect'] );
         $this->assertCount( 1, $this->db->rows );
+        $this->assertSame( '404_entry', $this->db->rows[1]['object_type'] );
+        $this->assertSame( '[5]', $this->db->rows[1]['object_ids'] );
+    }
+
+    /**
+     * An entry deleted while the call runs answers not_found instead of a null the schema refuses.
+     *
+     * @return void
+     */
+    public function test_resolve_404_of_an_entry_deleted_mid_call(): void {
+        $this->monitor->shouldReceive( 'find' )->with( 5 )->andReturn( self::log_row( 5 ), null );
+        $this->monitor->shouldReceive( 'ignore' )->once()->with( 5 );
+
+        $error = $this->call(
+            'resolve-404',
+            array(
+                'id'     => 5,
+                'action' => 'ignore',
+            )
+        );
+
+        $this->assertSame( 'not_found', $error->get_error_code() );
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
     }
 
     /**

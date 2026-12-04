@@ -158,6 +158,41 @@ class SettingsStorageTest extends TestCase {
     }
 
     /**
+     * The 404 log limit is saved within 10 to 100000, so clearing the field or saving 0 cannot switch pruning off.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider log_limit_cases
+     *
+     * @param mixed $sent   Value the 404 Monitor page sends.
+     * @param int   $stored Value stored.
+     *
+     * @return void
+     */
+    public function test_the_404_log_limit_is_clamped( $sent, int $stored ): void {
+        Settings::update_from_nested( array( '404_monitor' => array( 'log_limit' => $sent ) ) );
+
+        $this->assertSame( $stored, Settings::get( '404_monitor', 'log_limit' ) );
+    }
+
+    /**
+     * Log limits sent and the values stored for them.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: mixed, 1: int}> Cases.
+     */
+    public static function log_limit_cases(): array {
+        return array(
+            'zero'          => array( 0, 10 ),
+            'cleared field' => array( '', 10 ),
+            'below minimum' => array( 5, 10 ),
+            'above maximum' => array( 999999, 100000 ),
+            'in range'      => array( '2500', 2500 ),
+        );
+    }
+
+    /**
      * A raw stored option is filled with the defaults for every unstored setting.
      *
      * @since 1.0.0
