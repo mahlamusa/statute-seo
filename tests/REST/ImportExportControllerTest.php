@@ -362,6 +362,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_skips_unknown_groups_with_warning(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -391,7 +394,7 @@ class ImportExportControllerTest extends TestCase {
     }
 
     /**
-     * Build an import request for the redirections, modules and optimization groups.
+     * Build an import request for the redirections, modules, optimization and AI settings groups.
      *
      * @since 1.0.0
      *
@@ -407,6 +410,7 @@ class ImportExportControllerTest extends TestCase {
                     'redirections' => array( 'enabled' => false ),
                     'modules'      => array( 'enabled' => array( 'sitemap' ) ),
                     'optimization' => array( 'post_types' => array( 'post' ) ),
+                    'content_ai'   => array( 'creativity' => 'conservative' ),
                 ),
             )
         );
@@ -414,7 +418,7 @@ class ImportExportControllerTest extends TestCase {
     }
 
     /**
-     * Import skips the groups that switch redirects for users without manage_options.
+     * Users without manage_options import only the AI page groups and get a warning for every other group.
      *
      * @since 1.0.0
      *
@@ -436,13 +440,14 @@ class ImportExportControllerTest extends TestCase {
         $data = ( new ImportExportController() )->import( $this->make_site_wide_import_request() )->get_data();
 
         $this->assertTrue( $data['success'] );
-        $this->assertSame( array( 'optimization' ), $data['imported_groups'] );
+        $this->assertSame( array( 'content_ai' ), $data['imported_groups'] );
         $this->assertContains( 'Skipped redirections: only administrators can change it.', $data['warnings'] );
         $this->assertContains( 'Skipped modules: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped optimization: only administrators can change it.', $data['warnings'] );
     }
 
     /**
-     * Import writes the groups that switch redirects for users with manage_options.
+     * Users with manage_options import every group.
      *
      * @since 1.0.0
      *
@@ -460,7 +465,7 @@ class ImportExportControllerTest extends TestCase {
         $data = ( new ImportExportController() )->import( $this->make_site_wide_import_request() )->get_data();
 
         $this->assertTrue( $data['success'] );
-        $this->assertEqualsCanonicalizing( array( 'redirections', 'modules', 'optimization' ), $data['imported_groups'] );
+        $this->assertEqualsCanonicalizing( array( 'redirections', 'modules', 'optimization', 'content_ai' ), $data['imported_groups'] );
     }
 
     /**
@@ -471,6 +476,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_rejects_scientific_notation_for_integer_field(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -507,6 +515,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_skips_fields_with_wrong_type(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -545,6 +556,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_passes_through_dynamic_non_schema_fields(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -617,6 +631,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_returns_400_when_no_compatible_groups(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }

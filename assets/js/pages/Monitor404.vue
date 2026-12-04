@@ -11,6 +11,7 @@
         {{ __( '404 Logs', 'statute-seo' ) }}
       </button>
       <button
+        v-if="canManageSiteWide"
         class="tab"
         :class="{ 'is-active': activeTab === 'settings' }"
         @click="activeTab = 'settings'"

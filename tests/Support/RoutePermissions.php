@@ -109,7 +109,7 @@ trait RoutePermissions {
      *
      * @param array<string, array<string, mixed>> $routes  Routes from routes_of().
      * @param string                              $key     "METHOD /route".
-     * @param array<string, mixed>                $params  Request params.
+     * @param array<string, mixed>                $params  Request params, also sent as the JSON body.
      *
      * @return bool Whether the route lets the current user in.
      */
@@ -120,6 +120,8 @@ trait RoutePermissions {
         foreach ( $params as $name => $value ) {
             $request->set_param( $name, $value );
         }
+        $request->set_json_params( $params );
+        $request->set_header( 'x_wp_nonce', 'valid-nonce' );
 
         return true === call_user_func( $routes[ $key ]['permission_callback'], $request );
     }

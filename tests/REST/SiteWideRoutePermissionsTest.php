@@ -1,6 +1,7 @@
 <?php
 /**
- * Tests that redirects, migrations and robots.txt saves need manage_options.
+ * Tests that redirects, migrations, robots.txt, settings, Search Console,
+ * instant indexing and role changes need manage_options.
  *
  * @package StatuteSeo\Tests\REST
  * @since   1.0.0
@@ -11,11 +12,16 @@ namespace StatuteSeo\Tests\REST;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\REST\GscController;
+use StatuteSeo\REST\ImportExportController;
+use StatuteSeo\REST\InstantIndexingController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\ModulesController;
 use StatuteSeo\REST\Monitor404Controller;
+use StatuteSeo\REST\OgImageController;
 use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
+use StatuteSeo\REST\RoleManagerController;
 use StatuteSeo\REST\ScheduledActionsController;
 use StatuteSeo\REST\SettingsController;
 use StatuteSeo\Tests\Support\RoutePermissions;
@@ -45,6 +51,8 @@ class SiteWideRoutePermissionsTest extends TestCase {
                 return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
             }
         );
+        // The import and export routes also check the REST nonce the helper sends.
+        Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
     }
 
     /**
@@ -115,7 +123,42 @@ class SiteWideRoutePermissionsTest extends TestCase {
             'scheduled actions cancel'   => array( ScheduledActionsController::class, 'POST /scheduled-actions/cancel', array(), $status_tools ),
             'settings save redirections' => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'redirections' => array( 'enabled' => false ) ) ), $admin_only ),
             'settings save modules'      => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'modules' => array( 'enabled' => array() ) ) ), $admin_only ),
-            'settings save other group'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'titles' => array( 'title_separator' => '|' ) ) ), $settings_cap ),
+            'settings save other group'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'titles' => array( 'title_separator' => '|' ) ) ), $admin_only ),
+            'settings save ai group'     => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'content_ai' => array( 'creativity' => 'balanced' ) ) ), $settings_cap ),
+            'settings save image style'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'ai_images' => array( 'style_notes' => '' ) ) ), $settings_cap ),
+            'settings save hub sync'     => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'hub' => array( 'daily_stats' => true ) ) ), $settings_cap ),
+            'settings save ai and other' => array(
+                SettingsController::class,
+                'POST /settings',
+                array(
+                    'settings' => array(
+                        'content_ai' => array( 'creativity' => 'balanced' ),
+                        'general'    => array( 'google_verify' => 'abc' ),
+                    ),
+                ),
+                $admin_only,
+            ),
+            'settings save no group'     => array( SettingsController::class, 'POST /settings', array(), $admin_only ),
+            'settings read'              => array( SettingsController::class, 'GET /settings', array(), $settings_cap ),
+            'settings onboarding done'   => array( SettingsController::class, 'POST /settings/onboarding-complete', array(), $admin_only ),
+            'settings test email'        => array( SettingsController::class, 'POST /settings/test-email', array(), $admin_only ),
+            'settings import'            => array( ImportExportController::class, 'POST /settings/import', array(), $settings_cap ),
+            'settings export'            => array( ImportExportController::class, 'GET /settings/export', array(), $settings_cap ),
+            'gsc connect'                => array( GscController::class, 'POST /gsc/connect', array(), $admin_only ),
+            'gsc property'               => array( GscController::class, 'POST /gsc/property', array(), $admin_only ),
+            'gsc properties refresh'     => array( GscController::class, 'POST /gsc/properties/refresh', array(), $admin_only ),
+            'gsc disconnect'             => array( GscController::class, 'DELETE /gsc/disconnect', array(), $admin_only ),
+            'gsc refresh'                => array( GscController::class, 'POST /gsc/refresh', array(), $admin_only ),
+            'gsc status'                 => array( GscController::class, 'GET /gsc/status', array(), $settings_cap ),
+            'gsc performance'            => array( GscController::class, 'GET /gsc/performance', array(), $settings_cap ),
+            'indexing submit'            => array( InstantIndexingController::class, 'POST /instant-indexing/submit', array(), $admin_only ),
+            'indexing clear history'     => array( InstantIndexingController::class, 'POST /instant-indexing/clear-history', array(), $admin_only ),
+            'indexing regenerate key'    => array( InstantIndexingController::class, 'POST /instant-indexing/regenerate-key', array(), $admin_only ),
+            'indexing history'           => array( InstantIndexingController::class, 'GET /instant-indexing/history', array(), $settings_cap ),
+            'indexing check key'         => array( InstantIndexingController::class, 'GET /instant-indexing/check-key', array(), $settings_cap ),
+            'og image defaults save'     => array( OgImageController::class, 'POST /ai/og-image/defaults', array(), $admin_only ),
+            'role manager save'          => array( RoleManagerController::class, 'POST /role-manager', array( 'isReset' => true ), $admin_only ),
+            'role manager read'          => array( RoleManagerController::class, 'GET /role-manager', array(), $settings_cap ),
             'settings save mixed groups' => array(
                 SettingsController::class,
                 'POST /settings',

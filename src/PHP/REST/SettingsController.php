@@ -55,7 +55,7 @@ class SettingsController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'mark_onboarding_complete' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_site_wide_permission' ),
             )
         );
         register_rest_route(
@@ -64,7 +64,7 @@ class SettingsController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'test_email' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_site_wide_permission' ),
                 'args'                => array(
                     'email' => array(
                         'type'              => 'string',
@@ -99,11 +99,7 @@ class SettingsController {
      * @return WP_REST_Response
      */
     public function update_settings( WP_REST_Request $request ) {
-        $params = $request->get_json_params();
-        if ( ! is_array( $params ) ) {
-            $params = $request->get_body_params();
-        }
-        $nested = isset( $params['settings'] ) && is_array( $params['settings'] ) ? $params['settings'] : array();
+        $nested = $this->posted_settings( $request );
 
         // Modules are toggled on the Modules page; a stale copy posted with the
         // other settings must not overwrite them.
@@ -121,9 +117,33 @@ class SettingsController {
     }
 
     /**
+     * The nested settings a save request carries, by group.
+     *
+     * The save and its permission check both read the groups from here, so
+     * the check sees exactly the groups the save writes.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with optional JSON body settings.
+     *
+     * @return array<mixed, mixed> Settings by group, or an empty array.
+     */
+    private function posted_settings( WP_REST_Request $request ): array {
+        $params = $request->get_json_params();
+        if ( ! is_array( $params ) ) {
+            $params = $request->get_body_params();
+        }
+
+        return isset( $params['settings'] ) && is_array( $params['settings'] ) ? $params['settings'] : array();
+    }
+
+    /**
      * Mark the onboarding wizard as complete.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $_request Request object (unused).
+     *
      * @return WP_REST_Response
      */
     public function mark_onboarding_complete( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
@@ -217,13 +237,15 @@ class SettingsController {
     }
 
     /**
-     * Permission callback; allows the granular Statute SEO cap or manage_options.
+     * Permission callback for reading settings: the Settings capability or manage_options.
+     *
+     * The AI page reads the settings of its groups through it.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object (unused).
      *
-     * @return bool True when the current user may read and save settings.
+     * @return bool True when the current user may read settings.
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
@@ -232,8 +254,10 @@ class SettingsController {
     /**
      * Permission callback for saving settings.
      *
-     * The Settings capability is enough, unless the save writes a group that
-     * switches redirects on or off; see {@see SiteWideAccess::SETTINGS_GROUPS}.
+     * Users with manage_options may save every group. Users with the
+     * Settings capability may save only the groups of the AI page
+     * ({@see SiteWideAccess::DELEGATED_SETTINGS_GROUPS}); a save that names
+     * any other group, or no group, is refused.
      *
      * @since 1.0.0
      *
@@ -250,11 +274,32 @@ class SettingsController {
             return false;
         }
 
-        $nested = $request->get_param( 'settings' );
-        if ( ! is_array( $nested ) ) {
-            return true;
+        $groups = array_keys( $this->posted_settings( $request ) );
+        if ( array() === $groups ) {
+            return false;
         }
 
-        return array() === array_intersect( array_keys( $nested ), SiteWideAccess::SETTINGS_GROUPS );
+        foreach ( $groups as $group ) {
+            if ( ! SiteWideAccess::can_write_settings_group( (string) $group ) ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Permission callback for the onboarding and test email routes: manage_options.
+     *
+     * Both belong to admin-only screens: the setup wizard and the Settings page.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request Request object (unused).
+     *
+     * @return bool True when the current user can manage options.
+     */
+    public function check_site_wide_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return SiteWideAccess::can_manage();
     }
 }

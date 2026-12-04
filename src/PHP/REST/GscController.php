@@ -11,6 +11,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Admin\GscOAuthReturn;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\GscService;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Settings;
 use WP_Error;
 use WP_REST_Request;
@@ -22,9 +23,11 @@ defined( 'ABSPATH' ) || exit;
 /**
  * REST surface exposed to the Vue admin page for Google Search Console.
  *
- * All routes are namespaced under `statute-seo/v1` and require either the
- * granular `statute_seo_settings` capability or `manage_options`. The
- * controller itself is thin — all the work lives in {@see GscService}.
+ * All routes are namespaced under `statute-seo/v1`. Reading needs either
+ * the granular `statute_seo_settings` capability or `manage_options`;
+ * connecting, disconnecting, choosing the property and refreshing need
+ * `manage_options`. The controller itself is thin — all the work lives in
+ * {@see GscService}.
  *
  * @since 1.0.0
  */
@@ -63,7 +66,7 @@ class GscController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'connect' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
             )
         );
 
@@ -73,7 +76,7 @@ class GscController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'select_property' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
                 'args'                => array(
                     'site_url' => array(
                         'type'              => 'string',
@@ -90,7 +93,7 @@ class GscController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'refresh_properties' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
             )
         );
 
@@ -100,7 +103,7 @@ class GscController {
             array(
                 'methods'             => WP_REST_Server::DELETABLE,
                 'callback'            => array( $this, 'disconnect' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
             )
         );
 
@@ -155,13 +158,13 @@ class GscController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'refresh_cache' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
             )
         );
     }
 
     /**
-     * Permission callback shared by every route.
+     * Permission callback for the read routes.
      *
      * Allows the dedicated `statute_seo_settings` capability or
      * `manage_options` for super-admins.
@@ -170,10 +173,26 @@ class GscController {
      *
      * @param WP_REST_Request $_request REST request (unused).
      *
-     * @return bool
+     * @return bool True when the current user may read Search Console data.
      */
     public function check_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission callback for the routes that change the connection: manage_options.
+     *
+     * Connecting, disconnecting, choosing the property and refreshing are
+     * done from the Search Console page, which is for administrators only.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request REST request (unused).
+     *
+     * @return bool True when the current user can manage options.
+     */
+    public function check_write_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return SiteWideAccess::can_manage();
     }
 
     /**

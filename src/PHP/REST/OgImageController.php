@@ -18,6 +18,7 @@ use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Cloud\OgImage\OgImageTemplate;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\DrawerAccess;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Writing\ImageContextBuilder;
 use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Writing\ImageSideloader;
@@ -229,15 +230,15 @@ class OgImageController {
     /**
      * Whether the user may change the site defaults.
      *
-     * Uses the same permission as the other AI settings, which are saved
-     * through the settings route.
+     * The template, colours and logo apply to every post's social image, so
+     * changing them needs `manage_options`, like the other site settings.
      *
      * @since 1.0.0
      *
-     * @return bool True when the user has the Statute SEO settings capability or `manage_options`.
+     * @return bool True when the user can manage options.
      */
     public function can_save_defaults(): bool {
-        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+        return SiteWideAccess::can_manage();
     }
 
     /**

@@ -111,8 +111,8 @@ class ImportExportController {
      *
      * Validates the envelope marker, then walks each declared group/field against
      * the current schema, skipping unknown groups and fields with mismatched types.
-     * Users who cannot make site-wide changes skip the groups that switch
-     * redirects on or off ({@see SiteWideAccess::SETTINGS_GROUPS}).
+     * Users without manage_options skip every group except the AI page
+     * groups ({@see SiteWideAccess::DELEGATED_SETTINGS_GROUPS}), with a warning.
      * Compatible values are applied via Settings::update_from_nested().
      *
      * @since 1.0.0
@@ -157,7 +157,7 @@ class ImportExportController {
                 );
                 continue;
             }
-            if ( in_array( $group_id, SiteWideAccess::SETTINGS_GROUPS, true ) && ! SiteWideAccess::can_manage() ) {
+            if ( ! SiteWideAccess::can_write_settings_group( $group_id ) ) {
                 $warnings[] = sprintf(
                     /* translators: %s: group identifier from the import file. */
                     __( 'Skipped %s: only administrators can change it.', 'statute-seo' ),
