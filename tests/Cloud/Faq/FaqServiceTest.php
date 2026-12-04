@@ -506,7 +506,7 @@ class FaqServiceTest extends TestCase {
     public function test_failed_listener_only_handles_faq_jobs(): void {
         LatestPostJob::remember( 3, FaqJobHandler::TYPE, 'j2', 'hash' );
         FaqJobHandler::failed(
-            'j1',
+            'j2',
             array(
                 'type'    => 'optimize',
                 'post_id' => 3,
