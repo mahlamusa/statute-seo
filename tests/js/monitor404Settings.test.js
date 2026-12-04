@@ -83,7 +83,7 @@ describe('404 Monitor settings tab', () => {
 
         await save(el)
 
-        expect(api.post).toHaveBeenCalledWith('/settings', { settings: { '404_monitor': STORED } })
+        expect(api.post).toHaveBeenCalledWith('settings', { settings: { '404_monitor': STORED } })
         expect(message.success).toHaveBeenCalled()
         expect(message.error).not.toHaveBeenCalled()
     })
@@ -92,8 +92,16 @@ describe('404 Monitor settings tab', () => {
         const stored = { ...STORED, mode: 'advanced', log_limit: 2000 }
         api.post.mockResolvedValue({ data: { success: true, settings: { values: { '404_monitor': stored } } } })
         const el = await mountSettingsTab()
+        const select = el.querySelector('select')
+        select.value = 'advanced'
+        select.dispatchEvent(new Event('change'))
+        const limit = el.querySelector('input[type="number"]')
+        limit.value = '2000'
+        limit.dispatchEvent(new Event('input'))
+        await nextTick()
 
         await save(el)
+        expect(api.post.mock.calls[0][1].settings['404_monitor']).toEqual(stored)
         expect(el.querySelector('select').value).toBe('advanced')
         expect(el.querySelector('input[type="number"]').value).toBe('2000')
 
@@ -113,12 +121,17 @@ describe('404 Monitor settings tab', () => {
         expect(message.success).not.toHaveBeenCalled()
     })
 
-    it('shows an error when the response does not carry the saved group', async () => {
-        api.post.mockResolvedValue({ data: { success: true, settings: { values: {} } } })
+    it('shows an error when the response does not carry the saved values', async () => {
+        api.post.mockResolvedValue({ data: { success: true, settings: { values: { '404_monitor': { ...STORED, mode: 'simple' } } } } })
         const el = await mountSettingsTab()
+        const select = el.querySelector('select')
+        select.value = 'advanced'
+        select.dispatchEvent(new Event('change'))
+        await nextTick()
 
         await save(el)
 
+        expect(api.post.mock.calls[0][1].settings['404_monitor'].mode).toBe('advanced')
         expect(message.error).toHaveBeenCalledWith('Failed to save settings.')
         expect(message.success).not.toHaveBeenCalled()
     })

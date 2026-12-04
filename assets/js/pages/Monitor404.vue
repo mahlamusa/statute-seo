@@ -648,18 +648,20 @@ function applySettings(monitor) {
 async function saveSettings() {
   savingSettings.value = true
   try {
-    const { data } = await api.post('/settings', {
-      settings: {
-        '404_monitor': {
-          mode: settings.mode,
-          ignore_query_params: settings.ignore_query_params,
-          exclude_patterns: settings.exclude_patterns,
-          log_limit: settings.log_limit,
-        },
-      },
-    })
+    const sent = {
+      mode: settings.mode,
+      ignore_query_params: settings.ignore_query_params,
+      exclude_patterns: settings.exclude_patterns,
+      log_limit: settings.log_limit,
+    }
+    const { data } = await api.post('settings', { settings: { '404_monitor': sent } })
+    // The endpoint answers with every group, filled with defaults, even when it wrote nothing.
     const stored = data?.success === true ? data.settings?.values?.['404_monitor'] : null
-    if (!stored) {
+    const applied = stored
+      && stored.mode === sent.mode
+      && stored.ignore_query_params === sent.ignore_query_params
+      && Number(stored.log_limit) === Number(sent.log_limit)
+    if (!applied) {
       message.error( __( 'Failed to save settings.', 'statute-seo' ) )
       return
     }
