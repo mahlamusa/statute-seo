@@ -378,8 +378,11 @@ class RedirectionService {
      * Update an existing redirect rule.
      *
      * Only validates fields actually present in $data. If source_url changes,
-     * source_hash is recomputed. updated_at is set from the database clock.
-     * A conditions or group_id key sent as null clears the stored value.
+     * source_hash is recomputed; a source URL another rule has is refused
+     * before the write, and the unique key on source_hash refuses one a
+     * concurrent request added in between. updated_at is set from the
+     * database clock. A conditions or group_id key sent as null clears the
+     * stored value.
      *
      * @since 1.0.0
      *
@@ -455,17 +458,25 @@ class RedirectionService {
 
         global $wpdb;
 
+        $table = Database::get_redirections_table();
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; must read the current rows.
+        if ( isset( $update['source_hash'] ) && null !== $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE source_hash = %s AND id <> %d LIMIT 1', $table, $update['source_hash'], $id ) ) ) {
+            return self::duplicate_source_error();
+        }
+
         // created_at, last_accessed and the hit log are stamped by the database, so updated_at uses its clock too.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the database clock, no table involved.
         $update['updated_at'] = (string) $wpdb->get_var( 'SELECT NOW()' );
         $format[]             = '%s';
 
-        $table = Database::get_redirections_table();
-
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->update is the higher-level safe wrapper.
         $result = $wpdb->update( $table, $update, array( 'id' => $id ), $format, array( '%d' ) );
 
         if ( false === $result ) {
+            if ( $wpdb->last_error && false !== strpos( $wpdb->last_error, 'Duplicate' ) ) {
+                return self::duplicate_source_error();
+            }
             return new WP_Error( 'db_error', __( 'Could not update redirect.', 'statute-seo' ) );
         }
 

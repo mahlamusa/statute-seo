@@ -556,6 +556,28 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
+     * Moving a rule to a source URL another rule has answers invalid_input.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_redirect_to_a_taken_source(): void {
+        $this->redirects->shouldReceive( 'get' )->with( 3 )->andReturn( self::redirect_row( 3 ) );
+        $this->redirects->shouldReceive( 'update' )->once()->andReturn( new WP_Error( 'duplicate_source', 'A redirect with this source URL already exists.' ) );
+
+        $result = $this->call(
+            'update-redirect',
+            array(
+                'id'         => 3,
+                'source_url' => '/taken/',
+            )
+        );
+
+        $this->assertSame( 'invalid_input', $result->get_error_code() );
+    }
+
+    /**
      * Deleting answers the deleted rows as they were, skips missing IDs and logs one partial row.
      *
      * @return void

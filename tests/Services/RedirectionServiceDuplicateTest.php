@@ -16,7 +16,7 @@ use StatuteSeo\Services\RedirectionService;
 use WP_Error;
 
 /**
- * A source URL another rule has is refused before the insert, so the
+ * A source URL another rule has is refused before the insert or update, so the
  * database logs no duplicate-key error; the unique key stays the backstop.
  *
  * @covers \StatuteSeo\Services\RedirectionService
@@ -137,5 +137,80 @@ class RedirectionServiceDuplicateTest extends TestCase {
         $wpdb->shouldReceive( 'insert' )->once()->andReturn( 1 );
 
         $this->assertSame( 7, ( new RedirectionService() )->create( self::DATA ) );
+    }
+
+    /**
+     * An update to a source URL another rule has is refused without a write.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_refuses_another_rules_source_before_the_write(): void {
+        $wpdb = $GLOBALS['wpdb'];
+        $wpdb->shouldReceive( 'get_var' )->with( Mockery::pattern( '/^SELECT 1 .*id <> %d.*\|' . sha1( '/taken/' ) . '\|7$/' ) )->once()->andReturn( '1' );
+        $wpdb->shouldNotReceive( 'update' );
+
+        $result = ( new RedirectionService() )->update( 7, array( 'source_url' => '/taken/' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'duplicate_source', $result->get_error_code() );
+    }
+
+    /**
+     * An update to a source URL no other rule has is written.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_writes_a_free_source(): void {
+        $wpdb = $GLOBALS['wpdb'];
+        $wpdb->shouldReceive( 'get_var' )->with( Mockery::pattern( '/^SELECT 1 /' ) )->once()->andReturn( null );
+        $wpdb->shouldReceive( 'get_var' )->with( 'SELECT NOW()' )->andReturn( '2026-01-01 00:00:00' );
+        $wpdb->shouldReceive( 'update' )->once()->andReturn( 1 );
+
+        $this->assertTrue( ( new RedirectionService() )->update( 7, array( 'source_url' => '/free/' ) ) );
+    }
+
+    /**
+     * An update that leaves the source URL alone runs no duplicate check.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_without_a_source_runs_no_check(): void {
+        $wpdb = $GLOBALS['wpdb'];
+        $wpdb->shouldNotReceive( 'get_var' )->with( Mockery::pattern( '/^SELECT 1 /' ) );
+        $wpdb->shouldReceive( 'get_var' )->with( 'SELECT NOW()' )->andReturn( '2026-01-01 00:00:00' );
+        $wpdb->shouldReceive( 'update' )->once()->andReturn( 1 );
+
+        $this->assertTrue( ( new RedirectionService() )->update( 7, array( 'status' => 'inactive' ) ) );
+    }
+
+    /**
+     * A source URL a concurrent request took after the check is still refused by the unique key.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_maps_a_duplicate_key_race_to_duplicate_source(): void {
+        $wpdb = $GLOBALS['wpdb'];
+        $wpdb->shouldReceive( 'get_var' )->with( Mockery::pattern( '/^SELECT 1 /' ) )->andReturn( null );
+        $wpdb->shouldReceive( 'get_var' )->with( 'SELECT NOW()' )->andReturn( '2026-01-01 00:00:00' );
+        $wpdb->shouldReceive( 'update' )->once()->andReturnUsing(
+            static function () use ( $wpdb ) {
+                $wpdb->last_error = "Duplicate entry 'abc' for key 'source_hash'";
+
+                return false;
+            }
+        );
+
+        $result = ( new RedirectionService() )->update( 7, array( 'source_url' => '/raced/' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'duplicate_source', $result->get_error_code() );
     }
 }
