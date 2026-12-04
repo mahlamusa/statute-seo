@@ -238,10 +238,11 @@ src/PHP/Abilities/
 ### Execute wrapper order
 
 1. Core validates the input against `input_schema`, then semantic validation runs (the object exists and is the right type).
-2. `ConfirmGuard` and `SettingsGuard`, for C abilities and `update-settings`.
+   1a. The input is cast to the types of `input_schema` (`"12"` to 12, `"true"` to true), as the REST route of WordPress 7.1 does and WordPress 6.9 and direct calls do not. The permission callback, the guards and the service get the cast input. Input that cannot be cast is refused with `invalid_input` and not logged.
+2. `ConfirmGuard` and `SettingsGuard`, for C abilities and `update-settings`, and the other guards of an ability (for example `start-site-audit` refuses a site with no published post).
 3. `CreditGuard`, for $ abilities. It estimates from `CloudContext`: `pricing.actions` for flat prices, `rank_check` and `keyword_volumes` for the object prices, `required_plans` for plan gates, and `WritingPricing` for drafts. Then it applies `max_credits`, the ceiling, `dry_run` and the balance. If prices are unknown, it refuses with `pricing_unavailable` and never guesses.
-4. Service call. Bulk calls check permission per item and report items they couldn't process in `skipped`, each with a reason.
-5. `AbilityLogRepository::record()` for non-readonly abilities, on success or failure (not for guard refusals).
+4. Service call. Bulk calls check permission per item and report items they couldn't process in `skipped`, each with a reason. A call that starts a job stores its cast input with the job. A callback that throws, or returns something else than an outcome or an error, is answered with `exception`.
+5. `AbilityLogRepository::record()` for non-readonly abilities, on success or failure (not for guard refusals). A row that cannot be saved is written to the PHP error log while `WP_DEBUG` is on.
 6. The output is shaped to `output_schema`.
 
 ### Services and extraction
@@ -280,7 +281,7 @@ New table `{prefix}statute_seo_ability_log`, created in `Database.php` with the 
 
 ### Jobs
 
-`JobRegistry` stores `job_id` (UUID v4), type, underlying id (batch id, Action Scheduler action, audit run, writing job) and the user id in an option keyed by job, with a 7-day expiry and pruned with the log. `get-job-status` maps each type to its existing status source.
+`JobRegistry` stores `job_id` (UUID v4), type, underlying id (batch id, Action Scheduler action, audit run, writing job), the user id and the input of the start call in an option keyed by job, with a 7-day expiry and pruned with the log. `get-job-status` maps each type to its existing status source. It answers only the user who started the job or a user with `manage_options`, and only while the permission check of the start ability still allows the stored input for that user; anyone else gets `job_not_found`. Revoking access cuts off old results, and a job started for a post that was then permanently deleted is not found for anyone.
 
 ### Settings
 
@@ -307,6 +308,7 @@ New `abilities` section:
 | `job_running` | `job_id` |
 | `not_found` | none |
 | `invalid_input` | `reason` |
+| `exception` | none (HTTP 500). The callback failed unexpectedly; what it threw is not sent to the agent and is written to the PHP error log while `WP_DEBUG` is on. |
 
 Messages are translatable and written so an agent can relay them to a person.
 

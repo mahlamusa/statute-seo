@@ -77,7 +77,7 @@ class PostSeoAbilitiesTest extends AbilitiesTestCase {
         $this->service = Mockery::mock( PostSeoAbilityService::class );
         ( new AbilityRegistrar(
             array( new PostSeoAbilities( $this->service ) ),
-            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository() ),
+            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository(), new JobRegistry() ),
             new JobRegistry()
         ) )->register();
     }

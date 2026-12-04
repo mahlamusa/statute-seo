@@ -182,7 +182,7 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
      * @return AbilityRunner Runner.
      */
     private function runner(): AbilityRunner {
-        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository() );
+        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository(), new JobRegistry() );
     }
 
     /**
@@ -399,7 +399,7 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * Starting an audit on a site with no published posts is invalid input with the reason, and starts no job.
+     * Starting an audit on a site with no published posts is refused by a guard with the reason: no job, no log row.
      *
      * @return void
      */
@@ -414,6 +414,30 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 'invalid_input', $error->get_error_code() );
         $this->assertSame( 'there are no published posts to audit', $error->get_error_data()['reason'] );
         $this->assertSame( 'idle', ( new SiteAuditEngine() )->get_status()['state'] );
+        $this->assertSame( array(), $this->db->rows );
+        $this->assertSame( array(), preg_grep( '/^' . JobRegistry::OPTION_PREFIX . '/', array_keys( $this->options ) ) );
+    }
+
+    /**
+     * The no-posts guard lets a running audit through, so the call follows it.
+     *
+     * @return void
+     */
+    public function test_start_site_audit_guard_passes_while_an_audit_runs(): void {
+        Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post' ) );
+        Functions\when( 'wp_cache_get_last_changed' )->justReturn( '1' );
+        Functions\when( 'wp_cache_get' )->justReturn( 0 );
+        $this->options[ SiteAuditEngine::STATUS_OPTION ] = array(
+            'state'      => 'running',
+            'total'      => 3,
+            'completed'  => 1,
+            'started_at' => self::STARTED,
+        );
+
+        $output = $this->call( 'start-site-audit' );
+
+        $this->assertTrue( $output['already_running'] );
+        $this->assertCount( 1, $this->db->rows );
     }
 
     /**
@@ -430,6 +454,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         );
         $this->registrar()->register();
         $job_id = $this->jobs->create( 'site_audit', self::STARTED, $this->user_id );
+        $this->jobs->remember_input( $job_id, array() );
+        $this->caps = array( 'read', 'statute_seo_site_auditor' );
 
         $running = $this->jobs->status( $job_id );
         $this->assertSame( 'running', $running['status'] );
@@ -442,8 +468,7 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         );
 
         $this->completed_audit();
-        $this->caps = array( 'read', 'statute_seo_site_auditor' );
-        $complete   = $this->jobs->status( $job_id );
+        $complete = $this->jobs->status( $job_id );
 
         $this->assertSame( 'complete', $complete['status'] );
         $this->assertSame( $this->call( 'get-site-audit' ), $complete['result'] );

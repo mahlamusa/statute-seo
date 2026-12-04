@@ -32,6 +32,49 @@ class SiteAuditEngine {
     const BATCH_SIZE     = 20;
 
     /**
+     * Count the published posts a site audit would score.
+     *
+     * @since 1.0.0
+     *
+     * @return int Published posts of the audited post types.
+     */
+    public function count_posts_to_audit(): int {
+        return $this->count_published( $this->resolve_audit_post_types() );
+    }
+
+    /**
+     * Count the published posts of some post types.
+     *
+     * Cached in the object cache until a post or post meta changes.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $post_types Post types.
+     *
+     * @return int Published posts.
+     */
+    private function count_published( array $post_types ): int {
+        $cache_key = QueryCache::key( 'site_audit_post_count', array( QueryCache::POSTS ), $post_types );
+        $total     = wp_cache_get( $cache_key, QueryCache::GROUP );
+
+        if ( false === $total ) {
+            global $wpdb;
+            $placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Cached in the object cache.
+            $total = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders contains only %s tokens from array_fill.
+                    "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ($placeholders)",
+                    ...$post_types
+                )
+            );
+            wp_cache_set( $cache_key, $total, QueryCache::GROUP, QueryCache::TTL );
+        }
+
+        return (int) $total;
+    }
+
+    /**
      * Start a new site-wide audit.
      *
      * The count of posts to audit is cached until a post or post meta changes.
@@ -52,23 +95,7 @@ class SiteAuditEngine {
         }
 
         $post_types = $this->resolve_audit_post_types();
-        $cache_key  = QueryCache::key( 'site_audit_post_count', array( QueryCache::POSTS ), $post_types );
-        $total      = wp_cache_get( $cache_key, QueryCache::GROUP );
-
-        if ( false === $total ) {
-            global $wpdb;
-            $placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Cached in the object cache.
-            $total = (int) $wpdb->get_var(
-                $wpdb->prepare(
-                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders contains only %s tokens from array_fill.
-                    "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ($placeholders)",
-                    ...$post_types
-                )
-            );
-            wp_cache_set( $cache_key, $total, QueryCache::GROUP, QueryCache::TTL );
-        }
-        $total = (int) $total;
+        $total      = $this->count_published( $post_types );
 
         if ( 0 === $total ) {
             return array(

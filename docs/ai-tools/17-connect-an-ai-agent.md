@@ -70,7 +70,7 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 
 | Ability | What it does | Credits |
 |---|---|---|
-| `get-job-status` | Reports the progress and result of a long task an agent started, such as a site audit, from the job ID the task returned. Jobs can be read for 7 days, by the user who started them or an administrator. | Free |
+| `get-job-status` | Reports the progress and result of a long task an agent started, such as a site audit, from the job ID the task returned. Jobs can be read for 7 days, by the user who started them or an administrator, and only while that user may still run the task that started the job. | Free |
 | `get-site-overview` | Reads the **Dashboard** numbers: the Authority Score, the score distribution, issue counts and the action items, each with the filter that finds its posts. | Free |
 | `find-posts` | Finds posts by SEO score, a missing SEO title, meta description or focus keyword, noindex, or an audit check they fail. Returns up to 100 posts a page and the total. | Free |
 | `get-post-seo` | Reads a post's SEO fields (title, description, focus keywords, canonical URL, robots, schema type and social fields), its SEO score and the checks it fails. | Free |

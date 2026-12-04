@@ -8,13 +8,16 @@
 
 namespace StatuteSeo\Tests\Abilities;
 
+use Closure;
 use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\Definitions\JobAbilities;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use WP_Error;
 
 /**
- * Covers job IDs, the 7-day expiry, who may read a job, the resolvers and the prune.
+ * Covers job IDs, the 7-day expiry, who may read a job (the starting user or an
+ * administrator, while the starting ability still allows its input), the
+ * resolvers and the prune.
  *
  * @covers \StatuteSeo\Abilities\Support\JobRegistry
  * @covers \StatuteSeo\Abilities\Definitions\JobAbilities
@@ -22,7 +25,20 @@ use WP_Error;
 class JobRegistryTest extends AbilitiesTestCase {
 
     /**
+     * Set up the capability of the starting ability.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->caps[] = 'statute_seo_site_auditor';
+    }
+
+    /**
      * Registry with a `site_audit` resolver reporting half done.
+     *
+     * The starting ability's permission needs the `statute_seo_site_auditor` capability,
+     * and `edit_post_<id>` for a `post_id` in the input.
      *
      * @return JobRegistry Registry.
      */
@@ -39,10 +55,51 @@ class JobRegistryTest extends AbilitiesTestCase {
                     ),
                     'result'   => array( 'run' => $job['ref'] ),
                 );
-            }
+            },
+            self::permission()
         );
 
         return $jobs;
+    }
+
+    /**
+     * Permission check of the test start ability.
+     *
+     * @return Closure Given the input; whether the current user may run the ability.
+     */
+    private static function permission(): Closure {
+        return static function ( array $input ): bool {
+            return current_user_can( 'statute_seo_site_auditor' ) && ( ! isset( $input['post_id'] ) || current_user_can( 'edit_post_' . $input['post_id'] ) );
+        };
+    }
+
+    /**
+     * A permission check that allows anyone.
+     *
+     * @return Closure Always true.
+     */
+    private static function anyone(): Closure {
+        return static function (): bool {
+            return true;
+        };
+    }
+
+    /**
+     * Create a job and store the input it was started with, as the runner does.
+     *
+     * @param JobRegistry          $jobs    Registry.
+     * @param string               $type    Job type.
+     * @param string               $ref     Underlying work.
+     * @param int                  $user_id Starting user.
+     * @param array<string, mixed> $input   Input of the start run.
+     *
+     * @return string Job ID.
+     */
+    private function start( JobRegistry $jobs, string $type, string $ref, int $user_id, array $input = array() ): string {
+        $job_id = $jobs->create( $type, $ref, $user_id );
+        $jobs->remember_input( $job_id, $input );
+
+        return $job_id;
     }
 
     /**
@@ -52,7 +109,7 @@ class JobRegistryTest extends AbilitiesTestCase {
      */
     public function test_create_and_find(): void {
         $jobs   = $this->registry();
-        $job_id = $jobs->create( 'site_audit', 'run-9', 3 );
+        $job_id = $this->start( $jobs, 'site_audit', 'run-9', 3, array( 'post_id' => 4 ) );
 
         $this->assertMatchesRegularExpression( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $job_id );
         $this->assertArrayHasKey( 'statute_seo_ability_job_' . $job_id, $this->options );
@@ -61,7 +118,84 @@ class JobRegistryTest extends AbilitiesTestCase {
         $this->assertSame( 'site_audit', $job['type'] );
         $this->assertSame( 'run-9', $job['ref'] );
         $this->assertSame( 3, $job['user_id'] );
+        $this->assertSame( array( 'post_id' => 4 ), $job['input'] );
         $this->assertNull( $jobs->find( 'not-a-uuid' ) );
+    }
+
+    /**
+     * The status of a job whose start input was never stored is not found.
+     *
+     * @return void
+     */
+    public function test_job_without_input_is_not_found(): void {
+        $jobs   = $this->registry();
+        $job_id = $jobs->create( 'site_audit', 'run-9', 3 );
+
+        $this->assertNull( $jobs->find( $job_id )['input'] );
+        $this->assertSame( 'job_not_found', $jobs->status( $job_id )->get_error_code() );
+
+        $jobs->remember_input( '00000000-0000-4000-8000-000000000000', array() );
+        $this->assertArrayNotHasKey( JobRegistry::OPTION_PREFIX . '00000000-0000-4000-8000-000000000000', $this->options );
+    }
+
+    /**
+     * Losing the starting ability's capability cuts off the job.
+     *
+     * @return void
+     */
+    public function test_revoked_capability_hides_the_job(): void {
+        $jobs   = $this->registry();
+        $job_id = $this->start( $jobs, 'site_audit', 'run-9', 3 );
+        $this->assertSame( 'running', $jobs->status( $job_id )['status'] );
+
+        $this->caps = array( 'read' );
+
+        $this->assertSame( 'job_not_found', $jobs->status( $job_id )->get_error_code() );
+    }
+
+    /**
+     * The permission is checked again for the input the job was started with.
+     *
+     * @return void
+     */
+    public function test_lost_access_to_the_input_hides_the_job(): void {
+        $jobs   = $this->registry();
+        $checks = array();
+        $jobs->add_resolver(
+            'site_audit',
+            static function (): array {
+                return array( 'status' => 'complete' );
+            },
+            static function ( array $input ) use ( &$checks ): bool {
+                $checks[] = $input;
+
+                return ( self::permission() )( $input );
+            }
+        );
+        $this->caps[] = 'edit_post_4';
+        $job_id       = $this->start( $jobs, 'site_audit', 'run-9', 3, array( 'post_id' => 4 ) );
+        $this->assertSame( 'complete', $jobs->status( $job_id )['status'] );
+
+        $this->caps = array( 'read', 'statute_seo_site_auditor' );
+
+        $this->assertSame( 'job_not_found', $jobs->status( $job_id )->get_error_code() );
+        $this->assertSame( array( array( 'post_id' => 4 ), array( 'post_id' => 4 ) ), $checks );
+    }
+
+    /**
+     * An administrator reading another user's job is checked against the stored input too.
+     *
+     * @return void
+     */
+    public function test_admin_reading_another_users_job_needs_the_permission(): void {
+        $jobs       = $this->registry();
+        $job_id     = $this->start( $jobs, 'site_audit', 'run-9', 8, array( 'post_id' => 4 ) );
+        $this->caps = array( 'read', 'manage_options', 'statute_seo_site_auditor', 'edit_post_4' );
+
+        $this->assertSame( 'running', $jobs->status( $job_id )['status'] );
+
+        $this->caps = array( 'read', 'manage_options', 'statute_seo_site_auditor' );
+        $this->assertSame( 'job_not_found', $jobs->status( $job_id )->get_error_code() );
     }
 
     /**
@@ -71,7 +205,7 @@ class JobRegistryTest extends AbilitiesTestCase {
      */
     public function test_owner_reads_status(): void {
         $jobs   = $this->registry();
-        $job_id = $jobs->create( 'site_audit', 'run-9', 3 );
+        $job_id = $this->start( $jobs, 'site_audit', 'run-9', 3 );
 
         $status = $jobs->status( $job_id );
 
@@ -95,7 +229,7 @@ class JobRegistryTest extends AbilitiesTestCase {
      */
     public function test_only_owner_or_admin_reads(): void {
         $jobs   = $this->registry();
-        $job_id = $jobs->create( 'site_audit', 'run-9', 8 );
+        $job_id = $this->start( $jobs, 'site_audit', 'run-9', 8 );
 
         $this->assertSame( 'job_not_found', $jobs->status( $job_id )->get_error_code() );
 
@@ -110,7 +244,7 @@ class JobRegistryTest extends AbilitiesTestCase {
      */
     public function test_expired_job_is_not_found(): void {
         $jobs   = $this->registry();
-        $job_id = $jobs->create( 'site_audit', 'run-9', 3 );
+        $job_id = $this->start( $jobs, 'site_audit', 'run-9', 3 );
         $this->options[ JobRegistry::OPTION_PREFIX . $job_id ]['created_at'] = time() - JobRegistry::TTL - 1;
 
         $this->assertNull( $jobs->find( $job_id ) );
@@ -124,15 +258,16 @@ class JobRegistryTest extends AbilitiesTestCase {
      */
     public function test_unknown_type_and_resolver_error(): void {
         $jobs = $this->registry();
-        $this->assertSame( 'module_inactive', $jobs->status( $jobs->create( 'bulk_optimize', '1', 3 ) )->get_error_code() );
+        $this->assertSame( 'module_inactive', $jobs->status( $this->start( $jobs, 'bulk_optimize', '1', 3 ) )->get_error_code() );
 
         $jobs->add_resolver(
             'broken',
             static function () {
                 return new WP_Error( 'not_found', 'Gone.' );
-            }
+            },
+            self::anyone()
         );
-        $this->assertSame( 'not_found', $jobs->status( $jobs->create( 'broken', '1', 3 ) )->get_error_code() );
+        $this->assertSame( 'not_found', $jobs->status( $this->start( $jobs, 'broken', '1', 3 ) )->get_error_code() );
     }
 
     /**
@@ -146,10 +281,11 @@ class JobRegistryTest extends AbilitiesTestCase {
             'odd',
             static function (): array {
                 return array( 'status' => 'thinking' );
-            }
+            },
+            self::anyone()
         );
 
-        $status = $jobs->status( $jobs->create( 'odd', '1', 3 ) );
+        $status = $jobs->status( $this->start( $jobs, 'odd', '1', 3 ) );
 
         $this->assertSame( 'running', $status['status'] );
         $this->assertNull( $status['progress'] );
@@ -163,8 +299,8 @@ class JobRegistryTest extends AbilitiesTestCase {
      */
     public function test_prune_expired(): void {
         $jobs  = $this->registry();
-        $old   = $jobs->create( 'site_audit', '1', 3 );
-        $fresh = $jobs->create( 'site_audit', '2', 3 );
+        $old   = $this->start( $jobs, 'site_audit', '1', 3 );
+        $fresh = $this->start( $jobs, 'site_audit', '2', 3 );
         $this->options[ JobRegistry::OPTION_PREFIX . $old ]['created_at'] = time() - JobRegistry::TTL - 1;
         $this->options['statute_seo_settings']                            = array();
 
@@ -195,8 +331,9 @@ class JobRegistryTest extends AbilitiesTestCase {
         $this->caps = array();
         $this->assertFalse( ( $definition->permission() )( array() ) );
 
-        $job_id  = $jobs->create( 'site_audit', 'run-9', 3 );
-        $outcome = ( $definition->execute() )( array( 'job_id' => $job_id ) );
+        $this->caps = array( 'read', 'statute_seo_site_auditor' );
+        $job_id     = $this->start( $jobs, 'site_audit', 'run-9', 3 );
+        $outcome    = ( $definition->execute() )( array( 'job_id' => $job_id ) );
         $this->assertInstanceOf( AbilityOutcome::class, $outcome );
         $this->assertSame( 'running', $outcome->output()['status'] );
 

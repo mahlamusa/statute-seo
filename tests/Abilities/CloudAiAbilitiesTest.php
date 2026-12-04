@@ -93,7 +93,7 @@ class CloudAiAbilitiesTest extends AbilitiesTestCase {
      * @return AbilityRunner Runner.
      */
     private function runner( ?array $account ): AbilityRunner {
-        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $account ) ) ), new AbilityLogRepository() );
+        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $account ) ) ), new AbilityLogRepository(), new JobRegistry() );
     }
 
     /**

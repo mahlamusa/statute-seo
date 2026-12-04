@@ -125,7 +125,8 @@ class SiteHealthAbilities implements AbilityProvider {
             static function () use ( $jobs, $runs ) {
                 $run = $runs->start();
                 if ( null === $run ) {
-                    return AbilityError::create( 'invalid_input', array( 'reason' => __( 'there are no published posts to audit', 'statute-seo' ) ) );
+                    // The last post was unpublished after the guard checked.
+                    return self::nothing_to_audit();
                 }
 
                 $job_id = $jobs->create( 'site_audit', $run['started_at'], get_current_user_id() );
@@ -135,6 +136,12 @@ class SiteHealthAbilities implements AbilityProvider {
         ) )
             ->for_module( 'seo-analysis' )
             ->with_object_type( 'job' )
+            ->with_guard(
+                static function () use ( $runs ): ?WP_Error {
+                    // Refused before the run, so a site with nothing to audit adds no agent log row.
+                    return $runs->can_start() ? null : self::nothing_to_audit();
+                }
+            )
             ->with_job_type(
                 'site_audit',
                 static function ( array $job ) use ( $runs ): array {
@@ -554,6 +561,17 @@ class SiteHealthAbilities implements AbilityProvider {
                 );
             }
         ) )->with_guard( array( PostSeoAbilities::class, 'post_exists' ) );
+    }
+
+    /**
+     * The refusal of a site audit on a site with no published post.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error `invalid_input` with the reason.
+     */
+    private static function nothing_to_audit(): WP_Error {
+        return AbilityError::create( 'invalid_input', array( 'reason' => __( 'there are no published posts to audit', 'statute-seo' ) ) );
     }
 
     /**

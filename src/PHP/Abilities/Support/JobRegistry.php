@@ -40,9 +40,14 @@ defined( 'ABSPATH' ) || exit;
  * Each job is one option, `statute_seo_ability_job_<uuid>`, not autoloaded,
  * removed on uninstall with the other plugin options. A job expires 7 days
  * after it starts: reads ignore it from then on and the daily agent log
- * prune deletes it. Only the user who started a job, or a user with
- * `manage_options`, can read it; anyone else gets `job_not_found`, as if it
- * did not exist.
+ * prune deletes it. The ability runner stores the input of the run that
+ * started the job with {@see self::remember_input()}; the status of a job
+ * without it is not found.
+ *
+ * Only the user who started a job, or a user with `manage_options`, can
+ * read it, and only while the permission check of the ability that started
+ * it still allows that input for the reader. Revoking that access cuts off
+ * old results. Anyone else gets `job_not_found`, as if the job did not exist.
  *
  * @since 1.0.0
  */
@@ -76,26 +81,31 @@ class JobRegistry {
     public const STATUSES = array( 'queued', 'running', 'complete', 'failed', 'cancelled' );
 
     /**
-     * Job status resolvers by type.
+     * Job status resolver and the permission check of the starting ability, by type.
      *
      * @since 1.0.0
      *
-     * @var array<string, Closure>
+     * @var array<string, array{resolve: Closure, permit: Closure}>
      */
-    private array $resolvers = array();
+    private array $types = array();
 
     /**
      * Add the resolver of a job type.
      *
      * @since 1.0.0
      *
-     * @param string  $type     Job type.
-     * @param Closure $resolver Resolver, see the class description.
+     * @param string  $type       Job type.
+     * @param Closure $resolver   Resolver, see the class description.
+     * @param Closure $permission Permission check of the ability that starts the type: given the input the
+     *                            job was started with, returns whether the current user may run it.
      *
      * @return void
      */
-    public function add_resolver( string $type, Closure $resolver ): void {
-        $this->resolvers[ $type ] = $resolver;
+    public function add_resolver( string $type, Closure $resolver, Closure $permission ): void {
+        $this->types[ $type ] = array(
+            'resolve' => $resolver,
+            'permit'  => $permission,
+        );
     }
 
     /**
@@ -127,13 +137,39 @@ class JobRegistry {
     }
 
     /**
+     * Store the input of the run that started a job.
+     *
+     * The job's status is read only while the permission check of that
+     * ability still allows this input.
+     *
+     * @since 1.0.0
+     *
+     * @param string                   $job_id Job ID from {@see self::create()}.
+     * @param array<string|int, mixed> $input  Input the start ability ran with.
+     *
+     * @return void
+     */
+    public function remember_input( string $job_id, array $input ): void {
+        $stored = get_option( self::OPTION_PREFIX . $job_id );
+        if ( ! is_array( $stored ) ) {
+            return;
+        }
+
+        $stored['input'] = $input;
+        update_option( self::OPTION_PREFIX . $job_id, $stored, false );
+    }
+
+    /**
      * A job that has not expired.
      *
      * @since 1.0.0
      *
      * @param string $job_id Job ID.
      *
-     * @return array{job_id: string, type: string, ref: string, user_id: int, created_at: int}|null The job, or null when there is none.
+     * @return array{job_id: string, type: string, ref: string, user_id: int, created_at: int, input: array<string|int, mixed>|null}|null The job, with a null input
+     *                                                                                                                                 when its start input was
+     *                                                                                                                                 not stored, or null when
+     *                                                                                                                                 there is none.
      */
     public function find( string $job_id ): ?array {
         if ( ! wp_is_uuid( $job_id, 4 ) ) {
@@ -154,6 +190,7 @@ class JobRegistry {
             'ref'        => (string) $stored['ref'],
             'user_id'    => (int) $stored['user_id'],
             'created_at' => (int) $stored['created_at'],
+            'input'      => is_array( $stored['input'] ?? null ) ? $stored['input'] : null,
         );
     }
 
@@ -171,11 +208,16 @@ class JobRegistry {
         if ( null === $job || ( get_current_user_id() !== $job['user_id'] && ! current_user_can( 'manage_options' ) ) ) {
             return AbilityError::create( 'job_not_found' );
         }
-        if ( ! isset( $this->resolvers[ $job['type'] ] ) ) {
+        $type = $this->types[ $job['type'] ] ?? null;
+        if ( null === $type ) {
             return AbilityError::create( 'module_inactive' );
         }
+        // A reader who may no longer run the starting ability with this input is answered as if the job did not exist.
+        if ( null === $job['input'] || true !== ( $type['permit'] )( $job['input'] ) ) {
+            return AbilityError::create( 'job_not_found' );
+        }
 
-        $resolved = ( $this->resolvers[ $job['type'] ] )( $job );
+        $resolved = ( $type['resolve'] )( $job );
         if ( is_wp_error( $resolved ) ) {
             return $resolved;
         }

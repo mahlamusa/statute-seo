@@ -21,8 +21,9 @@ defined( 'ABSPATH' ) || exit;
  * person, the data the code documents and an HTTP status for the REST run
  * route. The data is also written out at the end of the message, because
  * MCP clients receive only the message. Used by the credit guard, the Statute Cloud check, the job status
- * ability and every feature ability (post SEO, site health and audits,
- * redirects and indexing, settings, the AI tools and search data).
+ * ability, the ability runner and every feature ability (post SEO, site
+ * health and audits, redirects and 404s, search data, research and the
+ * Statute Cloud AI tools).
  *
  * | Code                      | Data                                  |
  * |---------------------------|---------------------------------------|
@@ -39,6 +40,11 @@ defined( 'ABSPATH' ) || exit;
  * | `job_running`             | `job_id`                              |
  * | `not_found`               | none                                  |
  * | `invalid_input`           | `reason`                              |
+ * | `exception`               | none                                  |
+ *
+ * `exception` answers a run whose callback failed unexpectedly (it threw,
+ * or returned something else than an outcome or an error). What was thrown
+ * never reaches the agent.
  *
  * @since 1.0.0
  */
@@ -65,6 +71,7 @@ final class AbilityError {
         'job_running'             => 409,
         'not_found'               => 404,
         'invalid_input'           => 400,
+        'exception'               => 500,
     );
 
     /**
@@ -159,11 +166,13 @@ final class AbilityError {
             case 'module_inactive':
                 return __( 'The Statute SEO module this needs is switched off. Ask a site administrator to switch it on in Statute SEO > Modules.', 'statute-seo' );
             case 'job_not_found':
-                return __( 'No job with this ID was found. It may have expired after 7 days, or it was started by another user.', 'statute-seo' );
+                return __( 'No job with this ID was found. It may have expired after 7 days, it was started by another user, or you may no longer run the ability that started it.', 'statute-seo' );
             case 'job_running':
                 return __( 'A job of this kind is already running. Follow it with statute-seo/get-job-status and the job ID in the error data.', 'statute-seo' );
             case 'not_found':
                 return __( 'The item was not found.', 'statute-seo' );
+            case 'exception':
+                return __( 'Something went wrong while running this ability. Try again later, or ask a site administrator to check the PHP error log.', 'statute-seo' );
             default:
                 return __( 'The input is not valid for this ability.', 'statute-seo' );
         }

@@ -99,6 +99,18 @@ Write inside WordPress. Your post changes only when you use the text. Writing co
 * WooCommerce product descriptions and Elementor widgets.
 * A history of everything the AI wrote, stored on your site, with personal data export and erasure.
 
+= AI agents (Abilities API) =
+
+Statute SEO registers its features as abilities with the WordPress Abilities API, so an AI agent in an app such as Claude Desktop, Cursor or VS Code can read and improve your site's SEO through the WordPress MCP Adapter plugin. Statute SEO does not include an MCP server.
+
+* Turn it on: keep the **AI Agent Access** module on (it is on by default), install and activate the MCP Adapter, and connect your AI app with an application password. The "Connect an AI agent" guide at https://statuteseo.com/docs/ walks through it.
+* Permissions: the agent acts as the WordPress user it signs in as and runs the same permission checks as the Statute SEO screens, including Role Manager changes.
+* Abilities: posts (find posts, read and update post SEO, audit a post), site health (dashboard overview, site audit, bulk audit, broken links, post links, schema preview), redirects and 404s, search data (Search Console performance and index coverage, rank tracking), research (keyword research, content briefs, FAQs, internal link suggestions, cloud audit) and Statute Cloud AI fixes (titles and descriptions, Optimize, image alt text), plus the credit balance and job status.
+* Credits: abilities that use Statute Cloud AI tools need a connected site and spend credits only within the budget the agent sets on each call and the **Max credits per agent call** limit on the AI Agent Access card (50 by default; 0 stops agents from spending credits). Agents cannot change that limit.
+* Agent log: every change an agent makes is listed in **Statute SEO > Status & Tools > Logs > AI agent**, kept for 90 days and included in personal data export and erasure.
+
+Abilities run on your site and use no new external service: the AI abilities send the same Statute Cloud requests as the AI tools (see External services).
+
 = For developers =
 
 Filters and actions for the head output, titles, robots, schema graph, breadcrumbs, sitemaps, hreflang, audit checks, AI tools and email reports. Developer docs: https://statuteseo.com/docs/.
@@ -272,6 +284,7 @@ Initial release.
 * Integrations: WooCommerce, Local SEO, multilingual hreflang, bbPress, BuddyPress, Web Stories and AMP.
 * Statute Cloud (optional): AI optimize, title and description suggestions, keyword research, content briefs, readability analysis, FAQ generator, social images, internal link suggestions, image alt text, cloud audit, rank tracking and Google Search Console reports.
 * Content AI (optional, with Statute Cloud): inline commands, 45 writing tools and custom templates, an article wizard with live search research, chat, voice profiles, AI images, WooCommerce product copy, Elementor support and a history stored on your site.
+* AI agents: Statute SEO abilities for the WordPress Abilities API and the MCP Adapter, with per-call credit budgets, a site credit limit and an agent log.
 * Developer hooks for head output, schema, breadcrumbs, sitemaps, audits and AI tools.
 
 == Upgrade Notice ==

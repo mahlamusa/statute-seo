@@ -95,7 +95,7 @@ class SiteOverviewAbilitiesTest extends AbilitiesTestCase {
         $this->enable_modules( array( 'ai-agent-access' ) );
         ( new AbilityRegistrar(
             array( new SiteOverviewAbilities( new SiteOverviewService( $stats ) ) ),
-            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository() ),
+            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository(), new JobRegistry() ),
             new JobRegistry()
         ) )->register();
     }

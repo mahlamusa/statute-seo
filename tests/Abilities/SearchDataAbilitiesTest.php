@@ -133,7 +133,7 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
     private function call( string $name, array $input, ?array $account ) {
         // A new account each call: the cached Statute Cloud context of the last one is dropped.
         $this->transients = array();
-        $runner           = new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $account ) ) ), new AbilityLogRepository() );
+        $runner           = new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $account ) ) ), new AbilityLogRepository(), new JobRegistry() );
 
         return $runner->run( $this->definitions( $account )[ 'statute-seo/' . $name ], $input );
     }
@@ -147,7 +147,7 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
      * @return bool|WP_Error Permission.
      */
     private function permit( string $name, array $input = array() ) {
-        $runner = new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository() );
+        $runner = new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository(), new JobRegistry() );
 
         return $runner->permit( $this->definitions( null )[ 'statute-seo/' . $name ], $input );
     }
@@ -217,7 +217,7 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
 
         ( new AbilityRegistrar(
             array( new SearchDataAbilities() ),
-            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository() ),
+            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository(), new JobRegistry() ),
             new JobRegistry()
         ) )->register();
 
