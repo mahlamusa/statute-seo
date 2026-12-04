@@ -134,7 +134,7 @@
               <template v-else>
                 <tr v-for="log in logs" :key="log.id">
                   <td>
-                    <input type="checkbox" :value="log.id" v-model="selectedRowKeys" />
+                    <input type="checkbox" :value="log.id" v-model="selectedRowKeys" :disabled="!canTidy(log)" />
                   </td>
                   <td>
                     <span class="mono" style="font-size: 12.5px;">{{ log.uri }}</span>
@@ -164,10 +164,10 @@
                     <button v-if="canManageSiteWide" class="btn btn--ghost btn--sm" :title="__( 'Set redirect', 'statute-seo' )" @click="openRedirectModal(log)">
                       <Icon name="link" :size="12" />
                     </button>
-                    <button class="btn btn--ghost btn--sm" :title="__( 'Ignore', 'statute-seo' )" @click="ignoreLog(log)">
+                    <button v-if="canTidy(log)" class="btn btn--ghost btn--sm" :title="__( 'Ignore', 'statute-seo' )" @click="ignoreLog(log)">
                       <Icon name="eye" :size="12" />
                     </button>
-                    <a-popconfirm :title="__( 'Delete this log?', 'statute-seo' )" @confirm="deleteLog(log)">
+                    <a-popconfirm v-if="canTidy(log)" :title="__( 'Delete this log?', 'statute-seo' )" @confirm="deleteLog(log)">
                       <button class="btn btn--ghost btn--sm" :title="__( 'Delete', 'statute-seo' )">
                         <Icon name="trash" :size="12" />
                       </button>
@@ -379,12 +379,19 @@ const pagination = reactive({
 
 const totalPages = computed(() => Math.max(1, Math.ceil(pagination.total / pagination.pageSize)))
 
+// A redirected entry is a live redirect: ignoring or deleting it switches the redirect off, which needs manage_options.
+function canTidy(log) {
+  return canManageSiteWide || log.status !== 'redirected'
+}
+
+const selectableLogs = computed(() => logs.value.filter(canTidy))
+
 const allSelected = computed(
-  () => logs.value.length > 0 && selectedRowKeys.value.length === logs.value.length,
+  () => selectableLogs.value.length > 0 && selectedRowKeys.value.length === selectableLogs.value.length,
 )
 
 function toggleAll(e) {
-  selectedRowKeys.value = e.target.checked ? logs.value.map((l) => l.id) : []
+  selectedRowKeys.value = e.target.checked ? selectableLogs.value.map((l) => l.id) : []
 }
 
 function formatDate(s) {
@@ -570,8 +577,8 @@ async function onBulkDelete() {
 
 async function clearAll() {
   try {
-    await api.delete('404-monitor/clear-all')
-    message.success( __( 'All 404 logs cleared.', 'statute-seo' ) )
+    const { data } = await api.delete('404-monitor/clear-all')
+    message.success( data?.message || __( 'All 404 logs cleared.', 'statute-seo' ) )
     pagination.current = 1
     fetchLogs()
     fetchStats()

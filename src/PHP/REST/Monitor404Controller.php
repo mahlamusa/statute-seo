@@ -31,8 +31,9 @@ class Monitor404Controller {
     /**
      * Bulk actions that only change the log, never a redirect.
      *
-     * The Status & Tools capability is enough for these. Any other action,
-     * including one the bulk route does not know, needs manage_options.
+     * The Status & Tools capability is enough for these, unless an entry is
+     * redirected. Any other action, including one the bulk route does not
+     * know, needs manage_options.
      *
      * @since 1.0.0
      *
@@ -119,7 +120,7 @@ class Monitor404Controller {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'ignore_log' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_log_write_permission' ),
                 'args'                => array(
                     'id' => array(
                         'type'     => 'integer',
@@ -135,7 +136,7 @@ class Monitor404Controller {
             array(
                 'methods'             => WP_REST_Server::DELETABLE,
                 'callback'            => array( $this, 'delete_log' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_log_write_permission' ),
                 'args'                => array(
                     'id' => array(
                         'type'     => 'integer',
@@ -528,6 +529,9 @@ class Monitor404Controller {
     /**
      * Clear all 404 log entries.
      *
+     * A redirected entry is a live redirect, so users who cannot manage
+     * redirects clear every other entry and keep the redirected ones.
+     *
      * @since 1.0.0
      *
      * @return WP_REST_Response
@@ -537,8 +541,15 @@ class Monitor404Controller {
 
         $table = Database::get_404_logs_table();
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
-        $wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $table ) );
+        if ( SiteWideAccess::can_manage() ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
+            $wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $table ) );
+            $message = __( 'All 404 logs cleared.', 'statute-seo' );
+        } else {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
+            $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE status != 'redirected'", $table ) );
+            $message = __( '404 logs cleared. Redirected entries were kept, because only administrators can remove redirects.', 'statute-seo' );
+        }
 
         QueryCache::invalidate( QueryCache::LOGS_404 );
         Monitor404::clear_redirect_cache();
@@ -546,7 +557,7 @@ class Monitor404Controller {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => __( 'All 404 logs cleared.', 'statute-seo' ),
+                'message' => $message,
             ),
             200
         );
@@ -695,9 +706,10 @@ class Monitor404Controller {
     /**
      * Permission check for the bulk route.
      *
-     * Ignoring and deleting log entries need the log permission. Every other
-     * action, the redirect action or one the route does not know, needs the
-     * redirect permission, so a new action is closed until it is listed here.
+     * Ignoring and deleting log entries need the log permission, and the
+     * redirect permission when an entry is redirected. Every other action,
+     * the redirect action or one the route does not know, needs the redirect
+     * permission, so a new action is closed until it is listed here.
      *
      * @since 1.0.0
      *
@@ -708,9 +720,78 @@ class Monitor404Controller {
     public function check_bulk_permission( WP_REST_Request $request ): bool {
         $action = sanitize_key( (string) $request->get_param( 'action' ) );
         if ( in_array( $action, self::LOG_ONLY_BULK_ACTIONS, true ) ) {
-            return $this->check_permission();
+            return $this->can_write_log_entries( (array) $request->get_param( 'ids' ) );
         }
 
         return $this->check_redirect_permission();
+    }
+
+    /**
+     * Permission check for ignoring or deleting one log entry.
+     *
+     * The log permission is enough unless the entry is redirected: ignoring
+     * or deleting it switches its redirect off, which needs the redirect
+     * permission.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request carrying the `id` param.
+     *
+     * @return bool True when the current user may ignore or delete the entry.
+     */
+    public function check_log_write_permission( WP_REST_Request $request ): bool {
+        return $this->can_write_log_entries( array( $request->get_param( 'id' ) ) );
+    }
+
+    /**
+     * Whether the current user may ignore or delete the given log entries.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, mixed> $ids Log entry IDs.
+     *
+     * @return bool True for users who can manage redirects, or for log users when no entry is redirected.
+     */
+    private function can_write_log_entries( array $ids ): bool {
+        if ( $this->check_redirect_permission() ) {
+            return true;
+        }
+
+        if ( ! $this->check_permission() ) {
+            return false;
+        }
+
+        return ! $this->has_redirected_entries( $ids );
+    }
+
+    /**
+     * Whether any of the given log entries is redirected.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, mixed> $ids Log entry IDs.
+     *
+     * @return bool True when at least one entry has the `redirected` status.
+     */
+    private function has_redirected_entries( array $ids ): bool {
+        global $wpdb;
+
+        $ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
+        if ( empty( $ids ) ) {
+            return false;
+        }
+
+        $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders is built from array_fill() with literal '%d' strings and $ids are absint()ed. A permission check must read the current status, not a cached one.
+        $count = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM %i WHERE status = 'redirected' AND id IN ({$placeholders})",
+                array_merge( array( Database::get_404_logs_table() ), $ids )
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+        return $count > 0;
     }
 }
