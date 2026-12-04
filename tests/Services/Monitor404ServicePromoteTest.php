@@ -73,12 +73,7 @@ class Monitor404ServicePromoteTest extends TestCase {
             }
         );
 
-        $this->db        = new CountingWpdb();
-        $this->db->row   = array(
-            'id'  => 5,
-            'uri' => '/missing/',
-        );
-        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $this->use_db( new CountingWpdb() );
 
         Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' )->shouldReceive( 'is_enabled' )->andReturn( true );
         $this->redirects = Mockery::mock( 'overload:\StatuteSeo\Services\RedirectionService' );
@@ -106,7 +101,7 @@ class Monitor404ServicePromoteTest extends TestCase {
      * @return void
      */
     private function refuse_log_update(): void {
-        $this->db        = new class() extends CountingWpdb {
+        $db = new class() extends CountingWpdb {
             /**
              * Refuse every update.
              *
@@ -121,11 +116,25 @@ class Monitor404ServicePromoteTest extends TestCase {
                 return false;
             }
         };
-        $this->db->row   = array(
+        $this->use_db( $db );
+    }
+
+    /**
+     * Use a fake database that holds the log entry.
+     *
+     * @since 1.0.0
+     *
+     * @param CountingWpdb $db Fake database.
+     *
+     * @return void
+     */
+    private function use_db( CountingWpdb $db ): void {
+        $db->row         = array(
             'id'  => 5,
             'uri' => '/missing/',
         );
-        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $this->db        = $db;
+        $GLOBALS['wpdb'] = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
     }
 
     /**
@@ -153,7 +162,7 @@ class Monitor404ServicePromoteTest extends TestCase {
         $this->refuse_log_update();
         $this->redirects->shouldReceive( 'delete' )->once()->with( 12 )->andReturn( true );
 
-        $result = ( new Monitor404Service() )->promote( 5, 'https://example.test/' . str_repeat( 'a', 300 ), 301 );
+        $result = ( new Monitor404Service() )->promote( 5, 'https://example.test/new/', 301 );
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'db_error', $result->get_error_code() );
@@ -173,7 +182,7 @@ class Monitor404ServicePromoteTest extends TestCase {
 
         $request = new WP_REST_Request();
         $request->set_param( 'id', 5 );
-        $request->set_param( 'target_url', 'https://example.test/' . str_repeat( 'a', 300 ) );
+        $request->set_param( 'target_url', 'https://example.test/new/' );
         $request->set_param( 'header_code', 301 );
 
         $result = ( new Monitor404Controller() )->promote_to_redirect( $request );

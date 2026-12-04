@@ -27,7 +27,7 @@ The 404 Monitor module is registered but not implemented. Users need to track 40
   - `uri` (varchar 255, indexed) - Request URI
   - `hits` (int, default 1) - Number of times hit
   - `status` (enum: active, redirected, ignored) - Log status
-  - `redirect_to` (varchar 255, nullable) - Redirect target URL
+  - `redirect_to` (varchar 2048, nullable) - Redirect target URL
   - `redirect_type` (int, nullable) - HTTP status code (301, 302)
   - `created_at` (datetime)
   - `updated_at` (datetime)
