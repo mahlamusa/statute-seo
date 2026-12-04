@@ -60,15 +60,6 @@ class RedirectAbilities implements AbilityProvider {
     private const MAX_URL = 2048;
 
     /**
-     * Longest URL the 404 log stores.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private const MAX_LOG_URL = 255;
-
-    /**
      * Actions resolve-404 runs.
      *
      * @since 1.0.0
@@ -460,7 +451,7 @@ class RedirectAbilities implements AbilityProvider {
                     ),
                     'target_url'    => array(
                         'type'        => 'string',
-                        'maxLength'   => self::MAX_LOG_URL,
+                        'maxLength'   => self::MAX_URL,
                         'description' => __( 'Where to redirect, an absolute URL or a path starting with /. Required for redirect.', 'statute-seo' ),
                     ),
                     'redirect_type' => array(

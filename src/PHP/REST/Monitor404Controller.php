@@ -359,7 +359,15 @@ class Monitor404Controller {
                         400
                     );
                 }
-                $service->bulk_redirect( $ids, (string) $redirect_to, (int) $request->get_param( 'redirect_type' ) );
+                if ( ! $service->bulk_redirect( $ids, (string) $redirect_to, (int) $request->get_param( 'redirect_type' ) ) ) {
+                    return new WP_REST_Response(
+                        array(
+                            'success' => false,
+                            'message' => __( 'Failed to create redirects.', 'statute-seo' ),
+                        ),
+                        500
+                    );
+                }
                 $message = __( 'Redirects created.', 'statute-seo' );
                 break;
 

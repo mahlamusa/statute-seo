@@ -787,11 +787,136 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
     /**
      * A rule the service could not record on the entry answers the database error, logged as an error, not success.
      *
+     * Runs the real 404 monitor and redirection services over a database that
+     * refuses the update of the entry, so the rule they insert must be deleted
+     * again and the error must reach the agent.
+     *
      * @return void
      */
     public function test_resolve_404_redirect_when_the_entry_cannot_be_marked(): void {
-        $this->monitor->shouldReceive( 'find' )->with( 5 )->andReturn( self::log_row( 5 ) );
-        $this->monitor->shouldReceive( 'promote' )->once()->andReturn( new WP_Error( 'db_error', 'Could not mark the 404 log entry as redirected.', array( 'status' => 500 ) ) );
+        Functions\when( 'current_time' )->justReturn( '2026-12-05 10:00:00' );
+        $db              = new class( self::log_row( 5 ) ) extends FakeAbilityLogDb {
+
+            /**
+             * The 404 log entry the service reads.
+             *
+             * @var array<string, mixed>
+             */
+            private array $entry;
+
+            /**
+             * Redirect rules by ID.
+             *
+             * @var array<int, array<string, mixed>>
+             */
+            public array $rules = array();
+
+            /**
+             * Tables of the refused updates.
+             *
+             * @var string[]
+             */
+            public array $refused = array();
+
+            /**
+             * Constructor.
+             *
+             * @param array<string, mixed> $entry The 404 log entry.
+             */
+            public function __construct( array $entry ) {
+                parent::__construct(
+                    static function (): array {
+                        return array();
+                    }
+                );
+                $this->entry = $entry;
+            }
+
+            /**
+             * The 404 log entry.
+             *
+             * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
+             * @param string                                 $output   Output type (unused).
+             *
+             * @return array<string, mixed> Row.
+             */
+            public function get_row( $prepared, $output = ARRAY_A ) {
+                unset( $prepared, $output );
+
+                return $this->entry;
+            }
+
+            /**
+             * No rule has the source yet and every table exists; agent log reads go to the parent.
+             *
+             * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
+             *
+             * @return mixed Value.
+             */
+            public function get_var( $prepared ) {
+                list( $sql, $args ) = $prepared;
+                if ( false !== strpos( $sql, 'SHOW TABLES LIKE' ) ) {
+                    return $args[0];
+                }
+                if ( false !== strpos( $sql, 'source_hash' ) ) {
+                    return null;
+                }
+
+                return parent::get_var( $prepared );
+            }
+
+            /**
+             * Keep a redirect rule as ID 12; agent log rows go to the parent.
+             *
+             * @param string               $table  Table.
+             * @param array<string, mixed> $row    Row.
+             * @param string[]             $format Formats (unused).
+             *
+             * @return int|false Rows inserted, or false.
+             */
+            public function insert( string $table, array $row, array $format = array() ) {
+                if ( 'wp_statute_seo_redirections' !== $table ) {
+                    return parent::insert( $table, $row, $format );
+                }
+                $this->insert_id                 = 12;
+                $this->rules[ $this->insert_id ] = $row;
+
+                return 1;
+            }
+
+            /**
+             * Refuse the update, as wpdb does for a value too long for its column.
+             *
+             * @param string $table Table.
+             *
+             * @return false
+             */
+            public function update( $table ) {
+                $this->refused[] = $table;
+
+                return false;
+            }
+
+            /**
+             * Delete a redirect rule by ID.
+             *
+             * @param string             $table Table.
+             * @param array<string, int> $where Where clause.
+             *
+             * @return int Rows deleted.
+             */
+            public function delete( $table, $where ) {
+                if ( 'wp_statute_seo_redirections' !== $table || ! isset( $this->rules[ $where['id'] ] ) ) {
+                    return 0;
+                }
+                unset( $this->rules[ $where['id'] ] );
+
+                return 1;
+            }
+        };
+        $this->db        = $db;
+        $GLOBALS['wpdb'] = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $this->monitor   = new Monitor404Service();
         $this->redirects->shouldNotReceive( 'get' );
 
         $error = $this->call(
@@ -805,6 +930,8 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
 
         $this->assertInstanceOf( WP_Error::class, $error );
         $this->assertSame( 'db_error', $error->get_error_code() );
+        $this->assertSame( array( 'wp_statute_seo_404_logs' ), $db->refused );
+        $this->assertSame( array(), $db->rules, 'The rule inserted for the entry is deleted again.' );
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
         $this->assertSame( 'db_error', $this->db->rows[1]['error_code'] );
     }

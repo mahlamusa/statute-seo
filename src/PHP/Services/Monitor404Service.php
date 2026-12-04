@@ -226,15 +226,15 @@ class Monitor404Service {
      * @param string $redirect_to   Sanitized target URL.
      * @param int    $redirect_type 301 or 302; anything else is saved as 301.
      *
-     * @return void
+     * @return bool False when the database refused the write.
      */
-    public function bulk_redirect( array $ids, string $redirect_to, int $redirect_type ): void {
+    public function bulk_redirect( array $ids, string $redirect_to, int $redirect_type ): bool {
         global $wpdb;
 
         $placeholders = self::id_placeholders( $ids );
 
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders holds one literal '%d' per ID, $ids are integers. Custom table write; the cached reads of the table are invalidated below.
-        $wpdb->query(
+        $result = $wpdb->query(
             $wpdb->prepare(
                 "UPDATE %i SET status = 'redirected', redirect_to = %s, redirect_type = %d, updated_at = %s WHERE id IN ({$placeholders})",
                 array_merge( array( Database::get_404_logs_table(), $redirect_to, self::redirect_type( $redirect_type ), current_time( 'mysql' ) ), $ids )
@@ -243,6 +243,8 @@ class Monitor404Service {
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
         self::changed();
+
+        return false !== $result;
     }
 
     /**
