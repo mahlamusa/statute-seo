@@ -12,10 +12,12 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\REST\MigrationController;
+use StatuteSeo\REST\ModulesController;
 use StatuteSeo\REST\Monitor404Controller;
 use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
 use StatuteSeo\REST\ScheduledActionsController;
+use StatuteSeo\REST\SettingsController;
 use StatuteSeo\Tests\Support\RoutePermissions;
 
 /**
@@ -75,6 +77,11 @@ class SiteWideRoutePermissionsTest extends TestCase {
             'settings' => true,
             'admin'    => true,
         );
+        $settings_cap = array(
+            'editor'   => false,
+            'settings' => true,
+            'admin'    => true,
+        );
 
         return array(
             'redirections list'          => array( RedirectionsController::class, 'GET /redirections', array(), $admin_only ),
@@ -106,6 +113,22 @@ class SiteWideRoutePermissionsTest extends TestCase {
             'scheduled actions run'      => array( ScheduledActionsController::class, 'POST /scheduled-actions/run', array(), $status_tools ),
             'scheduled actions bulk-run' => array( ScheduledActionsController::class, 'POST /scheduled-actions/bulk-run', array(), $status_tools ),
             'scheduled actions cancel'   => array( ScheduledActionsController::class, 'POST /scheduled-actions/cancel', array(), $status_tools ),
+            'settings save redirections' => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'redirections' => array( 'enabled' => false ) ) ), $admin_only ),
+            'settings save modules'      => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'modules' => array( 'enabled' => array() ) ) ), $admin_only ),
+            'settings save other group'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'titles' => array( 'title_separator' => '|' ) ) ), $settings_cap ),
+            'settings save mixed groups' => array(
+                SettingsController::class,
+                'POST /settings',
+                array(
+                    'settings' => array(
+                        'titles'       => array( 'title_separator' => '|' ),
+                        'redirections' => array( 'enabled' => false ),
+                    ),
+                ),
+                $admin_only,
+            ),
+            'modules toggle'             => array( ModulesController::class, 'POST /modules/toggle', array( 'module' => 'redirections' ), $admin_only ),
+            'modules list'               => array( ModulesController::class, 'GET /modules', array(), $settings_cap ),
         );
     }
 

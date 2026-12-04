@@ -391,6 +391,79 @@ class ImportExportControllerTest extends TestCase {
     }
 
     /**
+     * Build an import request for the redirections, modules and optimization groups.
+     *
+     * @since 1.0.0
+     *
+     * @return \Mockery\MockInterface
+     */
+    private function make_site_wide_import_request(): \Mockery\MockInterface {
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'redirections' => array( 'enabled' => false ),
+                    'modules'      => array( 'enabled' => array( 'sitemap' ) ),
+                    'optimization' => array( 'post_types' => array( 'post' ) ),
+                ),
+            )
+        );
+        return $request;
+    }
+
+    /**
+     * Import skips the groups that switch redirects for users without manage_options.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_skips_site_wide_groups_without_manage_options(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) {
+                return 'statute_seo_settings' === $cap;
+            }
+        );
+
+        $data = ( new ImportExportController() )->import( $this->make_site_wide_import_request() )->get_data();
+
+        $this->assertTrue( $data['success'] );
+        $this->assertSame( array( 'optimization' ), $data['imported_groups'] );
+        $this->assertContains( 'Skipped redirections: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped modules: only administrators can change it.', $data['warnings'] );
+    }
+
+    /**
+     * Import writes the groups that switch redirects for users with manage_options.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_writes_site_wide_groups_with_manage_options(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'current_user_can' )->justReturn( true );
+
+        $data = ( new ImportExportController() )->import( $this->make_site_wide_import_request() )->get_data();
+
+        $this->assertTrue( $data['success'] );
+        $this->assertEqualsCanonicalizing( array( 'redirections', 'modules', 'optimization' ), $data['imported_groups'] );
+    }
+
+    /**
      * Import rejects scientific notation for integer field.
      *
      * @since 1.0.0

@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -110,6 +111,8 @@ class ImportExportController {
      *
      * Validates the envelope marker, then walks each declared group/field against
      * the current schema, skipping unknown groups and fields with mismatched types.
+     * Users who cannot make site-wide changes skip the groups that switch
+     * redirects on or off ({@see SiteWideAccess::SETTINGS_GROUPS}).
      * Compatible values are applied via Settings::update_from_nested().
      *
      * @since 1.0.0
@@ -151,6 +154,14 @@ class ImportExportController {
                     /* translators: %s: group identifier from the import file. */
                     __( 'Skipped malformed group: %s', 'statute-seo' ),
                     is_string( $group_id ) ? $group_id : '(invalid)'
+                );
+                continue;
+            }
+            if ( in_array( $group_id, SiteWideAccess::SETTINGS_GROUPS, true ) && ! SiteWideAccess::can_manage() ) {
+                $warnings[] = sprintf(
+                    /* translators: %s: group identifier from the import file. */
+                    __( 'Skipped %s: only administrators can change it.', 'statute-seo' ),
+                    $group_id
                 );
                 continue;
             }

@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Jobs\EmailReportJob;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -39,7 +40,7 @@ class SettingsController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'update_settings' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_update_permission' ),
                 'args'                => array(
                     'settings' => array(
                         'type'        => 'object',
@@ -218,10 +219,42 @@ class SettingsController {
     /**
      * Permission callback; allows the granular Statute SEO cap or manage_options.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $_request Request object (unused).
-     * @return bool
+     *
+     * @return bool True when the current user may read and save settings.
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission callback for saving settings.
+     *
+     * The Settings capability is enough, unless the save writes a group that
+     * switches redirects on or off; see {@see SiteWideAccess::SETTINGS_GROUPS}.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request carrying the `settings` param.
+     *
+     * @return bool True when the current user may save the posted settings.
+     */
+    public function check_update_permission( WP_REST_Request $request ): bool {
+        if ( SiteWideAccess::can_manage() ) {
+            return true;
+        }
+
+        if ( ! $this->check_permission( $request ) ) {
+            return false;
+        }
+
+        $nested = $request->get_param( 'settings' );
+        if ( ! is_array( $nested ) ) {
+            return true;
+        }
+
+        return array() === array_intersect( array_keys( $nested ), SiteWideAccess::SETTINGS_GROUPS );
     }
 }
