@@ -72,18 +72,21 @@ final class AbilityError {
      *
      * @since 1.0.0
      *
-     * @param string               $code Error code, one of the table in the class description.
-     * @param array<string, mixed> $data Data the code documents.
+     * @param string               $code    Error code, one of the table in the class description.
+     * @param array<string, mixed> $data    Data the code documents.
+     * @param string               $message Translated message to use instead of the code's own, for a
+     *                                      service the code's message does not name (Search Console
+     *                                      rather than Statute Cloud), or an empty string.
      *
      * @return WP_Error Error with the translated message, the data and its HTTP status.
      * @throws InvalidArgumentException When the code is not one of the ability error codes.
      */
-    public static function create( string $code, array $data = array() ): WP_Error {
+    public static function create( string $code, array $data = array(), string $message = '' ): WP_Error {
         if ( ! isset( self::STATUS[ $code ] ) ) {
             throw new InvalidArgumentException( sprintf( 'Unknown ability error code %s.', $code ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Developer message, never shown.
         }
 
-        return new WP_Error( $code, self::message( $code ) . self::details( $data ), array( 'status' => self::STATUS[ $code ] ) + $data );
+        return new WP_Error( $code, ( '' !== $message ? $message : self::message( $code ) ) . self::details( $data ), array( 'status' => self::STATUS[ $code ] ) + $data );
     }
 
     /**

@@ -118,7 +118,7 @@ final class RankTrackingService {
      * @return array{keywords: array<int, array<string, mixed>>, count: int, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null, untracked_focus_keywords: string[]} Overview of the post.
      */
     public function for_post( int $post_id, array $focus_keywords, int $days ): array {
-        $focus   = $this->normalise_list( $focus_keywords );
+        $focus   = self::normalise_list( $focus_keywords );
         $tracked = array_filter(
             RankTrackingStore::all(),
             static function ( array $entry, $keyword ) use ( $post_id, $focus ): bool {
@@ -150,7 +150,7 @@ final class RankTrackingService {
      * @return string[]|WP_Error Keywords now tracked, or error.
      */
     public function add( array $keywords, int $post_id ): array|WP_Error {
-        $keywords = $this->normalise_list( $keywords );
+        $keywords = self::normalise_list( $keywords );
         if ( empty( $keywords ) ) {
             return new WP_Error( 'invalid_keywords', __( 'Enter at least one keyword to track.', 'statute-seo' ), array( 'status' => 400 ) );
         }
@@ -165,7 +165,7 @@ final class RankTrackingService {
             }
         }
 
-        $new = array_values( array_diff( $keywords, array_map( 'strval', array_keys( RankTrackingStore::all() ) ) ) );
+        $new = self::new_keywords( $keywords );
         if ( empty( $new ) ) {
             return $keywords;
         }
@@ -180,6 +180,21 @@ final class RankTrackingService {
         RankTrackingStore::add( $new, $post_id, $location_code, $locale['language'] );
 
         return $keywords;
+    }
+
+    /**
+     * The keywords of a list that are not tracked yet, the ones {@see self::add()} sends.
+     *
+     * Also used by the rank tracking abilities to price and log an add.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, mixed> $keywords Keywords as typed; commas and new lines separate keywords.
+     *
+     * @return string[] Normalised keywords, once each, in order.
+     */
+    public static function new_keywords( array $keywords ): array {
+        return array_values( array_diff( self::normalise_list( $keywords ), array_map( 'strval', array_keys( RankTrackingStore::all() ) ) ) );
     }
 
     /**
@@ -368,7 +383,8 @@ final class RankTrackingService {
      * Split, normalise and dedupe keywords.
      *
      * Commas separate keywords because Statute Cloud reads keyword lists as
-     * comma separated text.
+     * comma separated text. Public so the rank tracking abilities count the
+     * keywords an add sends the way {@see self::add()} does.
      *
      * @since 1.0.0
      *
@@ -376,7 +392,7 @@ final class RankTrackingService {
      *
      * @return string[] Unique normalised keywords.
      */
-    private function normalise_list( array $keywords ): array {
+    public static function normalise_list( array $keywords ): array {
         $list = array();
         foreach ( $keywords as $keyword ) {
             if ( ! is_string( $keyword ) ) {

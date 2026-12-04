@@ -8,7 +8,7 @@ order: 17
 excerpt: Let an AI agent in an app such as Claude Desktop, Claude Code, Cursor or VS Code read and improve your site's SEO through the WordPress MCP Adapter, with your permissions, a credit limit per call and a log of every change.
 plan: free
 screenshots: []
-updated: 2026-11-30
+updated: 2026-12-04
 ---
 
 Statute SEO offers its features to AI agents as WordPress *abilities*. An agent connected to your site through the **MCP Adapter** plugin can find and run them, for example to find posts with a low SEO score, fix their titles and descriptions, or check a site audit. The agent signs in as a WordPress user and can only do what that user can do in Statute SEO.
@@ -87,6 +87,10 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 | `recheck-broken-links` | Checks up to 2 broken links again now, for example after fixing them. Links that work again leave the list. | Free |
 | `get-post-links` | Lists a post's internal and external links with their anchor text. Needs **Link Counter**. | Free |
 | `get-schema-preview` | Returns the JSON-LD structured data a post prints on its page. | Free |
+| `get-search-performance` | Reads Search Console clicks, impressions, CTR and average position for the last 7, 28, 90 or 180 days, by search query, page or date, or as site totals. Needs Search Console connected on **Statute SEO > Search Console**. | Free |
+| `get-index-coverage` | Reads the Search Console index coverage sample: how many URLs are indexed, have errors, have warnings or are excluded, and the URLs with errors. Needs Search Console connected. | Free |
+| `get-rankings` | Lists the keywords you track with their Google position, the change and the daily history, as in the rank tracking panel. Needs the site connected to Statute Cloud. | Free |
+| `track-keywords` | Starts tracking up to 100 keywords, optionally for a post the user can edit, within the keyword limit of your Statute Cloud plan. Needs the site connected to Statute Cloud. | Nothing at once; the daily rank checks are charged each day. The cost checked against the budget is a 30-day estimate: the rank check price for each batch of new keywords times 30 days |
 
 Abilities that belong to a module are offered only while that module is on: `get-post-links` needs **Link Counter**, and `start-site-audit` and `get-site-audit` need **Site Auditor**.
 
