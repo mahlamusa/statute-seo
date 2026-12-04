@@ -425,7 +425,9 @@ class FaqServiceTest extends TestCase {
             'answer'   => str_repeat( 'a', 1200 ),
         );
 
-        $this->assertTrue( FaqJobHandler::handle( 3, array( 'faqs' => $faqs ) ) );
+        LatestPostJob::remember( 3, FaqJobHandler::TYPE, 'j1', 'hash' );
+
+        $this->assertTrue( FaqJobHandler::handle( 'j1', 3, array( 'faqs' => $faqs ) ) );
 
         $status = FaqStatus::get( 3 );
         $this->assertSame( FaqStatus::COMPLETED, $status['status'] );
@@ -490,7 +492,9 @@ class FaqServiceTest extends TestCase {
      * @return void
      */
     public function test_handler_fails_on_empty_result(): void {
-        $this->assertFalse( FaqJobHandler::handle( 3, array( 'faqs' => array() ) ) );
+        LatestPostJob::remember( 3, FaqJobHandler::TYPE, 'j1', 'hash' );
+
+        $this->assertFalse( FaqJobHandler::handle( 'j1', 3, array( 'faqs' => array() ) ) );
         $this->assertSame( FaqStatus::FAILED, FaqStatus::get( 3 )['status'] );
     }
 
@@ -500,8 +504,9 @@ class FaqServiceTest extends TestCase {
      * @return void
      */
     public function test_failed_listener_only_handles_faq_jobs(): void {
+        LatestPostJob::remember( 3, FaqJobHandler::TYPE, 'j2', 'hash' );
         FaqJobHandler::failed(
-            'j1',
+            'j2',
             array(
                 'type'    => 'optimize',
                 'post_id' => 3,
