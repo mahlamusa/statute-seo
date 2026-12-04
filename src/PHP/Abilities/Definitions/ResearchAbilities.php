@@ -212,7 +212,7 @@ class ResearchAbilities implements AbilityProvider {
                         'minimum'     => 1,
                         'maximum'     => ResearchEstimates::MAX_LIMIT,
                         'default'     => ResearchEstimates::DEFAULT_LIMIT,
-                        'description' => __( 'Most keywords the result lists, up to 50, which is what one run returns. Defaults to 50. A lower limit only trims the list and costs the same.', 'statute-seo' ),
+                        'description' => __( 'Most keywords the result lists, up to 200. Defaults to 50. The limit only trims the list the run returned, so any limit costs the same.', 'statute-seo' ),
                     ),
                 ),
             ),

@@ -21,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * Each of these is one Statute Cloud job at a flat price (`pricing.actions`):
  * Statute Cloud reserves that price when it accepts the job and never keeps
  * more. Keyword research is charged the flat price of its source whatever
- * the limit, since Statute Cloud returns the same list of up to
- * {@see self::MAX_LIMIT} keywords and the limit only trims it. A price the
+ * the limit, since the limit is not sent to Statute Cloud and only trims
+ * the list the run returned. A price the
  * context does not report gives null, which the credit guard answers with
  * `pricing_unavailable`; no price is guessed.
  *
@@ -94,13 +94,13 @@ final class ResearchEstimates {
     public const DEFAULT_LIMIT = 50;
 
     /**
-     * Most keywords a keyword research call returns: the keywords one Statute Cloud run returns.
+     * Most keywords a keyword research call returns: the rows the plugin keeps of one Statute Cloud run.
      *
      * @since 1.0.0
      *
      * @var int
      */
-    public const MAX_LIMIT = 50;
+    public const MAX_LIMIT = 200;
 
     /**
      * The Statute Cloud action of a keyword research source.

@@ -274,7 +274,9 @@ class UserResearchService {
      * The lock is held from the check for a pending run until the new run is
      * recorded, so of two calls at the same moment only one reaches Statute
      * Cloud. The other sends and charges nothing and answers `job_running`
-     * without a job, since the run it would follow is not recorded yet.
+     * without a job, since the run it would follow is not recorded yet. The
+     * user's cached meta is dropped once the lock is held, so the check reads
+     * a run another request recorded meanwhile.
      *
      * @since 1.0.0
      *
@@ -291,9 +293,12 @@ class UserResearchService {
             return AbilityError::create(
                 'job_running',
                 array(),
-                __( 'Another request is starting a run of this tool for you, so nothing was sent or charged. Call again in a moment: the call then fails with job_running, whose job ID follows that run.', 'statute-seo' )
+                __( 'Another request is starting a run of this tool for you, so nothing was sent or charged. Call again in a moment to follow that run.', 'statute-seo' )
             );
         }
+
+        // The user's meta may have been cached by this request before the lock, so read the run another request recorded meanwhile.
+        wp_cache_delete( $user_id, 'user_meta' );
 
         try {
             return $start();

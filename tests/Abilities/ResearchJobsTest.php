@@ -291,6 +291,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * The start lock is released whether Statute Cloud took the run, refused it or the request threw, and the other tool's lock is separate.
      *
+     * Each start drops the user's cached meta once it holds the lock, so it reads a run another request recorded meanwhile.
+     *
      * @return void
      */
     public function test_start_lock_is_released(): void {
@@ -298,6 +300,13 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $this->api->shouldReceive( 'content_brief' )->twice()->andReturn(
             new WP_Error( 'cloud_error', 'Refused.', array( 'status' => 500 ) ),
             new JobReceipt( 'cloud-2', 'queued', null )
+        );
+        $dropped = array();
+        Functions\when( 'wp_cache_delete' )->alias(
+            static function ( $key, $group ) use ( &$dropped ): bool {
+                $dropped[] = array( $key, $group );
+                return true;
+            }
         );
         $service = $this->research();
 
@@ -318,6 +327,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
         } catch ( RuntimeException $e ) {
             $this->assertCount( 0, $GLOBALS['wpdb']->rows );
         }
+        $this->assertSame( array_fill( 0, 4, array( 3, 'user_meta' ) ), $dropped );
     }
 
     /**

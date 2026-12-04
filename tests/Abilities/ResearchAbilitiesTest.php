@@ -255,7 +255,7 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
 
         $keywords = $definitions['statute-seo/keyword-research']->input_schema()['properties'];
         $this->assertSame( 80, $keywords['seed']['maxLength'] );
-        $this->assertSame( 50, $keywords['limit']['maximum'] );
+        $this->assertSame( 200, $keywords['limit']['maximum'] );
         $this->assertSame( array( 'ai', 'dataforseo' ), $keywords['source']['enum'] );
         $brief = $definitions['statute-seo/create-content-brief']->input_schema()['properties'];
         $this->assertSame( 80, $brief['keyword']['maxLength'] );
@@ -404,7 +404,7 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
                 'keyword-research',
                 array(
                     'seed'  => 'divorce',
-                    'limit' => 50,
+                    'limit' => 200,
                 ) + $dry
             )['estimate']
         );

@@ -150,7 +150,7 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | `generate-alt-text` | $, J | `upload_files` and the matching REST route check | – | 1 per image × images without alt. Images with alt are skipped at no cost. |
 | `generate-faq` | $ | `edit_post` (FaqController) | – | Flat FAQ price. |
 | `suggest-internal-links` | $ | `edit_post` (InternalLinksController) | – | Flat price. The required plan is taken from `pricing.required_plans`. |
-| `keyword-research` | $ | `statute_seo_optimizer` ‖ admin (KeywordResearchController) | – | Flat price of the source, whatever the limit: Statute Cloud charges each run its flat price and returns up to 50 keywords, which the limit (at most 50) only trims. |
+| `keyword-research` | $ | `statute_seo_optimizer` ‖ admin (KeywordResearchController) | – | Flat price of the source, whatever the limit: Statute Cloud charges each run its flat price, and the limit (at most 200) is not sent and only trims the list the run returned. |
 | `create-content-brief` | $ | `statute_seo_optimizer` ‖ admin and `edit_posts` (ContentBriefController) | – | Flat price. |
 | `create-article-draft` | $, J | `statute_seo_optimizer` ‖ admin and `edit_posts` (ArticleDraftController) | `content-writer` | The word limit × per-word rate for the chosen quality (`WritingPricing`), plus the fixed prices of the research, outline, FAQ and image steps requested. The run's word limit is set to the requested limit, so the charge can't exceed the estimate. |
 | `run-cloud-audit` | $, J | `CloudAuditTool::CAPABILITY` (`manage_options`) | `seo-analysis` | Flat price. |
