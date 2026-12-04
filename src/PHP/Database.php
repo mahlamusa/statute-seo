@@ -154,7 +154,7 @@ class Database {
             uri varchar(255) NOT NULL,
             hits int(10) unsigned NOT NULL DEFAULT 1,
             status varchar(20) NOT NULL DEFAULT 'active',
-            redirect_to varchar(255) DEFAULT NULL,
+            redirect_to varchar(2048) DEFAULT NULL,
             redirect_type int(3) unsigned DEFAULT NULL,
             referer varchar(255) DEFAULT NULL,
             user_agent varchar(255) DEFAULT NULL,

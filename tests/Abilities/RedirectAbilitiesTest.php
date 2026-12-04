@@ -783,4 +783,29 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
         $this->assertSame( 'invalid_input', $this->db->rows[1]['error_code'] );
     }
+
+    /**
+     * A rule the service could not record on the entry answers the database error, logged as an error, not success.
+     *
+     * @return void
+     */
+    public function test_resolve_404_redirect_when_the_entry_cannot_be_marked(): void {
+        $this->monitor->shouldReceive( 'find' )->with( 5 )->andReturn( self::log_row( 5 ) );
+        $this->monitor->shouldReceive( 'promote' )->once()->andReturn( new WP_Error( 'db_error', 'Could not mark the 404 log entry as redirected.', array( 'status' => 500 ) ) );
+        $this->redirects->shouldNotReceive( 'get' );
+
+        $error = $this->call(
+            'resolve-404',
+            array(
+                'id'         => 5,
+                'action'     => 'redirect',
+                'target_url' => '/new/',
+            )
+        );
+
+        $this->assertInstanceOf( WP_Error::class, $error );
+        $this->assertSame( 'db_error', $error->get_error_code() );
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
+        $this->assertSame( 'db_error', $this->db->rows[1]['error_code'] );
+    }
 }

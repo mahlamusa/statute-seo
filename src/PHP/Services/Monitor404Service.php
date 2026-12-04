@@ -367,7 +367,9 @@ class Monitor404Service {
      * Promote a log entry to a redirect rule of the Redirections module.
      *
      * Creates the rule with {@see RedirectionService}, then marks the entry
-     * as redirected so the 404 monitor shows the change at once.
+     * as redirected so the 404 monitor shows the change at once. When the
+     * entry cannot be marked, the new rule is deleted again so no rule is
+     * left without its entry.
      *
      * @since 1.0.0
      *
@@ -375,7 +377,7 @@ class Monitor404Service {
      * @param string $target_url  Sanitized target URL.
      * @param int    $header_code HTTP code of the rule, one of {@see RedirectionService::VALID_CODES}.
      *
-     * @return int|WP_Error ID of the new rule; `module_disabled` while Redirections is off, `not_found` without the entry, or the error of {@see RedirectionService::create()}.
+     * @return int|WP_Error ID of the new rule; `module_disabled` while Redirections is off, `not_found` without the entry, the error of {@see RedirectionService::create()}, or `db_error` when the entry cannot be marked redirected.
      */
     public function promote( int $id, string $target_url, int $header_code ) {
         if ( ! ModuleRegistry::is_enabled( 'redirections' ) ) {
@@ -387,7 +389,8 @@ class Monitor404Service {
             return new WP_Error( 'not_found', __( '404 log entry not found.', 'statute-seo' ), array( 'status' => 404 ) );
         }
 
-        $result = ( new RedirectionService() )->create(
+        $redirects = new RedirectionService();
+        $result    = $redirects->create(
             array(
                 'source_url'  => (string) $log_row['uri'],
                 'target_url'  => $target_url,
@@ -400,7 +403,11 @@ class Monitor404Service {
             return $result;
         }
 
-        self::mark_redirected( $id, $target_url, $header_code );
+        if ( ! self::mark_redirected( $id, $target_url, $header_code ) ) {
+            $redirects->delete( (int) $result );
+            return new WP_Error( 'db_error', __( 'Could not mark the 404 log entry as redirected.', 'statute-seo' ), array( 'status' => 500 ) );
+        }
+
         self::changed();
 
         return (int) $result;
