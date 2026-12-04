@@ -13,11 +13,17 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * REST endpoints for detecting and running SEO plugin migrations.
+ *
+ * @since 1.0.0
  */
 class MigrationController {
 
     /**
      * Register migrations routes.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(

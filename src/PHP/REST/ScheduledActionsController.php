@@ -14,6 +14,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * REST endpoint for Statute SEO scheduled actions (Action Scheduler jobs).
+ *
+ * @since 1.0.0
  */
 class ScheduledActionsController {
 
@@ -56,6 +58,8 @@ class ScheduledActionsController {
      * Register routes.
      *
      * @since 1.0.0
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(
