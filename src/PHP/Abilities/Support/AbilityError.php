@@ -172,7 +172,7 @@ final class AbilityError {
             case 'not_found':
                 return __( 'The item was not found.', 'statute-seo' );
             case 'exception':
-                return __( 'Something went wrong while running this ability. Try again later, or ask a site administrator to check the PHP error log.', 'statute-seo' );
+                return __( 'Something went wrong while running this ability. Try again later. If it keeps happening, a site administrator can turn on WP_DEBUG to write the cause to the PHP error log.', 'statute-seo' );
             default:
                 return __( 'The input is not valid for this ability.', 'statute-seo' );
         }
