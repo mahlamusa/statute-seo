@@ -625,6 +625,8 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
     /**
      * The 30-day estimate is checked against max_credits and the site ceiling, and nothing is added.
      *
+     * The ceiling refusal carries the shared message, which says to ask for less work.
+     *
      * @return void
      */
     public function test_track_budget_and_ceiling(): void {
@@ -652,6 +654,8 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
         );
         $this->assertSame( 'credit_ceiling_exceeded', $ceiling->get_error_code() );
         $this->assertSame( 50, $ceiling->get_error_data()['ceiling'] );
+        $this->assertStringContainsString( 'Ask for less work', $ceiling->get_error_message() );
+        $this->assertStringEndsWith( '(estimate: 60; ceiling: 50)', $ceiling->get_error_message() );
         $this->assertCount( 0, $this->db->rows );
     }
 

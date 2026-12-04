@@ -82,7 +82,7 @@ class TrackedKeywordsSyncTest extends TestCase {
      * @return void
      */
     public function test_cloud_list_replaces_the_local_list(): void {
-        RankTrackingStore::add( array( 'shoes', 'gone' ), 7, 2840, 'en' );
+        $this->store_old( array( 'shoes', 'gone' ), 7 );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'tracked' )->once()->andReturn(
             array(
@@ -126,7 +126,7 @@ class TrackedKeywordsSyncTest extends TestCase {
      * @return void
      */
     public function test_empty_cloud_list_clears_the_local_list(): void {
-        RankTrackingStore::add( array( 'shoes' ), 0, 2840, 'en' );
+        $this->store_old( array( 'shoes' ), 0 );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'tracked' )->once()->andReturn( array() );
 
@@ -149,5 +149,54 @@ class TrackedKeywordsSyncTest extends TestCase {
 
         $this->assertFalse( ( new TrackedKeywordsSync( $client ) )->run() );
         $this->assertSame( array( 'shoes' ), array_keys( RankTrackingStore::all() ) );
+    }
+
+    /**
+     * A keyword added while Statute Cloud is read is kept; an older local-only keyword still leaves.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_keyword_added_during_the_sync_is_kept(): void {
+        $this->store_old( array( 'gone' ), 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'tracked' )->once()->andReturnUsing(
+            static function (): array {
+                // A concurrent add lands after Statute Cloud answered without it.
+                RankTrackingStore::add( array( 'boots' ), 9, 2840, 'en' );
+
+                return array();
+            }
+        );
+
+        $this->assertTrue( ( new TrackedKeywordsSync( $client ) )->run() );
+
+        $entries = RankTrackingStore::all();
+        $this->assertSame( array( 'boots' ), array_keys( $entries ) );
+        $this->assertSame( 9, $entries['boots']['post_id'] );
+    }
+
+    /**
+     * Store keywords added a day before the sync runs.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $keywords Normalised keywords.
+     * @param int      $post_id  Post they were added for.
+     *
+     * @return void
+     */
+    private function store_old( array $keywords, int $post_id ): void {
+        $entries = array();
+        foreach ( $keywords as $keyword ) {
+            $entries[ $keyword ] = array(
+                'post_id'       => $post_id,
+                'added_at'      => time() - DAY_IN_SECONDS,
+                'location_code' => 2840,
+                'language_code' => 'en',
+            );
+        }
+        RankTrackingStore::replace( $entries );
     }
 }

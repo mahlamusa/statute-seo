@@ -15,7 +15,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * This list is the one the rank tracking tool reads its positions for; the
  * rank tracking panel replaces it with the list Statute Cloud tracks each time
- * it loads ({@see TrackedKeywordsSync}). Keywords are stored the way Statute
+ * it loads, keeping keywords added while that list was read
+ * ({@see TrackedKeywordsSync}). Keywords are stored the way Statute
  * Cloud stores them (trimmed and lower case), so they match the keys of its
  * positions response. Each keyword remembers the post it was added for (0
  * when added by hand), when, and the DataForSEO location and language it is
