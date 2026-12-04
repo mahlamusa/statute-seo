@@ -149,6 +149,57 @@ class Monitor404RedirectedEntriesTest extends TestCase {
     }
 
     /**
+     * The status check counts redirected rows among the requested IDs only.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_status_check_reads_redirected_rows_of_the_requested_ids(): void {
+        $this->db        = new class() extends CountingWpdb {
+            /**
+             * Queries passed to get_var().
+             *
+             * @since 1.0.0
+             *
+             * @var array<int, string>
+             */
+            public $read_queries = array();
+
+            /**
+             * Record the query and return the stubbed value.
+             *
+             * @since 1.0.0
+             *
+             * @param string $sql Prepared query.
+             *
+             * @return mixed
+             */
+            public function get_var( $sql = '' ) {
+                $this->read_queries[] = $sql;
+                return parent::get_var();
+            }
+        };
+        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+
+        $routes = $this->routes_of( new Monitor404Controller() );
+        $this->act_as( 'editor' );
+        $this->allowed(
+            $routes,
+            'POST /404-monitor/bulk',
+            array(
+                'action' => 'delete',
+                'ids'    => array( 5, '6', 0 ),
+            )
+        );
+
+        $this->assertCount( 1, $this->db->read_queries );
+        $this->assertStringContainsString( "WHERE status = 'redirected' AND id IN (%d,%d)", $this->db->read_queries[0] );
+        $this->assertStringEndsWith( ',5,6]]', $this->db->read_queries[0] );
+    }
+
+    /**
      * Clear all keeps redirected entries for users who cannot manage redirects.
      *
      * @since 1.0.0
