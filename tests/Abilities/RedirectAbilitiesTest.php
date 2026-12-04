@@ -9,6 +9,7 @@
 namespace StatuteSeo\Tests\Abilities;
 
 use Brain\Monkey\Functions;
+use LogicException;
 use Mockery;
 use Mockery\MockInterface;
 use StatuteSeo\Abilities\AbilityDefinition;
@@ -231,6 +232,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $resolve = $registered['statute-seo/resolve-404']->input_schema();
         $this->assertSame( array( 'redirect', 'ignore' ), $resolve['properties']['action']['enum'] );
         $this->assertSame( array( 301, 302 ), $resolve['properties']['redirect_type']['enum'] );
+        $this->assertSame( $create['properties']['target_url']['maxLength'], $resolve['properties']['target_url']['maxLength'], 'The 404 log stores targets as long as a rule does.' );
 
         $bad = (object) array(
             'id'     => 5,
@@ -782,5 +784,230 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 'invalid_input', $error->get_error_code() );
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
         $this->assertSame( 'invalid_input', $this->db->rows[1]['error_code'] );
+    }
+
+    /**
+     * A rule the service could not record on the entry answers the database error, logged as an error, not success.
+     *
+     * Runs the real 404 monitor and redirection services over a database that
+     * refuses the update of the entry, so the rule they insert must be deleted
+     * again and the error must reach the agent.
+     *
+     * @return void
+     */
+    public function test_resolve_404_redirect_when_the_entry_cannot_be_marked(): void {
+        Functions\when( 'current_time' )->justReturn( '2026-12-05 10:00:00' );
+        $db              = new class( self::log_row( 5 ) ) extends FakeAbilityLogDb {
+
+            /**
+             * The 404 log entry the service reads.
+             *
+             * @var array<string, mixed>
+             */
+            private array $entry;
+
+            /**
+             * Redirect rules by ID.
+             *
+             * @var array<int, array<string, mixed>>
+             */
+            public array $rules = array();
+
+            /**
+             * Tables of the refused updates.
+             *
+             * @var string[]
+             */
+            public array $refused = array();
+
+            /**
+             * Constructor.
+             *
+             * @param array<string, mixed> $entry The 404 log entry.
+             */
+            public function __construct( array $entry ) {
+                parent::__construct(
+                    static function (): array {
+                        return array();
+                    }
+                );
+                $this->entry = $entry;
+            }
+
+            /**
+             * The 404 log entry.
+             *
+             * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
+             * @param string                                 $output   Output type (unused).
+             *
+             * @return array<string, mixed> Row.
+             */
+            public function get_row( $prepared, $output = ARRAY_A ) {
+                unset( $prepared, $output );
+
+                return $this->entry;
+            }
+
+            /**
+             * No rule has the source yet and every table exists; agent log reads go to the parent.
+             *
+             * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
+             *
+             * @return mixed Value.
+             */
+            public function get_var( $prepared ) {
+                list( $sql, $args ) = $prepared;
+                if ( false !== strpos( $sql, 'SHOW TABLES LIKE' ) ) {
+                    return $args[0];
+                }
+                if ( false !== strpos( $sql, 'source_hash' ) ) {
+                    return null;
+                }
+
+                return parent::get_var( $prepared );
+            }
+
+            /**
+             * Keep a redirect rule as ID 12; agent log rows go to the parent.
+             *
+             * @param string               $table  Table.
+             * @param array<string, mixed> $row    Row.
+             * @param string[]             $format Formats (unused).
+             *
+             * @return int|false Rows inserted, or false.
+             */
+            public function insert( string $table, array $row, array $format = array() ) {
+                if ( 'wp_statute_seo_redirections' !== $table ) {
+                    return parent::insert( $table, $row, $format );
+                }
+                $this->insert_id                 = 12;
+                $this->rules[ $this->insert_id ] = $row;
+
+                return 1;
+            }
+
+            /**
+             * Refuse the update, as wpdb does for a value too long for its column.
+             *
+             * @param string $table Table.
+             *
+             * @return false
+             */
+            public function update( $table ) {
+                $this->refused[] = $table;
+
+                return false;
+            }
+
+            /**
+             * Delete a redirect rule by ID.
+             *
+             * @param string             $table Table.
+             * @param array<string, int> $where Where clause.
+             *
+             * @return int Rows deleted.
+             */
+            public function delete( $table, $where ) {
+                if ( 'wp_statute_seo_redirections' !== $table || ! isset( $this->rules[ $where['id'] ] ) ) {
+                    return 0;
+                }
+                unset( $this->rules[ $where['id'] ] );
+
+                return 1;
+            }
+        };
+        $this->db        = $db;
+        $GLOBALS['wpdb'] = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $this->monitor   = new Monitor404Service();
+        $this->redirects->shouldNotReceive( 'get' );
+
+        $error = $this->call(
+            'resolve-404',
+            array(
+                'id'         => 5,
+                'action'     => 'redirect',
+                'target_url' => '/new/',
+            )
+        );
+
+        $this->assertInstanceOf( WP_Error::class, $error );
+        $this->assertSame( 'db_error', $error->get_error_code() );
+        $this->assertSame( array( 'wp_statute_seo_404_logs' ), $db->refused );
+        $this->assertSame( array(), $db->rules, 'The rule inserted for the entry is deleted again.' );
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
+        $this->assertSame( 'db_error', $this->db->rows[1]['error_code'] );
+    }
+
+    /**
+     * A target that escaping makes longer than the stored maximum is refused before any rule is written.
+     *
+     * @return void
+     */
+    public function test_resolve_404_refuses_a_target_too_long_after_escaping(): void {
+        // Like core, escaping turns each space into %20.
+        Functions\when( 'esc_url_raw' )->alias(
+            static function ( $url ): string {
+                return str_replace( ' ', '%20', (string) $url );
+            }
+        );
+        $db              = new class() extends FakeAbilityLogDb {
+
+            /**
+             * Constructor.
+             */
+            public function __construct() {
+                parent::__construct(
+                    static function (): array {
+                        return array();
+                    }
+                );
+            }
+
+            /**
+             * The 404 log entry the ability checks for.
+             *
+             * @param array{0: string, 1: array<int, mixed>} $prepared Prepared query.
+             * @param string                                 $output   Output type (unused).
+             *
+             * @return array<string, mixed> Row.
+             */
+            public function get_row( $prepared, $output = ARRAY_A ) {
+                unset( $prepared, $output );
+
+                return array(
+                    'id'  => '5',
+                    'uri' => '/missing/',
+                );
+            }
+
+            /**
+             * Fail the test on any update.
+             *
+             * @return void
+             * @throws LogicException Always.
+             */
+            public function update() {
+                throw new LogicException( 'No entry may be updated.' );
+            }
+        };
+        $this->db        = $db;
+        $GLOBALS['wpdb'] = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $this->monitor   = new Monitor404Service();
+        $this->redirects->shouldNotReceive( 'get' );
+        $target = '/' . str_repeat( ' ', 1000 ) . str_repeat( 'a', 1047 );
+        $this->assertSame( 2048, strlen( $target ) );
+
+        $error = $this->call(
+            'resolve-404',
+            array(
+                'id'         => 5,
+                'action'     => 'redirect',
+                'target_url' => $target,
+            )
+        );
+
+        $this->assertInstanceOf( WP_Error::class, $error );
+        $this->assertSame( 'invalid_input', $error->get_error_code() );
+        $this->assertStringContainsString( '2048', $error->get_error_data()['reason'] );
     }
 }

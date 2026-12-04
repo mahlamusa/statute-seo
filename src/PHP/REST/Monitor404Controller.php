@@ -256,6 +256,11 @@ class Monitor404Controller {
      * @return WP_REST_Response
      */
     public function create_redirect( WP_REST_Request $request ): WP_REST_Response {
+        $target_error = Monitor404Service::target_error( (string) $request->get_param( 'redirect_to' ) );
+        if ( null !== $target_error ) {
+            return self::target_error_response( $target_error );
+        }
+
         $saved = ( new Monitor404Service() )->redirect(
             (int) $request->get_param( 'id' ),
             (string) $request->get_param( 'redirect_to' ),
@@ -359,7 +364,19 @@ class Monitor404Controller {
                         400
                     );
                 }
-                $service->bulk_redirect( $ids, (string) $redirect_to, (int) $request->get_param( 'redirect_type' ) );
+                $target_error = Monitor404Service::target_error( (string) $redirect_to );
+                if ( null !== $target_error ) {
+                    return self::target_error_response( $target_error );
+                }
+                if ( ! $service->bulk_redirect( $ids, (string) $redirect_to, (int) $request->get_param( 'redirect_type' ) ) ) {
+                    return new WP_REST_Response(
+                        array(
+                            'success' => false,
+                            'message' => __( 'Failed to create redirects.', 'statute-seo' ),
+                        ),
+                        500
+                    );
+                }
                 $message = __( 'Redirects created.', 'statute-seo' );
                 break;
 
@@ -526,5 +543,24 @@ class Monitor404Controller {
      */
     public function check_log_write_permission( WP_REST_Request $request ): bool {
         return Monitor404Access::can_write_entries( array( $request->get_param( 'id' ) ) );
+    }
+
+    /**
+     * The 400 response for a target URL too long to store.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error from {@see Monitor404Service::target_error()}.
+     *
+     * @return WP_REST_Response
+     */
+    private static function target_error_response( WP_Error $error ): WP_REST_Response {
+        return new WP_REST_Response(
+            array(
+                'success' => false,
+                'message' => $error->get_error_message(),
+            ),
+            400
+        );
     }
 }

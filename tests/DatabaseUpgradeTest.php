@@ -161,6 +161,34 @@ class DatabaseUpgradeTest extends TestCase {
     }
 
     /**
+     * The 404 log keeps a redirect target as long as a redirect rule's, without an index on it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_404_log_redirect_target_is_as_wide_as_a_rule_target(): void {
+        $GLOBALS['wpdb'] = $this->schema_wpdb( array() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $statements      = array();
+        Functions\when( 'dbDelta' )->alias(
+            static function ( $sql ) use ( &$statements ) {
+                $statements[] = $sql;
+                return array();
+            }
+        );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'delete_transient' )->justReturn( true );
+
+        Database::install();
+
+        $logs  = (string) current( preg_grep( '/CREATE TABLE wp_statute_seo_404_logs /', $statements ) );
+        $rules = (string) current( preg_grep( '/CREATE TABLE wp_statute_seo_redirections /', $statements ) );
+        $this->assertStringContainsString( 'redirect_to varchar(2048) DEFAULT NULL,', $logs );
+        $this->assertStringContainsString( 'target_url varchar(2048)', $rules );
+        $this->assertDoesNotMatchRegularExpression( '/KEY [a-z_]+ \([^)]*redirect_to/', $logs );
+    }
+
+    /**
      * Install backs off with the retry transient when a table is missing.
      *
      * The version stays unrecorded, so maybe_upgrade() tries again once the
