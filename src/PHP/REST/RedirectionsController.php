@@ -9,6 +9,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\RedirectionService;
+use StatuteSeo\Services\SiteWideAccess;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -171,12 +172,15 @@ class RedirectionsController {
     /**
      * Permission check: manage_options required.
      *
+     * The rule lives in {@see SiteWideAccess::can_manage()}, which every
+     * other route that writes redirects checks too.
+     *
      * @since 1.0.0
      *
      * @return bool True when the current user can manage options.
      */
     public function check_permission(): bool {
-        return current_user_can( 'manage_options' );
+        return SiteWideAccess::can_manage();
     }
 
     /**

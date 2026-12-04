@@ -70,7 +70,7 @@
         </Field>
 
         <!-- Actions row -->
-        <div class="row" style="gap: 10px; margin-top: 20px;">
+        <div v-if="canManageSiteWide" class="row" style="gap: 10px; margin-top: 20px;">
           <button
             class="btn btn--primary"
             :disabled="disabled || !hasChanges || saving"
@@ -87,6 +87,9 @@
             </button>
           </a-popconfirm>
         </div>
+        <p v-else class="dim" style="margin-top: 20px;">
+          {{ __( 'Only administrators can edit robots.txt.', 'statute-seo' ) }}
+        </p>
 
         <!-- Footnote -->
         <p class="dim" style="margin-top: 16px; font-size: 12.5px;">
@@ -120,7 +123,10 @@ const draft = ref('')
 const loading = ref(false)
 const saving = ref(false)
 
-const disabled = computed(() => status.value.physical_file_exists || !status.value.is_public)
+// Saving robots.txt needs manage_options; other users see it read-only.
+const canManageSiteWide = Boolean((window.statuteSeoConfig || {}).currentUser?.canManageSiteWide)
+
+const disabled = computed(() => !canManageSiteWide || status.value.physical_file_exists || !status.value.is_public)
 const hasChanges = computed(() => draft.value !== status.value.content)
 const canReset = computed(() => draft.value !== status.value.default_content)
 

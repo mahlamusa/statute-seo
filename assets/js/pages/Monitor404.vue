@@ -102,7 +102,7 @@
               sprintf( _n( '%d selected', '%d selected', selectedRowKeys.length, 'statute-seo' ), selectedRowKeys.length )
             }}
           </span>
-          <button class="btn btn--accent btn--sm" @click="onBulkRedirect">{{ __( 'Set redirect', 'statute-seo' ) }}</button>
+          <button v-if="canManageSiteWide" class="btn btn--accent btn--sm" @click="onBulkRedirect">{{ __( 'Set redirect', 'statute-seo' ) }}</button>
           <button class="btn btn--sm" @click="onBulkIgnore">{{ __( 'Ignore', 'statute-seo' ) }}</button>
           <a-popconfirm :title="__( 'Delete selected logs?', 'statute-seo' )" @confirm="onBulkDelete">
             <button class="btn btn--ghost btn--sm">{{ __( 'Delete', 'statute-seo' ) }}</button>
@@ -154,14 +154,14 @@
                   </td>
                   <td style="text-align: right;">
                     <button
-                      v-if="redirectionsEnabled"
+                      v-if="redirectionsEnabled && canManageSiteWide"
                       class="btn btn--ghost btn--sm"
                       :title="__( 'Promote to Redirect', 'statute-seo' )"
                       @click="openPromoteModal(log)"
                     >
                       <Icon name="bolt" :size="12" />
                     </button>
-                    <button class="btn btn--ghost btn--sm" :title="__( 'Set redirect', 'statute-seo' )" @click="openRedirectModal(log)">
+                    <button v-if="canManageSiteWide" class="btn btn--ghost btn--sm" :title="__( 'Set redirect', 'statute-seo' )" @click="openRedirectModal(log)">
                       <Icon name="link" :size="12" />
                     </button>
                     <button class="btn btn--ghost btn--sm" :title="__( 'Ignore', 'statute-seo' )" @click="ignoreLog(log)">
@@ -350,6 +350,8 @@ import Field from '@/js/components/ui/Field.vue'
 const config = window.statuteSeoConfig || {}
 
 const redirectionsEnabled = Boolean(config.modules?.redirections)
+// Creating redirects needs manage_options; other users can still ignore and delete log entries.
+const canManageSiteWide = Boolean(config.currentUser?.canManageSiteWide)
 
 const activeTab = ref('logs')
 

@@ -47,7 +47,7 @@
               </div>
 
               <button
-                v-if="migrating !== plugin.key"
+                v-if="canManageSiteWide && migrating !== plugin.key"
                 class="btn btn--accent btn--sm"
                 @click="confirmMigration(plugin)"
               >
@@ -159,6 +159,9 @@ import { usePluginNames } from '@/js/composables/usePluginNames'
 import { dataImportDescription } from '@/js/pages/migrations/migrationCopy'
 
 const { pluginDisplayName, pluginInitial } = usePluginNames()
+
+// Starting a migration needs manage_options; other users only see what was detected and the history.
+const canManageSiteWide = Boolean((window.statuteSeoConfig || {}).currentUser?.canManageSiteWide)
 
 const plugins = ref([])
 const history = ref([])

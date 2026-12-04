@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\MigratePluginDataJob;
 use WP_REST_Request;
@@ -41,7 +42,7 @@ class MigrationController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'start' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_start_permission' ),
                 'args'                => array(
                     'plugin_key'       => array(
                         'type'     => 'string',
@@ -122,12 +123,32 @@ class MigrationController {
     }
 
     /**
-     * Permission callback; requires manage_options.
+     * Permission callback for detect and status: Settings or manage_options.
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object (unused).
-     * @return bool
+     *
+     * @return bool True when the current user may see the detected plugins and the migration history.
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission callback for starting a migration: manage_options.
+     *
+     * A migration imports redirects, settings, role capabilities and
+     * robots.txt from the other plugin, so the Settings capability is not
+     * enough.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request Request object (unused).
+     *
+     * @return bool True when the current user may start a migration.
+     */
+    public function check_start_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return SiteWideAccess::can_manage();
     }
 }

@@ -11,6 +11,7 @@ namespace StatuteSeo\Admin;
 use StatuteSeo\Audit\Criteria\SeoTitleLength;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\AssetVersion;
@@ -188,7 +189,7 @@ class DrawerAssets {
                 'separator'         => (string) Settings::get( 'titles', 'title_separator', '-' ),
                 'cloud'             => CloudScriptData::get(),
                 // The redirect routes need manage_options, so editors do not get the drawer's Redirects card.
-                'canRedirect'       => ModuleRegistry::is_enabled( 'redirections' ) && current_user_can( 'manage_options' ),
+                'canRedirect'       => ModuleRegistry::is_enabled( 'redirections' ) && SiteWideAccess::can_manage(),
                 // The Write tab needs the module and the same capability the writing routes check.
                 'canWrite'          => ModuleRegistry::is_enabled( 'content-writer' ) && DrawerAccess::can_optimize(),
                 // The block editor score chip opens the drawer, whose post routes need this.

@@ -170,5 +170,6 @@ class ScheduledActionsNextRunTest extends TestCase {
         $this->assertSame( '', $jobs[12]['next_run'] );
         $this->assertSame( '', $jobs[11]['last_result'] );
         $this->assertSame( 'action complete via WP Cron', $jobs[12]['last_result'] );
+        $this->assertTrue( $jobs[11]['can_run'] );
     }
 }

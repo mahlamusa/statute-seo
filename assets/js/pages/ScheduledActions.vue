@@ -94,7 +94,7 @@
                 </td>
                 <td style="text-align: right;">
                   <button
-                    v-if="job.status === 'pending'"
+                    v-if="job.status === 'pending' && job.can_run !== false"
                     class="btn btn--ghost btn--sm"
                     :title="__( 'Run now', 'statute-seo' )"
                     :disabled="runningId === job.id"
@@ -179,8 +179,13 @@ function statusTone(status) {
   return 'gold'
 }
 
+// Running a migration action needs manage_options; the server says per action whether this user may run it.
+const runnableSelectedIds = computed(() =>
+  selectedIds.value.filter((id) => jobs.value.find((j) => j.id === id)?.can_run !== false)
+)
+
 const selectableRunCount = computed(() =>
-  jobs.value.filter((j) => selectedIds.value.includes(j.id) && j.status === 'pending').length
+  jobs.value.filter((j) => runnableSelectedIds.value.includes(j.id) && j.status === 'pending').length
 )
 
 const selectableCancelCount = computed(() =>
@@ -246,11 +251,11 @@ function clearSelection() {
   selectedIds.value = []
 }
 
-async function runBulkOperation(operation, buildMessages) {
-  if (!selectedIds.value.length) return
+async function runBulkOperation(operation, buildMessages, ids = selectedIds.value) {
+  if (!ids.length) return
   bulkBusy.value = operation
   try {
-    const { data } = await api.post(`/scheduled-actions/bulk-${operation}`, { ids: selectedIds.value })
+    const { data } = await api.post(`/scheduled-actions/bulk-${operation}`, { ids })
     const succeeded = data?.succeeded ?? 0
     const failed = data?.failed ?? 0
     if (failed === 0) {
@@ -277,7 +282,7 @@ const bulkRun = () => runBulkOperation('run', {
   /* translators: 1: number of succeeded actions, 2: number of failed actions */
   partial: (s, f) => sprintf( __( 'Ran %1$d; %2$d failed', 'statute-seo' ), s, f ),
   error: () => __( 'Bulk run failed', 'statute-seo' ),
-})
+}, runnableSelectedIds.value)
 
 const bulkCancel = () => runBulkOperation('cancel', {
   /* translators: %d is the number of actions that were cancelled */

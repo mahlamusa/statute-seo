@@ -11,6 +11,7 @@ use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Integrations\LicensioKb\ListUrls;
 use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Writing\WritingModule;
 use StatuteSeo\Optimize\BulkBannerData;
 use StatuteSeo\Utils\AssetVersion;
@@ -411,6 +412,8 @@ class Admin {
                 'canOptimize'          => DrawerAccess::can_optimize(),
                 // The AI Agent Access card links to the AI agent log for users who may open Status & Tools > Logs.
                 'canViewLogs'          => current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' ),
+                // Redirects, migrations and robots.txt saves need manage_options, so other users do not get those controls.
+                'canManageSiteWide'    => SiteWideAccess::can_manage(),
             ),
             'trackedPostTypes' => $tracked,
             'listUrls'         => ListUrls::for_types( $tracked ),

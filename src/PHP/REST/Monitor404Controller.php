@@ -12,6 +12,7 @@ use StatuteSeo\Database;
 use StatuteSeo\Frontend\Monitor404;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Services\RedirectionService;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Utils\QueryCache;
 use WP_Error;
 use WP_REST_Request;
@@ -26,6 +27,18 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 class Monitor404Controller {
+
+    /**
+     * Bulk actions that only change the log, never a redirect.
+     *
+     * The Status & Tools capability is enough for these. Any other action,
+     * including one the bulk route does not know, needs manage_options.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string>
+     */
+    private const LOG_ONLY_BULK_ACTIONS = array( 'ignore', 'delete' );
 
     /**
      * Register all 404 Monitor routes.
@@ -81,7 +94,7 @@ class Monitor404Controller {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'create_redirect' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_redirect_permission' ),
                 'args'                => array(
                     'id'            => array(
                         'type'     => 'integer',
@@ -138,7 +151,7 @@ class Monitor404Controller {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'bulk_action' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_bulk_permission' ),
                 'args'                => array(
                     'action'        => array(
                         'type'              => 'string',
@@ -188,7 +201,7 @@ class Monitor404Controller {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'promote_to_redirect' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_redirect_permission' ),
                 'args'                => array(
                     'id'          => array(
                         'type'              => 'integer',
@@ -655,13 +668,49 @@ class Monitor404Controller {
     }
 
     /**
-     * Permission check: manage_options required.
+     * Permission check for the log routes: Status & Tools or manage_options.
      *
      * @since 1.0.0
      *
-     * @return bool
+     * @return bool True when the current user may read and tidy the 404 log.
      */
     public function check_permission(): bool {
         return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission check for the routes that create redirects.
+     *
+     * A redirect from the 404 monitor is served to every visitor, so it
+     * needs the same permission as the Redirections screen.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the current user may manage redirects.
+     */
+    public function check_redirect_permission(): bool {
+        return SiteWideAccess::can_manage();
+    }
+
+    /**
+     * Permission check for the bulk route.
+     *
+     * Ignoring and deleting log entries need the log permission. Every other
+     * action, the redirect action or one the route does not know, needs the
+     * redirect permission, so a new action is closed until it is listed here.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request carrying the `action` param.
+     *
+     * @return bool True when the current user may run the requested bulk action.
+     */
+    public function check_bulk_permission( WP_REST_Request $request ): bool {
+        $action = sanitize_key( (string) $request->get_param( 'action' ) );
+        if ( in_array( $action, self::LOG_ONLY_BULK_ACTIONS, true ) ) {
+            return $this->check_permission();
+        }
+
+        return $this->check_redirect_permission();
     }
 }

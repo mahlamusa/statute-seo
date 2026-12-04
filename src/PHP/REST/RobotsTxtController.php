@@ -6,6 +6,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 use StatuteSeo\Frontend\RobotsTxtEditor;
+use StatuteSeo\Services\SiteWideAccess;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -36,7 +37,7 @@ class RobotsTxtController {
                 array(
                     'methods'             => WP_REST_Server::CREATABLE,
                     'callback'            => array( $this, 'save_content' ),
-                    'permission_callback' => array( $this, 'check_permission' ),
+                    'permission_callback' => array( $this, 'check_save_permission' ),
                     'args'                => array(
                         'content' => array(
                             'required' => true,
@@ -85,15 +86,31 @@ class RobotsTxtController {
     }
 
     /**
-     * Permission callback — same gate as the Status & Tools page.
+     * Permission callback for reading robots.txt — same gate as the Status & Tools page.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object (unused).
      *
-     * @return bool
+     * @return bool True when the current user may read the editor state.
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission callback for saving robots.txt: manage_options.
+     *
+     * The robots.txt file tells every crawler what it may visit on the site, so
+     * changing it needs more than the Status & Tools capability.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request Request object (unused).
+     *
+     * @return bool True when the current user may save robots.txt.
+     */
+    public function check_save_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return SiteWideAccess::can_manage();
     }
 }
