@@ -708,6 +708,20 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 'invalid_input', $none->get_error_code() );
         $this->assertStringContainsString( 'does not include rank tracking', $none->get_error_data()['reason'] );
 
+        $gated                              = $this->ranked( 0 );
+        $gated['pricing']['required_plans'] = array( 'rank_check' => 'starter' );
+        $gated['billing']['plan']           = 'free';
+        $plan                               = $this->call(
+            'track-keywords',
+            array(
+                'keywords'    => array( 'c' ),
+                'max_credits' => 50,
+            ),
+            $gated
+        );
+        $this->assertSame( 'plan_required', $plan->get_error_code() );
+        $this->assertSame( 'starter', $plan->get_error_data()['plan'] );
+
         $blank = $this->call(
             'track-keywords',
             array(
@@ -717,6 +731,32 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
             $this->ranked()
         );
         $this->assertSame( 'invalid_input', $blank->get_error_code() );
+        $this->assertCount( 0, $this->db->rows );
+    }
+
+    /**
+     * A plan below the rank check plan gate is refused with plan_required by the credit guard, unlogged.
+     *
+     * @return void
+     */
+    public function test_track_below_rank_check_plan(): void {
+        $this->client->shouldNotReceive( 'track' );
+        $account                              = $this->ranked( null );
+        $account['billing']['plan']           = 'free';
+        $account['pricing']['required_plans'] = array( 'rank_check' => 'starter' );
+        $account['pricing']['plan_order']     = array( 'free', 'starter', 'pro' );
+
+        $result = $this->call(
+            'track-keywords',
+            array(
+                'keywords'    => array( 'law' ),
+                'max_credits' => 50,
+            ),
+            $account
+        );
+
+        $this->assertSame( 'plan_required', $result->get_error_code() );
+        $this->assertSame( 'starter', $result->get_error_data()['plan'] );
         $this->assertCount( 0, $this->db->rows );
     }
 

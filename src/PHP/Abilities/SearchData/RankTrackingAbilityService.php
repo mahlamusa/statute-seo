@@ -104,12 +104,14 @@ class RankTrackingAbilityService {
      *
      * Also refuses a call whose keywords are all blank, or more than one
      * request to Statute Cloud may add, once split on commas and new lines.
+     * A plan that cannot track keywords (a limit of 0) answers `plan_required`
+     * with the lowest plan that can, when Statute Cloud names it.
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $input Input with `keywords`.
      *
-     * @return WP_Error|null `invalid_input` or `not_connected`, or null to go on.
+     * @return WP_Error|null `invalid_input`, `plan_required` or `not_connected`, or null to go on.
      */
     public function limit_refusal( array $input ): ?WP_Error {
         $keywords = RankTrackingService::normalise_list( (array) ( $input['keywords'] ?? array() ) );
@@ -131,7 +133,11 @@ class RankTrackingAbilityService {
             return null;
         }
         if ( 0 === $limit ) {
-            return AbilityError::create( 'invalid_input', array( 'reason' => __( 'the Statute Cloud plan of this site does not include rank tracking', 'statute-seo' ) ) );
+            $plan = $context['pricing']['required_plans'][ RankCheckEstimate::ACTION ] ?? null;
+
+            return is_string( $plan )
+                ? AbilityError::create( 'plan_required', array( 'plan' => $plan ) )
+                : AbilityError::create( 'invalid_input', array( 'reason' => __( 'the Statute Cloud plan of this site does not include rank tracking', 'statute-seo' ) ) );
         }
 
         $tracked = count( RankTrackingStore::all() );

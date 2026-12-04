@@ -385,7 +385,7 @@ class SearchDataAbilities implements AbilityProvider {
                     return $this->rankings()->limit_refusal( $input );
                 }
             )
-            ->spends_credits( array( RankCheckEstimate::class, 'estimate' ), '' );
+            ->spends_credits( array( RankCheckEstimate::class, 'estimate' ), RankCheckEstimate::ACTION );
     }
 
     /**

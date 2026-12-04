@@ -40,6 +40,15 @@ final class RankCheckEstimate {
     public const DAYS = 30;
 
     /**
+     * Statute Cloud action of the rank check price and its plan gate (`pricing.required_plans`).
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ACTION = 'rank_check';
+
+    /**
      * The 30-day estimate of a track keywords call.
      *
      * @since 1.0.0
