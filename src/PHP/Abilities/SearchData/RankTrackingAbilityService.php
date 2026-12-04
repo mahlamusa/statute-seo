@@ -27,7 +27,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Both need the site connected to Statute Cloud, else `not_connected` with
  * the connect URL. Reading first syncs the local keyword list with the one
- * Statute Cloud tracks, as the panel does when it loads. Adding is checked
+ * Statute Cloud tracks, as the panel does when it loads; a keyword a
+ * concurrent track call adds during that sync is kept. Adding is checked
  * beforehand against the plan's keyword limit (`rankings.keyword_limit`)
  * with the keywords tracked on this site; Statute Cloud still refuses with
  * `keyword_limit_reached` when the account's other sites fill the limit.

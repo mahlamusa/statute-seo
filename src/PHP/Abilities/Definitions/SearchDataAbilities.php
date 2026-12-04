@@ -336,7 +336,7 @@ class SearchDataAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/track-keywords',
             __( 'Track keywords', 'statute-seo' ),
-            __( 'Starts tracking the Google position of keywords for this site (up to 100 entries in keywords, and up to 1000 keywords once split), checked daily for the country and language set in the rank tracking panel (see locale in statute-seo/get-rankings). Keywords are stored in lower case; commas and new lines separate keywords, and keywords already tracked are kept as they are at no cost. Adding charges nothing at once: Statute Cloud charges the rank_check price for every started batch of keywords each day. The cost checked against max_credits, the site limit and the balance is a 30-day estimate, the rank_check price for each batch the new keywords fill times 30 days. The keywords tracked on this site plus the new ones must stay within the keyword limit of the Statute Cloud plan. Give post_id to add the keywords for a post you can edit. Fails with not_connected and the connect URL while the site is not connected to Statute Cloud.', 'statute-seo' ),
+            __( 'Starts tracking the Google position of keywords for this site (up to 100 entries in keywords, and up to 1000 keywords once split), checked daily for the country and language set in the rank tracking panel (see locale in statute-seo/get-rankings). Keywords are stored in lower case; commas and new lines separate keywords, and keywords already tracked are kept as they are at no cost. Adding charges nothing at once: Statute Cloud charges the rank_check price for every started batch of keywords each day. The cost checked against max_credits, the site limit and the balance is a 30-day estimate, the rank_check price for each batch the new keywords fill times 30 days. That estimate must fit the site limit, Max credits per agent call (50 by default), so one call usually pays for far fewer keywords than keywords accepts. For example, at 1 credit for every 10 keywords a day, a batch costs 30 credits and the default covers one batch of 10 new keywords. Run with dry_run first to see the estimate, then split a longer list over several calls. The keywords tracked on this site plus the new ones must stay within the keyword limit of the Statute Cloud plan. Give post_id to add the keywords for a post you can edit. Fails with not_connected and the connect URL while the site is not connected to Statute Cloud.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'keywords' ),
@@ -385,7 +385,8 @@ class SearchDataAbilities implements AbilityProvider {
                     return $this->rankings()->limit_refusal( $input );
                 }
             )
-            ->spends_credits( array( RankCheckEstimate::class, 'estimate' ), RankCheckEstimate::ACTION );
+            ->spends_credits( array( RankCheckEstimate::class, 'estimate' ), RankCheckEstimate::ACTION )
+            ->with_ceiling_message( __( 'The 30-day estimate of the new keywords in this call is over the most credits this site allows for one agent call, so nothing was added or charged. Send fewer new keywords in each call and split the list over several calls, or ask a site administrator to raise Max credits per agent call.', 'statute-seo' ) );
     }
 
     /**

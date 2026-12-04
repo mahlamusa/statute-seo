@@ -38,7 +38,8 @@ defined( 'ABSPATH' ) || exit;
  * 5. The estimate is within `max_credits`, else `credit_budget_exceeded`.
  * 6. The estimate is within the site ceiling
  *    ({@see AbilitiesSetting::max_credits_per_call()}), else
- *    `credit_ceiling_exceeded`.
+ *    `credit_ceiling_exceeded`, with the definition's own message when it
+ *    has one ({@see AbilityDefinition::with_ceiling_message()}).
  * 7. A true `dry_run` stops here and answers the estimate. It is read the way
  *    WordPress validates it, so `"true"`, `"1"` and `1` are true as well.
  * 8. The balance covers the estimate, else `insufficient_credits`. An unknown
@@ -125,7 +126,8 @@ class CreditGuard {
                 array(
                     'estimate' => $estimate,
                     'ceiling'  => $ceiling,
-                )
+                ),
+                $definition->ceiling_message()
             );
         }
 

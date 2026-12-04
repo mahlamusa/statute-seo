@@ -56,6 +56,8 @@ defined( 'ABSPATH' ) || exit;
  *   Statute Cloud action of its plan gate. `max_credits` and `dry_run` are
  *   then added to the input schema and the dry run answer to the output
  *   schema, and {@see Support\CreditGuard} runs before the callback.
+ * - {@see self::with_ceiling_message()}: the message of a refusal by the
+ *   site ceiling, when the shared one cannot say how to ask for less work.
  * - {@see self::with_job_type()}: a job type this ability starts and the
  *   resolver `get-job-status` uses to report it.
  *
@@ -230,6 +232,15 @@ final class AbilityDefinition {
     private $plan_action = '';
 
     /**
+     * Message of a `credit_ceiling_exceeded` refusal, or an empty string for the shared one.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private string $ceiling_message = '';
+
+    /**
      * Job status resolvers by job type.
      *
      * @since 1.0.0
@@ -350,6 +361,22 @@ final class AbilityDefinition {
         $copy                   = clone $this;
         $copy->credit_estimator = Closure::fromCallable( $estimator );
         $copy->plan_action      = is_string( $plan_action ) ? $plan_action : Closure::fromCallable( $plan_action );
+
+        return $copy;
+    }
+
+    /**
+     * A copy whose refusals by the site ceiling carry its own message.
+     *
+     * @since 1.0.0
+     *
+     * @param string $message Translated message telling the agent how to fit the call under the ceiling.
+     *
+     * @return self Changed copy.
+     */
+    public function with_ceiling_message( string $message ): self {
+        $copy                  = clone $this;
+        $copy->ceiling_message = $message;
 
         return $copy;
     }
@@ -586,6 +613,17 @@ final class AbilityDefinition {
      */
     public function plan_action( array $input ): string {
         return is_string( $this->plan_action ) ? $this->plan_action : (string) ( $this->plan_action )( $input );
+    }
+
+    /**
+     * Message of a `credit_ceiling_exceeded` refusal.
+     *
+     * @since 1.0.0
+     *
+     * @return string Message, or an empty string for the shared one.
+     */
+    public function ceiling_message(): string {
+        return $this->ceiling_message;
     }
 
     /**

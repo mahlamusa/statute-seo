@@ -20,7 +20,10 @@ defined( 'ABSPATH' ) || exit;
  * leaves the local list, and one it tracks that the list misses joins it.
  * A keyword on both lists keeps its post; its country and language come from
  * Statute Cloud. When Statute Cloud cannot be read, the local list is kept.
- * Run when the rank tracking panel loads.
+ * A keyword added locally while Statute Cloud was being read is kept too, so
+ * a sync racing an add (the panel or the track keywords ability) does not
+ * drop it; the next sync settles it. Run when the rank tracking panel loads
+ * and by the get rankings ability.
  *
  * @since 1.0.0
  */
@@ -50,13 +53,15 @@ final class TrackedKeywordsSync {
      * Replace the local list with the one Statute Cloud tracks.
      *
      * A keyword Statute Cloud tracks for more than one country or language
-     * keeps the first entry it lists.
+     * keeps the first entry it lists. Local keywords added since the sync
+     * started reading Statute Cloud are kept, as that read may predate them.
      *
      * @since 1.0.0
      *
      * @return bool True when the list was synced, false when Statute Cloud could not be read.
      */
     public function run(): bool {
+        $started = time();
         $tracked = $this->client->tracked();
         if ( is_wp_error( $tracked ) ) {
             return false;
@@ -76,6 +81,12 @@ final class TrackedKeywordsSync {
                 'location_code' => isset( $item['location_code'] ) ? (int) $item['location_code'] : RankTrackingLocale::location_code( RankTrackingLocale::DEFAULT_COUNTRY ),
                 'language_code' => isset( $item['language_code'] ) && is_string( $item['language_code'] ) ? strtolower( $item['language_code'] ) : RankTrackingLocale::DEFAULT_LANGUAGE,
             );
+        }
+
+        foreach ( $local as $keyword => $entry ) {
+            if ( ! isset( $entries[ $keyword ] ) && $entry['added_at'] >= $started ) {
+                $entries[ $keyword ] = $entry;
+            }
         }
 
         RankTrackingStore::replace( $entries );
