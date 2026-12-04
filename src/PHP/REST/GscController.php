@@ -11,6 +11,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Admin\GscOAuthReturn;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\GscService;
+use StatuteSeo\Services\SearchConsoleAccess;
 use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Settings;
 use WP_Error;
@@ -167,7 +168,7 @@ class GscController {
      * Permission callback for the read routes.
      *
      * Allows the dedicated `statute_seo_settings` capability or
-     * `manage_options` for super-admins.
+     * `manage_options` for super-admins ({@see SearchConsoleAccess}).
      *
      * @since 1.0.0
      *
@@ -176,7 +177,7 @@ class GscController {
      * @return bool True when the current user may read Search Console data.
      */
     public function check_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+        return SearchConsoleAccess::can_read();
     }
 
     /**
