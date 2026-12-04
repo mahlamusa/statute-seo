@@ -4,6 +4,7 @@
     <!-- Tab switcher -->
     <div class="tabs" style="margin-bottom: 24px;">
       <button
+        v-if="canManageSiteWide"
         class="tab"
         :class="{ 'is-active': activeTab === 'submit' }"
         @click="activeTab = 'submit'"
@@ -11,6 +12,7 @@
         {{ __( 'Submit URLs', 'statute-seo' ) }}
       </button>
       <button
+        v-if="canManageSiteWide"
         class="tab"
         :class="{ 'is-active': activeTab === 'settings' }"
         @click="activeTab = 'settings'"
@@ -252,7 +254,7 @@
               </template>
             </a-dropdown>
 
-            <a-popconfirm :title="__( 'Clear all submission history? This cannot be undone.', 'statute-seo' )" @confirm="clearHistory">
+            <a-popconfirm v-if="canManageSiteWide" :title="__( 'Clear all submission history? This cannot be undone.', 'statute-seo' )" @confirm="clearHistory">
               <button class="btn btn--ghost btn--sm" :disabled="clearingHistory">
                 {{ clearingHistory ? __( 'Clearing…', 'statute-seo' ) : __( 'Clear History', 'statute-seo' ) }}
               </button>
@@ -358,7 +360,10 @@ import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Field from '@/js/components/ui/Field.vue'
 
-const activeTab = ref('submit')
+// Submitting URLs, changing the settings or key and clearing the history need manage_options; other users only see the history.
+const canManageSiteWide = Boolean(window.statuteSeoConfig?.currentUser?.canManageSiteWide)
+
+const activeTab = ref(canManageSiteWide ? 'submit' : 'history')
 
 // --- Config from PHP ---
 const siteUrl = (typeof window !== 'undefined' && window.statuteSeoConfig?.homeUrl) || ''

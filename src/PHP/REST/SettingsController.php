@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Jobs\EmailReportJob;
+use StatuteSeo\Services\SiteWideAccess;
 use StatuteSeo\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -39,7 +40,7 @@ class SettingsController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'update_settings' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_update_permission' ),
                 'args'                => array(
                     'settings' => array(
                         'type'        => 'object',
@@ -54,7 +55,7 @@ class SettingsController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'mark_onboarding_complete' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_site_wide_permission' ),
             )
         );
         register_rest_route(
@@ -63,7 +64,7 @@ class SettingsController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'test_email' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_site_wide_permission' ),
                 'args'                => array(
                     'email' => array(
                         'type'              => 'string',
@@ -98,11 +99,7 @@ class SettingsController {
      * @return WP_REST_Response
      */
     public function update_settings( WP_REST_Request $request ) {
-        $params = $request->get_json_params();
-        if ( ! is_array( $params ) ) {
-            $params = $request->get_body_params();
-        }
-        $nested = isset( $params['settings'] ) && is_array( $params['settings'] ) ? $params['settings'] : array();
+        $nested = $this->posted_settings( $request );
 
         // Modules are toggled on the Modules page; a stale copy posted with the
         // other settings must not overwrite them.
@@ -120,9 +117,33 @@ class SettingsController {
     }
 
     /**
+     * The nested settings a save request carries, by group.
+     *
+     * The save and its permission check both read the groups from here, so
+     * the check sees exactly the groups the save writes.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with optional JSON body settings.
+     *
+     * @return array<mixed, mixed> Settings by group, or an empty array.
+     */
+    private function posted_settings( WP_REST_Request $request ): array {
+        $params = $request->get_json_params();
+        if ( ! is_array( $params ) ) {
+            $params = $request->get_body_params();
+        }
+
+        return isset( $params['settings'] ) && is_array( $params['settings'] ) ? $params['settings'] : array();
+    }
+
+    /**
      * Mark the onboarding wizard as complete.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $_request Request object (unused).
+     *
      * @return WP_REST_Response
      */
     public function mark_onboarding_complete( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
@@ -216,12 +237,76 @@ class SettingsController {
     }
 
     /**
-     * Permission callback; allows the granular Statute SEO cap or manage_options.
+     * Permission callback for reading settings: the Settings capability or manage_options.
+     *
+     * The AI page reads the settings of its groups through it.
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object (unused).
-     * @return bool
+     *
+     * @return bool True when the current user may read settings.
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission callback for saving settings.
+     *
+     * Users with manage_options may save every group. Users with the
+     * Settings capability may save only the groups of the AI page
+     * ({@see SiteWideAccess::DELEGATED_SETTINGS_GROUPS}), without their
+     * admin-only fields ({@see SiteWideAccess::ADMIN_ONLY_SETTINGS_FIELDS}).
+     * A save that names any other group or admin-only field, or no group,
+     * is refused.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request carrying the `settings` param.
+     *
+     * @return bool True when the current user may save the posted settings.
+     */
+    public function check_update_permission( WP_REST_Request $request ): bool {
+        if ( SiteWideAccess::can_manage() ) {
+            return true;
+        }
+
+        if ( ! $this->check_permission( $request ) ) {
+            return false;
+        }
+
+        $nested = $this->posted_settings( $request );
+        if ( array() === $nested ) {
+            return false;
+        }
+
+        foreach ( $nested as $group => $values ) {
+            if ( ! is_array( $values ) || ! SiteWideAccess::can_write_settings_group( (string) $group ) ) {
+                return false;
+            }
+            foreach ( array_keys( $values ) as $field ) {
+                if ( ! SiteWideAccess::can_write_settings_field( (string) $group, (string) $field ) ) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Permission callback for the onboarding and test email routes: manage_options.
+     *
+     * Both belong to admin-only screens: the setup wizard and the Settings page.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request Request object (unused).
+     *
+     * @return bool True when the current user can manage options.
+     */
+    public function check_site_wide_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return SiteWideAccess::can_manage();
     }
 }

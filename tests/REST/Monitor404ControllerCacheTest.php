@@ -59,6 +59,7 @@ class Monitor404ControllerCacheTest extends TestCase {
         Functions\when( 'current_time' )->justReturn( '2026-11-17 10:00:00' );
         Functions\when( 'delete_transient' )->justReturn( true );
         Functions\when( 'is_wp_error' )->justReturn( false );
+        Functions\when( 'current_user_can' )->justReturn( true );
 
         $this->db        = new CountingWpdb();
         $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.

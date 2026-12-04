@@ -8,6 +8,9 @@ import { ExclamationCircleOutlined } from '@ant-design/icons-vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import cx from '@/js/components/ui/cx.js'
 
+// Saving or resetting role capabilities needs manage_options; other users see the table read-only.
+const canManageSiteWide = Boolean(window.statuteSeoConfig?.currentUser?.canManageSiteWide)
+
 const roles = ref({})
 const capabilities = ref({})
 const data = reactive({})
@@ -138,7 +141,7 @@ onMounted(fetchData)
             placeholder="Filter roles…"
           />
         </div>
-        <div class="role-manager__actions">
+        <div v-if="canManageSiteWide" class="role-manager__actions">
           <button
             type="button"
             class="btn btn--ghost btn--sm"
@@ -185,7 +188,7 @@ onMounted(fetchData)
                   <input
                     type="checkbox"
                     :checked="hasCap(role.slug, capSlug)"
-                    :disabled="isLockedAdminCap(role.slug, capSlug)"
+                    :disabled="!canManageSiteWide || isLockedAdminCap(role.slug, capSlug)"
                     @change="(e) => toggleCap(role.slug, capSlug, e.target.checked)"
                   />
                   <Icon

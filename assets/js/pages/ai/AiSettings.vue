@@ -59,8 +59,9 @@
  * on-publish titles and descriptions switches, and the Content AI history
  * retention); the voice (tone, audience, style notes, words to use or
  * avoid) is not in it: it comes from the voice profiles. The AI page also
- * shows it for the `ai_images` group, the house style of AI images, and
- * the `hub` group, the Send daily site stats to the Hub switch.
+ * shows it for the `ai_images` group, the house style of AI images, and,
+ * to administrators only, the `hub` group, the Send daily site stats to
+ * the Hub switch.
  *
  * @since 1.0.0
  */
@@ -79,6 +80,10 @@ const props = defineProps({
     // Card introduction; the Content AI one when empty.
     lead: { type: String, default: '' },
 })
+
+// Fields with site-wide effects need manage_options: other users neither see nor send them.
+const config = window.statuteSeoConfig || {}
+const adminOnlyFields = config.currentUser?.canManageSiteWide ? [] : ((config.adminOnlySettingsFields || {})[props.group] || [])
 
 const fields = ref(null)
 const values = reactive({})
@@ -117,7 +122,8 @@ async function load() {
     loadError.value = false
     try {
         const { data } = await api.get('/settings')
-        fields.value = (data.schema && data.schema[props.group] && data.schema[props.group].fields) || null
+        const schemaFields = (data.schema && data.schema[props.group] && data.schema[props.group].fields) || null
+        fields.value = schemaFields && Object.fromEntries(Object.entries(schemaFields).filter(([key]) => !adminOnlyFields.includes(key)))
         applyValues((data.values && data.values[props.group]) || {})
         loadError.value = !fields.value
     } catch (err) {

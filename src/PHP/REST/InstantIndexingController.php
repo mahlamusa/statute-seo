@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\IndexNowService;
+use StatuteSeo\Services\SiteWideAccess;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -10,6 +11,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * REST endpoints for Instant Indexing (IndexNow).
+ *
+ * @since 1.0.0
  */
 class InstantIndexingController {
 
@@ -29,6 +32,10 @@ class InstantIndexingController {
 
     /**
      * Register all instant indexing routes.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(
@@ -37,7 +44,7 @@ class InstantIndexingController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'submit_urls' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
                 'args'                => array(
                     'urls' => array(
                         'required'          => true,
@@ -82,7 +89,7 @@ class InstantIndexingController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'clear_history' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
             )
         );
 
@@ -92,7 +99,7 @@ class InstantIndexingController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'regenerate_key' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_write_permission' ),
             )
         );
 
@@ -204,11 +211,24 @@ class InstantIndexingController {
     }
 
     /**
-     * Permission check: manage_options required.
+     * Permission check for the read routes: the Settings capability or manage_options.
      *
-     * @return bool
+     * @since 1.0.0
+     *
+     * @return bool True when the current user may read the submission history and key status.
      */
     public function check_permission(): bool {
         return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission check for submitting URLs, clearing the history and regenerating the key: manage_options.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the current user can manage options.
+     */
+    public function check_write_permission(): bool {
+        return SiteWideAccess::can_manage();
     }
 }

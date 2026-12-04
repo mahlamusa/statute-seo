@@ -59,7 +59,7 @@
                 />
             </Field>
 
-            <p v-if="!canEdit" class="dim og-defaults__note">{{ __( 'Only users who can manage Statute SEO settings can change these settings.', 'statute-seo' ) }}</p>
+            <p v-if="!canEdit" class="dim og-defaults__note">{{ __( 'Only site administrators can change these settings.', 'statute-seo' ) }}</p>
             <p v-if="saveError" class="og-defaults__error" role="alert">{{ saveError }}</p>
 
             <button v-if="canEdit" type="button" class="btn btn--primary btn--sm" :disabled="saving" @click="save">

@@ -78,6 +78,7 @@
                                 :lead="__( 'The house style of AI images. The image tools and the article wizard start from the default style, and every image follows the style notes and brand colours unless its description says otherwise.', 'statute-seo' )"
                             />
                             <AiSettings
+                                v-if="canManageSiteWide"
                                 group="hub"
                                 :title="__( 'Hub sync', 'statute-seo' )"
                                 :lead="__( 'The daily summary this site sends to the Statute SEO Hub while it is connected. It never includes content.', 'statute-seo' )"
@@ -162,6 +163,8 @@ const cloud = useCloudContext()
 
 // Overview (connection, credits, prices and AI settings) needs the Statute SEO settings permission.
 const canManageAi = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAi)
+// The Hub sync switch sends site stats off the site, so only administrators may change it.
+const canManageSiteWide = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageSiteWide)
 const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
 // Users without the Overview who may run the AI actions get the AI tools in a Tools tab.
 const canOptimize = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canOptimize)

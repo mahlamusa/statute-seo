@@ -362,6 +362,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_skips_unknown_groups_with_warning(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -391,6 +394,131 @@ class ImportExportControllerTest extends TestCase {
     }
 
     /**
+     * Build an import request for the redirections, modules, optimization and AI settings groups.
+     *
+     * @since 1.0.0
+     *
+     * @return \Mockery\MockInterface
+     */
+    private function make_site_wide_import_request(): \Mockery\MockInterface {
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'redirections' => array( 'enabled' => false ),
+                    'modules'      => array( 'enabled' => array( 'sitemap' ) ),
+                    'optimization' => array( 'post_types' => array( 'post' ) ),
+                    'content_ai'   => array( 'creativity' => 'conservative' ),
+                ),
+            )
+        );
+        return $request;
+    }
+
+    /**
+     * Users without manage_options import only the AI page groups and get a warning for every other group.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_skips_site_wide_groups_without_manage_options(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) {
+                return 'statute_seo_settings' === $cap;
+            }
+        );
+
+        $data = ( new ImportExportController() )->import( $this->make_site_wide_import_request() )->get_data();
+
+        $this->assertTrue( $data['success'] );
+        $this->assertSame( array( 'content_ai' ), $data['imported_groups'] );
+        $this->assertContains( 'Skipped redirections: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped modules: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped optimization: only administrators can change it.', $data['warnings'] );
+    }
+
+    /**
+     * Users without manage_options import the AI settings without the fields that have site-wide effects.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_skips_admin_only_ai_fields_without_manage_options(): void {
+        Functions\when( 'get_option' )->justReturn( array() );
+        $stored = null;
+        Functions\when( 'update_option' )->alias(
+            static function ( $option, $value ) use ( &$stored ) {
+                $stored = $value;
+                return true;
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) {
+                return 'statute_seo_settings' === $cap;
+            }
+        );
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'content_ai' => array(
+                        'creativity'               => 'conservative',
+                        'generate_meta_on_publish' => true,
+                        'history_retention'        => '7',
+                        'suggestion_count'         => 10,
+                    ),
+                ),
+            )
+        );
+
+        $data = ( new ImportExportController() )->import( $request )->get_data();
+
+        $this->assertTrue( $data['success'] );
+        $this->assertSame( array( 'content_ai' ), $data['imported_groups'] );
+        $this->assertContains( 'Skipped content_ai.generate_meta_on_publish: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped content_ai.history_retention: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped content_ai.suggestion_count: only administrators can change it.', $data['warnings'] );
+        $this->assertSame( 'conservative', $stored['content_ai']['creativity'] );
+        $this->assertArrayNotHasKey( 'generate_meta_on_publish', $stored['content_ai'] );
+        $this->assertArrayNotHasKey( 'history_retention', $stored['content_ai'] );
+        $this->assertArrayNotHasKey( 'suggestion_count', $stored['content_ai'] );
+    }
+
+    /**
+     * Users with manage_options import every group.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_writes_site_wide_groups_with_manage_options(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'current_user_can' )->justReturn( true );
+
+        $data = ( new ImportExportController() )->import( $this->make_site_wide_import_request() )->get_data();
+
+        $this->assertTrue( $data['success'] );
+        $this->assertEqualsCanonicalizing( array( 'redirections', 'modules', 'optimization', 'content_ai' ), $data['imported_groups'] );
+    }
+
+    /**
      * Import rejects scientific notation for integer field.
      *
      * @since 1.0.0
@@ -398,6 +526,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_rejects_scientific_notation_for_integer_field(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -434,6 +565,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_skips_fields_with_wrong_type(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -472,6 +606,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_passes_through_dynamic_non_schema_fields(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }
@@ -544,6 +681,9 @@ class ImportExportControllerTest extends TestCase {
      * @return void
      */
     public function test_import_returns_400_when_no_compatible_groups(): void {
+        // An admin, who may import every settings group.
+        Functions\when( 'current_user_can' )->justReturn( true );
+
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
         }

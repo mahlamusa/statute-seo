@@ -3,6 +3,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\IndexNowService;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Services\SiteWideAccess;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -36,7 +37,7 @@ class ModulesController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'toggle_module' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_toggle_permission' ),
                 'args'                => array(
                     'module'  => array(
                         'type'              => 'string',
@@ -104,12 +105,31 @@ class ModulesController {
     }
 
     /**
-     * Permission callback; requires manage_options.
+     * Permission callback for listing modules: Settings or manage_options.
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object.
-     * @return bool
+     *
+     * @return bool True when the current user may see the modules.
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission callback for switching a module on or off: manage_options.
+     *
+     * Switching off the Redirections or 404 Monitor module stops their
+     * redirects, and the Modules page is for administrators only.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request Request object (unused).
+     *
+     * @return bool True when the current user may switch modules.
+     */
+    public function check_toggle_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return SiteWideAccess::can_manage();
     }
 }

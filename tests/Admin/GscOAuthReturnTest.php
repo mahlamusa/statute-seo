@@ -293,6 +293,33 @@ class GscOAuthReturnTest extends TestCase {
     }
 
     /**
+     * A user with every Statute SEO capability but not manage_options cannot finish connecting.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_return_for_settings_user_without_manage_options_is_ignored(): void {
+        $this->stub_return_request(
+            array(
+                GscOAuthReturn::STATUS_ARG => 'ok',
+                GscOAuthReturn::NONCE_ARG  => 'good-nonce',
+            )
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) {
+                return 'manage_options' !== $cap;
+            }
+        );
+        $service = Mockery::mock( GscService::class );
+        $service->shouldNotReceive( 'handle_oauth_return' );
+
+        $this->assertNull( $this->handler( $service )->handle_request() );
+
+        $_GET = array();
+    }
+
+    /**
      * The return URL sent to Statute Cloud carries a nonce for the connect action.
      *
      * @since 1.0.0

@@ -4,6 +4,7 @@ namespace StatuteSeo\REST;
 use ActionScheduler_Logger;
 use ActionScheduler_Store;
 use Exception;
+use StatuteSeo\Services\SiteWideAccess;
 use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -13,6 +14,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * REST endpoint for Statute SEO scheduled actions (Action Scheduler jobs).
+ *
+ * @since 1.0.0
  */
 class ScheduledActionsController {
 
@@ -37,9 +40,26 @@ class ScheduledActionsController {
     );
 
     /**
+     * Hooks whose actions only users who can make site-wide changes may run.
+     *
+     * A migration action re-imports redirects, settings, role capabilities
+     * and robots.txt from its stored args, so running it needs the same
+     * permission as starting a migration. Cancelling or deleting it does not.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string>
+     */
+    private const SITE_WIDE_HOOKS = array(
+        'statute_seo_migrate_plugin',
+    );
+
+    /**
      * Register routes.
      *
      * @since 1.0.0
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(
@@ -117,7 +137,8 @@ class ScheduledActionsController {
      * offset, which the page shows in the browser's time zone. Actions that
      * already ran or were cancelled have no next run and carry their last
      * Action Scheduler log message, such as action complete or the error a
-     * failed action logged, as their last result.
+     * failed action logged, as their last result. Each action says whether
+     * the current user may run it, so the page hides Run where it would fail.
      *
      * @since 1.0.0
      *
@@ -156,6 +177,7 @@ class ScheduledActionsController {
                     'next_run'    => $next_run,
                     'last_result' => '',
                     'args'        => $action->get_args(),
+                    'can_run'     => $this->can_run( $hook ),
                 );
             }
         }
@@ -193,6 +215,19 @@ class ScheduledActionsController {
         $last    = $entries ? end( $entries ) : null;
 
         return $last ? (string) $last->get_message() : '';
+    }
+
+    /**
+     * Whether the current user may run actions of a hook.
+     *
+     * @since 1.0.0
+     *
+     * @param string $hook Action Scheduler hook.
+     *
+     * @return bool False for a site-wide hook when the user cannot make site-wide changes.
+     */
+    private function can_run( string $hook ): bool {
+        return ! in_array( $hook, self::SITE_WIDE_HOOKS, true ) || SiteWideAccess::can_manage();
     }
 
     /**
@@ -351,7 +386,8 @@ class ScheduledActionsController {
      *
      * Centralises Action Scheduler availability check, row fetch, and the
      * try/catch around the underlying operation so the single-action endpoints
-     * and the bulk loop share one implementation.
+     * and the bulk loop share one implementation. Running an action of a
+     * site-wide hook without manage_options fails with a 403.
      *
      * @since 1.0.0
      *
@@ -385,6 +421,14 @@ class ScheduledActionsController {
                 'success' => false,
                 'status'  => 403,
                 'error'   => __( 'This action does not belong to Statute SEO.', 'statute-seo' ),
+            );
+        }
+
+        if ( 'run' === $operation && ! $this->can_run( $action->get_hook() ) ) {
+            return array(
+                'success' => false,
+                'status'  => 403,
+                'error'   => __( 'Sorry, you are not allowed to run this action.', 'statute-seo' ),
             );
         }
 
@@ -423,10 +467,16 @@ class ScheduledActionsController {
     }
 
     /**
-     * Permission callback; requires manage_options.
+     * Permission callback: Status & Tools or manage_options.
+     *
+     * Running a migration action also needs manage_options; that is checked
+     * per action, because only the action says which hook it runs.
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object.
-     * @return bool
+     *
+     * @return bool True when the current user may manage Statute SEO scheduled actions.
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
         return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );

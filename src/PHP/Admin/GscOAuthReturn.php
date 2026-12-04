@@ -10,6 +10,7 @@ namespace StatuteSeo\Admin;
 
 use Closure;
 use StatuteSeo\Services\GscService;
+use StatuteSeo\Services\SiteWideAccess;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -161,8 +162,9 @@ final class GscOAuthReturn {
     /**
      * Check a return from Google and work out where to send the browser.
      *
-     * Only a user who can manage the settings, coming back with the nonce made
-     * when they started connecting, gets the session exchanged.
+     * Only a user with manage_options, the capability the connect route
+     * needs, coming back with the nonce made when they started connecting,
+     * gets the session exchanged.
      *
      * @since 1.0.0
      *
@@ -172,7 +174,7 @@ final class GscOAuthReturn {
         if ( ! isset( $_GET[ self::STATUS_ARG ] ) ) {
             return null;
         }
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'statute_seo_settings' ) ) {
+        if ( ! SiteWideAccess::can_manage() ) {
             return null;
         }
 
