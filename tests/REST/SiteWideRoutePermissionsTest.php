@@ -75,7 +75,7 @@ class SiteWideRoutePermissionsTest extends TestCase {
      * @return array<string, array{0: string, 1: string, 2: array<string, mixed>, 3: array<string, bool>}>
      */
     public static function routes(): array {
-        $admin_only = array(
+        $admin_only   = array(
             'editor'   => false,
             'settings' => false,
             'admin'    => true,
@@ -126,7 +126,9 @@ class SiteWideRoutePermissionsTest extends TestCase {
             'settings save other group'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'titles' => array( 'title_separator' => '|' ) ) ), $admin_only ),
             'settings save ai group'     => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'content_ai' => array( 'creativity' => 'balanced' ) ) ), $settings_cap ),
             'settings save image style'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'ai_images' => array( 'style_notes' => '' ) ) ), $settings_cap ),
-            'settings save hub sync'     => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'hub' => array( 'daily_stats' => true ) ) ), $settings_cap ),
+            'settings save hub sync'     => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'hub' => array( 'send_daily_stats' => true ) ) ), $admin_only ),
+            'settings save wrong case'   => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'Content_AI' => array( 'creativity' => 'balanced' ) ) ), $admin_only ),
+            'settings save not an array' => array( SettingsController::class, 'POST /settings', array( 'settings' => 'content_ai' ), $admin_only ),
             'settings save ai and other' => array(
                 SettingsController::class,
                 'POST /settings',

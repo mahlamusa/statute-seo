@@ -30,15 +30,17 @@ final class SiteWideAccess {
     /**
      * Settings groups the Settings capability may write: the ones the AI page saves.
      *
-     * AI settings, the house style of AI images and the Hub sync switch.
-     * Every other group needs manage_options, including any group added
-     * later, so a new group is closed until it is listed here.
+     * AI settings and the house style of AI images. Every other group needs
+     * manage_options, including any group added later, so a new group is
+     * closed until it is listed here. The Hub sync switch on the AI page is
+     * left out: it turns on a daily send of site stats to the Hub, and
+     * connecting to Statute Cloud and syncing need manage_options too.
      *
      * @since 1.0.0
      *
      * @var array<int, string>
      */
-    const DELEGATED_SETTINGS_GROUPS = array( 'content_ai', 'ai_images', 'hub' );
+    const DELEGATED_SETTINGS_GROUPS = array( 'content_ai', 'ai_images' );
 
     /**
      * Whether the current user may manage redirects, run migrations and save robots.txt.
