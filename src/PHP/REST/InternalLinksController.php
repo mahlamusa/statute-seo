@@ -15,6 +15,7 @@ use StatuteSeo\InternalLinks\InternalLinkRemover;
 use StatuteSeo\InternalLinks\InternalLinksService;
 use StatuteSeo\Optimize\SitePostsProvider;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\PostAccess;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -153,8 +154,7 @@ final class InternalLinksController {
      * @return bool True when allowed.
      */
     public function check_permission( WP_REST_Request $request ): bool {
-        $post_id = (int) $request->get_param( 'post_id' );
-        return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+        return PostAccess::can_edit( (int) $request->get_param( 'post_id' ) );
     }
 
     /**

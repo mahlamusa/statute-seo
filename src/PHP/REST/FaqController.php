@@ -13,6 +13,7 @@ use StatuteSeo\Cloud\Faq\FaqRequestBuilder;
 use StatuteSeo\Cloud\Faq\FaqService;
 use StatuteSeo\Cloud\Faq\FaqStatus;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\PostAccess;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -95,8 +96,7 @@ class FaqController {
      * @return bool True when the user may use the FAQ generator on the post.
      */
     public function check_permission( WP_REST_Request $request ): bool {
-        $post_id = (int) $request->get_param( 'post_id' );
-        return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+        return PostAccess::can_edit( (int) $request->get_param( 'post_id' ) );
     }
 
     /**
