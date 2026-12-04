@@ -172,7 +172,7 @@ class Monitor404Service {
      * @param string $redirect_to   Sanitized target URL.
      * @param int    $redirect_type 301 or 302; anything else is saved as 301.
      *
-     * @return bool False when the database refused the write.
+     * @return bool False when the target is too long or the database refused the write.
      */
     public function redirect( int $id, string $redirect_to, int $redirect_type ): bool {
         if ( null !== self::target_error( $redirect_to ) || ! self::mark_redirected( $id, $redirect_to, self::redirect_type( $redirect_type ) ) ) {
