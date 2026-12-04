@@ -16,6 +16,8 @@ use StatuteSeo\Abilities\Log\AbilityLogPruneJob;
 use StatuteSeo\Abilities\Log\AbilityLogRepository;
 use StatuteSeo\Abilities\Support\CloudRequirement;
 use StatuteSeo\Abilities\Support\CreditGuard;
+use StatuteSeo\Abilities\Support\JobPrivacyEraser;
+use StatuteSeo\Abilities\Support\JobPrivacyExporter;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Cloud\CloudContext;
 use StatuteSeo\Jobs\JobDispatcher;
@@ -36,9 +38,10 @@ defined( 'ABSPATH' ) || exit;
  * Statute SEO ability is registered.
  *
  * The agent log stays either way: its REST route and the Logs > AI agent
- * tab, its personal data exporter and eraser, and the daily prune of old
- * rows and expired jobs. Runs already logged must stay visible, exportable
- * and erasable, and the 90-day retention must hold for them.
+ * tab, the personal data exporters and erasers of the log and of the jobs,
+ * and the daily prune of old rows and expired jobs. Runs already logged must
+ * stay visible, exportable and erasable, and the 90-day retention must hold
+ * for them.
  *
  * @since 1.0.0
  */
@@ -109,6 +112,8 @@ class AbilitiesModule {
     public function register_hooks(): void {
         add_filter( 'wp_privacy_personal_data_exporters', array( new AbilityLogPrivacyExporter( $this->log ), 'register' ) );
         add_filter( 'wp_privacy_personal_data_erasers', array( new AbilityLogPrivacyEraser( $this->log ), 'register' ) );
+        add_filter( 'wp_privacy_personal_data_exporters', array( new JobPrivacyExporter( $this->jobs ), 'register' ) );
+        add_filter( 'wp_privacy_personal_data_erasers', array( new JobPrivacyEraser( $this->jobs ), 'register' ) );
         add_action( 'rest_api_init', array( new AbilityLogController( $this->log, new AbilityLogPresenter() ), 'register_routes' ) );
 
         $prune = new AbilityLogPruneJob( $this->log, $this->jobs );

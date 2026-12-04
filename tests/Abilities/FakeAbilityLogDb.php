@@ -182,7 +182,7 @@ class FakeAbilityLogDb {
                 )
             );
 
-            return array_slice( $names, 0, (int) $args[1] );
+            return isset( $args[1] ) ? array_slice( $names, 0, (int) $args[1] ) : $names;
         }
 
         $column = false !== strpos( $sql, 'DISTINCT user_id' ) ? 'user_id' : 'ability';

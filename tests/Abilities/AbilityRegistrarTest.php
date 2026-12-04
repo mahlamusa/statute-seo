@@ -359,8 +359,8 @@ class AbilityRegistrarTest extends AbilitiesTestCase {
         Actions\expectAdded( 'wp_abilities_api_init' )->once();
         Actions\expectAdded( 'rest_api_init' )->once();
         Actions\expectAdded( 'statute_seo_ability_log_prune' )->once();
-        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->once();
-        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->once();
+        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->twice();
+        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->twice();
 
         ( new AbilitiesModule() )->register_hooks();
     }
@@ -377,8 +377,8 @@ class AbilityRegistrarTest extends AbilitiesTestCase {
         Actions\expectAdded( 'wp_abilities_api_init' )->never();
         Actions\expectAdded( 'rest_api_init' )->once();
         Actions\expectAdded( 'statute_seo_ability_log_prune' )->once();
-        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->once();
-        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->once();
+        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->twice();
+        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->twice();
 
         $this->assertFalse( ModuleRegistry::is_enabled( AbilitiesModule::SLUG ) );
         ( new AbilitiesModule() )->register_hooks();

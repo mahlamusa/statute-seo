@@ -42,7 +42,9 @@ defined( 'ABSPATH' ) || exit;
  * after it starts: reads ignore it from then on and the daily agent log
  * prune deletes it. The ability runner stores the input of the run that
  * started the job with {@see self::remember_input()}; the status of a job
- * without it is not found.
+ * without it is not found. That input holds what the user typed, such as
+ * seed keywords, so the WordPress personal data exporter and eraser export
+ * and delete a user's jobs, expired or not.
  *
  * Only the user who started a job, or a user with `manage_options`, can
  * read it, and only while the permission check of the ability that started
@@ -249,19 +251,88 @@ class JobRegistry {
      * @return int Jobs deleted.
      */
     public function prune_expired( int $limit ): int {
-        global $wpdb;
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Job options are found by their prefix; the prune runs once a day.
-        $names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC LIMIT %d", $wpdb->esc_like( self::OPTION_PREFIX ) . '%', $limit ) );
-
         $deleted = 0;
-        foreach ( is_array( $names ) ? $names : array() as $name ) {
-            $job_id = substr( (string) $name, strlen( self::OPTION_PREFIX ) );
-            if ( null === $this->find( $job_id ) && delete_option( (string) $name ) ) {
+        foreach ( $this->job_ids( $limit ) as $job_id ) {
+            if ( null === $this->find( $job_id ) && delete_option( self::OPTION_PREFIX . $job_id ) ) {
                 ++$deleted;
             }
         }
 
         return $deleted;
+    }
+
+    /**
+     * The stored records of a user's jobs, oldest first.
+     *
+     * Includes expired jobs the prune has not deleted yet, because they still
+     * hold the input the user started them with.
+     *
+     * @since 1.0.0
+     *
+     * @param int $user_id User ID.
+     *
+     * @return array<string, array<string, mixed>> Stored job records, by job ID.
+     */
+    public function stored_for_user( int $user_id ): array {
+        // The user ID is inside the serialized option value, so every job is read and matched here.
+        $jobs = array();
+        foreach ( $this->job_ids() as $job_id ) {
+            $stored = get_option( self::OPTION_PREFIX . $job_id );
+            if ( is_array( $stored ) && (int) ( $stored['user_id'] ?? 0 ) === $user_id ) {
+                $jobs[ $job_id ] = $stored;
+            }
+        }
+
+        return $jobs;
+    }
+
+    /**
+     * Delete up to a number of a user's jobs, oldest first, expired or not.
+     *
+     * @since 1.0.0
+     *
+     * @param int $user_id User ID.
+     * @param int $limit   Most jobs to delete.
+     *
+     * @return int Jobs deleted.
+     */
+    public function delete_for_user( int $user_id, int $limit ): int {
+        $deleted = 0;
+        foreach ( array_slice( array_keys( $this->stored_for_user( $user_id ) ), 0, $limit ) as $job_id ) {
+            if ( delete_option( self::OPTION_PREFIX . $job_id ) ) {
+                ++$deleted;
+            }
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * The IDs of the stored jobs, oldest first, expired ones included.
+     *
+     * @since 1.0.0
+     *
+     * @param int|null $limit Most IDs to return, or null for all.
+     *
+     * @return string[] Job IDs.
+     */
+    private function job_ids( ?int $limit = null ): array {
+        global $wpdb;
+
+        $sql  = "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC";
+        $args = array( $wpdb->esc_like( self::OPTION_PREFIX ) . '%' );
+        if ( null !== $limit ) {
+            $sql   .= ' LIMIT %d';
+            $args[] = $limit;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Job options are found by their prefix, only by the daily prune and privacy requests.
+        $names = $wpdb->get_col( $wpdb->prepare( $sql, $args ) );
+
+        return array_map(
+            static function ( $name ): string {
+                return substr( (string) $name, strlen( self::OPTION_PREFIX ) );
+            },
+            is_array( $names ) ? $names : array()
+        );
     }
 }
