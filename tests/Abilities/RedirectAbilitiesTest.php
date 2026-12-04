@@ -149,7 +149,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
      * @return AbilityRunner Runner.
      */
     private function runner(): AbilityRunner {
-        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository() );
+        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository(), new JobRegistry() );
     }
 
     /**

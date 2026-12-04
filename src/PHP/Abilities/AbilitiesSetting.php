@@ -17,8 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * Access module card, and the site ceiling the credit guard reads.
  *
  * The group has no Settings sub-nav entry. It controls credit spending, so
- * the settings ability refuses to change it: only a person in the admin
- * screens can.
+ * no ability changes it: only a person in the admin screens can.
  *
  * @since 1.0.0
  */
@@ -63,8 +62,8 @@ class AbilitiesSetting {
     /**
      * The most credits any one ability call may spend.
      *
-     * A stored value outside 0 to {@see self::MAX_CEILING} is clamped. 0 stops
-     * agents from spending credits at all.
+     * The value is clamped to 0 to {@see self::MAX_CEILING} on save and
+     * again here. 0 stops agents from spending credits at all.
      *
      * @since 1.0.0
      *

@@ -63,6 +63,20 @@ class SiteAuditRuns {
     }
 
     /**
+     * Whether a site audit can start or is already running.
+     *
+     * Changes nothing, so a guard can refuse a site with nothing to audit
+     * before the run.
+     *
+     * @since 1.0.0
+     *
+     * @return bool False when no audit is running and there is no published post to audit.
+     */
+    public function can_start(): bool {
+        return 'running' === $this->engine->get_status()['state'] || $this->engine->count_posts_to_audit() > 0;
+    }
+
+    /**
      * Start a site audit, or find the one already running.
      *
      * Only queues the work: the batches run in the background.

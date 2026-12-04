@@ -182,7 +182,7 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
      * @return AbilityRunner Runner.
      */
     private function runner(): AbilityRunner {
-        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $this->account ) ) ), new AbilityLogRepository() );
+        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $this->account ) ) ), new AbilityLogRepository(), new JobRegistry() );
     }
 
     /**
@@ -631,6 +631,7 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
                 return AbilityOutcome::of( array( 'job_id' => $job_id ) )->with_job_id( $job_id );
             }
         );
+        $this->caps = array( 'read', 'statute_seo_optimizer' );
         $this->research->shouldReceive( 'keyword_research_status' )->once()->with( Mockery::on( static fn ( $job ) => '50:cloud-1' === $job['ref'] && 3 === $job['user_id'] ) )->andReturn(
             array(
                 'status' => 'complete',
@@ -650,5 +651,10 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( UserResearchService::KEYWORD_RESEARCH, $status['type'] );
         $this->assertSame( array( array( 'term' => 'divorce lawyer' ) ), $status['result']['keywords'] );
         $this->assertMatchesSchema( $status, $registered['statute-seo/get-job-status']['output_schema'] );
+
+        // Without the starting ability's capability, the job and its result are gone.
+        $this->caps = array( 'read' );
+        $revoked    = ( $registered['statute-seo/get-job-status']['execute_callback'] )( array( 'job_id' => $started['job_id'] ) );
+        $this->assertSame( 'job_not_found', $revoked->get_error_code() );
     }
 }

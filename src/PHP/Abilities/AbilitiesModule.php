@@ -160,7 +160,7 @@ class AbilitiesModule {
         if ( null === $this->registrar ) {
             $this->registrar = new AbilityRegistrar(
                 ProviderDirectory::plugin()->providers(),
-                new AbilityRunner( new CreditGuard( new CloudRequirement( CloudContext::create() ) ), $this->log ),
+                new AbilityRunner( new CreditGuard( new CloudRequirement( CloudContext::create() ) ), $this->log, $this->jobs ),
                 $this->jobs
             );
         }

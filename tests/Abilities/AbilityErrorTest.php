@@ -24,7 +24,7 @@ class AbilityErrorTest extends AbilitiesTestCase {
      * @return void
      */
     public function test_every_spec_code_has_a_message_and_status(): void {
-        $codes = array( 'not_connected', 'pricing_unavailable', 'credit_budget_exceeded', 'credit_ceiling_exceeded', 'insufficient_credits', 'plan_required', 'confirmation_required', 'forbidden_setting', 'module_inactive', 'job_not_found', 'job_running', 'not_found', 'invalid_input' );
+        $codes = array( 'not_connected', 'pricing_unavailable', 'credit_budget_exceeded', 'credit_ceiling_exceeded', 'insufficient_credits', 'plan_required', 'confirmation_required', 'forbidden_setting', 'module_inactive', 'job_not_found', 'job_running', 'not_found', 'invalid_input', 'exception' );
 
         $this->assertSame( $codes, AbilityError::codes() );
         foreach ( $codes as $code ) {

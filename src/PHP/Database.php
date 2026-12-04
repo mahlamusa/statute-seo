@@ -13,10 +13,12 @@ class Database {
     /**
      * Current database schema version.
      *
-     * Bump it whenever a create_*_table() helper changes so existing installs
-     * run install() again through maybe_upgrade(). tables_exist() confirms
-     * only that the tables exist, so a bump that only adds columns or indexes
-     * needs its own completion check in install().
+     * From the first tagged release on, bump it whenever a create_*_table()
+     * helper changes so existing installs run install() again through
+     * maybe_upgrade(). tables_exist() confirms only that the tables exist, so
+     * a bump that only adds columns or indexes needs its own completion check
+     * in install(). Until that release it stays 1.0 and table changes reach a
+     * site only when the plugin is activated again.
      *
      * @since 1.0.0
      */

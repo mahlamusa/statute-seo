@@ -16,6 +16,7 @@ use StatuteSeo\Abilities\Log\AbilityLogRepository;
 use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\CloudRequirement;
 use StatuteSeo\Abilities\Support\CreditGuard;
+use StatuteSeo\Abilities\Support\JobRegistry;
 use RuntimeException;
 use WP_Error;
 
@@ -44,7 +45,7 @@ class AbilityRunnerTest extends AbilitiesTestCase {
      * @return AbilityRunner Runner.
      */
     private function runner( ?array $account = null ): AbilityRunner {
-        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $account ?? $this->account() ) ) ), new AbilityLogRepository() );
+        return new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( $account ?? $this->account() ) ) ), new AbilityLogRepository(), new JobRegistry() );
     }
 
     /**
@@ -545,7 +546,8 @@ class AbilityRunnerTest extends AbilitiesTestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'exception', $result->get_error_code() );
-        $this->assertSame( 'Boom.', $result->get_error_message() );
+        $this->assertStringNotContainsString( 'Boom.', $result->get_error_message() );
+        $this->assertSame( 500, $result->get_error_data()['status'] );
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
         $this->assertSame( 'exception', $this->db->rows[1]['error_code'] );
     }
@@ -605,6 +607,7 @@ class AbilityRunnerTest extends AbilitiesTestCase {
 
         $denied = $this->runner()->permit( $definition, array() );
         $this->assertInstanceOf( WP_Error::class, $denied );
-        $this->assertSame( 'Guard boom.', $denied->get_error_message() );
+        $this->assertSame( 'exception', $denied->get_error_code() );
+        $this->assertStringNotContainsString( 'Guard boom.', $denied->get_error_message() );
     }
 }

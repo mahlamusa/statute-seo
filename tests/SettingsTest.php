@@ -4,6 +4,7 @@ namespace StatuteSeo\Tests;
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use StatuteSeo\Abilities\AbilitiesSetting;
 use StatuteSeo\Settings;
 
 /**
@@ -102,6 +103,41 @@ class SettingsTest extends TestCase {
         );
         $this->assertSame( 42, Settings::sanitize_field( 'test', '42', $field ) );
         $this->assertSame( 0, Settings::sanitize_field( 'test', 'abc', $field ) );
+    }
+
+    /**
+     * Integer fields with a min and max are clamped on save, as the agent credit ceiling is on read.
+     *
+     * @return void
+     */
+    public function test_sanitize_field_integer_is_clamped_to_min_and_max(): void {
+        $field = AbilitiesSetting::schema()['fields'][ AbilitiesSetting::MAX_CREDITS_PER_CALL ];
+
+        $this->assertSame( 0, Settings::sanitize_field( 'test', '-5', $field ) );
+        $this->assertSame( AbilitiesSetting::MAX_CEILING, Settings::sanitize_field( 'test', '999999999', $field ) );
+        $this->assertSame( 75, Settings::sanitize_field( 'test', '75', $field ) );
+        $this->assertSame(
+            3,
+            Settings::sanitize_field(
+                'test',
+                '1',
+                array(
+                    'type' => 'integer',
+                    'min'  => 3,
+                )
+            )
+        );
+        $this->assertSame(
+            9,
+            Settings::sanitize_field(
+                'test',
+                '20',
+                array(
+                    'type' => 'integer',
+                    'max'  => 9,
+                )
+            )
+        );
     }
 
     /**

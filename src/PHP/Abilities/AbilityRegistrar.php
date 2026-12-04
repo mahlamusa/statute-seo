@@ -18,8 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * Abilities API, in the `statute-seo` category.
  *
  * How to add abilities (the post SEO, site health and audits, redirects and
- * indexing, settings, AI fixes with credit budgets and search data
- * features each do this):
+ * 404s, search data, research and Statute Cloud AI features each do this):
  *
  * 1. Add a class to `src/PHP/Abilities/Definitions/` that implements
  *    {@see AbilityProvider} and has a constructor without required
@@ -41,7 +40,8 @@ defined( 'ABSPATH' ) || exit;
  *    Statute SEO Pro add `statute-seo-pro/*` definitions to the same
  *    category, or remove ones;
  * 4. hands the job types of the remaining definitions to the
- *    {@see JobRegistry};
+ *    {@see JobRegistry}, each with the permission check of the ability that
+ *    starts it;
  * 5. registers each with `wp_register_ability()`: label, description,
  *    category, schemas, the permission and execute callbacks through
  *    {@see AbilityRunner}, and `meta` with the annotations,
@@ -127,7 +127,7 @@ class AbilityRegistrar {
             self::CATEGORY,
             array(
                 'label'       => __( 'Statute SEO', 'statute-seo' ),
-                'description' => __( 'Read and improve the SEO of this WordPress site: post SEO, site health, redirects, indexing, settings and Statute Cloud AI tools.', 'statute-seo' ),
+                'description' => __( 'Read and improve the SEO of this WordPress site: post SEO, site health and audits, redirects and 404s, search data, research and Statute Cloud AI tools.', 'statute-seo' ),
             )
         );
     }
@@ -140,12 +140,18 @@ class AbilityRegistrar {
      * @return void
      */
     public function register(): void {
+        $runner = $this->runner;
         foreach ( $this->definitions() as $definition ) {
             foreach ( $definition->job_resolvers() as $type => $resolver ) {
-                $this->jobs->add_resolver( $type, $resolver );
+                $this->jobs->add_resolver(
+                    $type,
+                    $resolver,
+                    static function ( array $input ) use ( $runner, $definition ): bool {
+                        return true === $runner->permit( $definition, $input );
+                    }
+                );
             }
 
-            $runner = $this->runner;
             wp_register_ability(
                 $definition->name(),
                 array(

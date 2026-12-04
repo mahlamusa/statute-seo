@@ -2416,7 +2416,8 @@ class Settings {
      *
      * Textarea fields keep their line breaks and html fields keep the markup
      * allowed in post content; other text fields are single-line plain text,
-     * cut to `max_length` characters when the field sets one.
+     * cut to `max_length` characters when the field sets one. Integer fields
+     * are clamped to the field's `min` and `max` when it sets them.
      * Post type lists keep only registered post types, in a fixed order, so on
      * a site without Elementor a saved list matches the default and is not
      * stored, whatever order the types were ticked in.
@@ -2425,7 +2426,7 @@ class Settings {
      *
      * @param string $key   Field key.
      * @param mixed  $value Raw value from request.
-     * @param array  $field Schema field config (type, default, options, item_type, max_length).
+     * @param array  $field Schema field config (type, default, options, item_type, max_length, min, max).
      *
      * @return mixed Sanitized value.
      */
@@ -2436,7 +2437,8 @@ class Settings {
             case 'boolean':
                 return (bool) $value;
             case 'integer':
-                return (int) $value;
+                $number = isset( $field['min'] ) ? max( (int) $field['min'], (int) $value ) : (int) $value;
+                return isset( $field['max'] ) ? min( (int) $field['max'], $number ) : $number;
             case 'multiselect':
             case 'array':
                 if ( ! is_array( $value ) ) {

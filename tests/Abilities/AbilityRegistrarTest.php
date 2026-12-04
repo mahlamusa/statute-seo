@@ -12,6 +12,7 @@ use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Mockery;
+use RuntimeException;
 use StatuteSeo\Abilities\AbilitiesModule;
 use StatuteSeo\Abilities\AbilityDefinition;
 use StatuteSeo\Abilities\AbilityOutcome;
@@ -25,6 +26,7 @@ use StatuteSeo\Abilities\Support\CloudRequirement;
 use StatuteSeo\Abilities\Support\CreditGuard;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Services\ModuleRegistry;
+use WP_Error;
 
 /**
  * Covers the module gate, the `statute_seo_abilities` filter, the arguments
@@ -71,7 +73,7 @@ class AbilityRegistrarTest extends AbilitiesTestCase {
     private function registrar( array $providers, JobRegistry $jobs ): AbilityRegistrar {
         return new AbilityRegistrar(
             $providers,
-            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository() ),
+            new AbilityRunner( new CreditGuard( new CloudRequirement( $this->cloud( null ) ) ), new AbilityLogRepository(), new JobRegistry() ),
             $jobs
         );
     }
@@ -195,9 +197,127 @@ class AbilityRegistrarTest extends AbilitiesTestCase {
         $this->registrar( array( $this->provider(), new JobAbilities() ), $jobs )->register();
 
         $job_id = $jobs->create( 'free_job', '1', 3 );
+        $jobs->remember_input( $job_id, array() );
         $output = $this->registered['statute-seo/get-job-status']['execute_callback']( array( 'job_id' => $job_id ) );
 
         $this->assertSame( 'complete', $output['status'] );
+    }
+
+    /**
+     * Each job type reaches the registry with the permission check of the ability that starts it.
+     *
+     * @return void
+     */
+    public function test_job_types_carry_the_starting_permission(): void {
+        $this->enable_modules( array( 'ai-agent-access' ) );
+        $jobs     = new JobRegistry();
+        $provider = new class() implements AbilityProvider {
+            /**
+             * The abilities.
+             *
+             * @param JobRegistry $jobs Job registry.
+             *
+             * @return AbilityDefinition[] Definitions.
+             */
+            public function definitions( JobRegistry $jobs ): array {
+                unset( $jobs );
+
+                return array(
+                    ( new AbilityDefinition(
+                        'statute-seo/start-thing',
+                        'Start thing',
+                        'Starts a thing.',
+                        array(
+                            'type'       => 'object',
+                            'properties' => array( 'post_id' => array( 'type' => 'integer' ) ),
+                        ),
+                        array( 'type' => 'object' ),
+                        AbilityDefinition::WRITE,
+                        static function ( array $input ): bool {
+                            return current_user_can( 'edit_post_' . ( $input['post_id'] ?? 0 ) );
+                        },
+                        static function (): AbilityOutcome {
+                            return AbilityOutcome::of( array() );
+                        }
+                    ) )->with_job_type(
+                        'thing',
+                        static function (): array {
+                            return array( 'status' => 'complete' );
+                        }
+                    ),
+                );
+            }
+        };
+        $this->registrar( array( $provider, new JobAbilities() ), $jobs )->register();
+        $status = $this->registered['statute-seo/get-job-status']['execute_callback'];
+
+        $job_id = $jobs->create( 'thing', '1', 3 );
+        $jobs->remember_input( $job_id, array( 'post_id' => '7' ) );
+        $this->caps[] = 'edit_post_7';
+        $this->assertSame( 'complete', $status( array( 'job_id' => $job_id ) )['status'] );
+
+        $this->caps = array( 'read' );
+        $this->assertSame( 'job_not_found', $status( array( 'job_id' => $job_id ) )->get_error_code() );
+    }
+
+    /**
+     * A starting permission check that throws or answers an error hides the job.
+     *
+     * @return void
+     */
+    public function test_job_status_fails_closed_when_the_starting_permission_fails(): void {
+        $this->enable_modules( array( 'ai-agent-access' ) );
+        $jobs     = new JobRegistry();
+        $provider = new class() implements AbilityProvider {
+            /**
+             * The abilities.
+             *
+             * @param JobRegistry $jobs Job registry.
+             *
+             * @return AbilityDefinition[] Definitions.
+             */
+            public function definitions( JobRegistry $jobs ): array {
+                unset( $jobs );
+
+                $definitions = array();
+                foreach ( array(
+                    'throws' => static function (): bool {
+                        throw new RuntimeException( 'Permission boom.' );
+                    },
+                    'errors' => static function (): WP_Error {
+                        return new WP_Error( 'denied', 'Denied.' );
+                    },
+                ) as $type => $permission ) {
+                    $definitions[] = ( new AbilityDefinition(
+                        'statute-seo/start-' . $type,
+                        'Start',
+                        'Starts a thing.',
+                        array( 'type' => 'object' ),
+                        array( 'type' => 'object' ),
+                        AbilityDefinition::WRITE,
+                        $permission,
+                        static function (): AbilityOutcome {
+                            return AbilityOutcome::of( array() );
+                        }
+                    ) )->with_job_type(
+                        $type,
+                        static function (): array {
+                            return array( 'status' => 'complete' );
+                        }
+                    );
+                }
+
+                return $definitions;
+            }
+        };
+        $this->registrar( array( $provider, new JobAbilities() ), $jobs )->register();
+        $status = $this->registered['statute-seo/get-job-status']['execute_callback'];
+
+        foreach ( array( 'throws', 'errors' ) as $type ) {
+            $job_id = $jobs->create( $type, '1', 3 );
+            $jobs->remember_input( $job_id, array() );
+            $this->assertSame( 'job_not_found', $status( array( 'job_id' => $job_id ) )->get_error_code(), $type );
+        }
     }
 
     /**
