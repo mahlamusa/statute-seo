@@ -366,15 +366,51 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * Another Search Console error is answered as it is.
+     * Another Search Console error keeps only its Connect code, message and status.
      *
      * @return void
      */
-    public function test_other_search_console_error_passes_through(): void {
-        $error = new WP_Error( 'cloud_unreachable', 'Unreachable.', array( 'status' => 503 ) );
-        $this->gsc->shouldReceive( 'get_index_coverage' )->andReturn( $error );
+    public function test_other_search_console_error_is_trimmed(): void {
+        $this->gsc->shouldReceive( 'get_index_coverage' )->andReturn(
+            new WP_Error(
+                'api_error',
+                'Quota exceeded.',
+                array(
+                    'status'  => 429,
+                    'code'    => 'gsc_quota',
+                    'details' => 'internal',
+                )
+            )
+        );
 
-        $this->assertSame( $error, $this->call( 'get-index-coverage', array(), $this->ranked() ) );
+        $result = $this->call( 'get-index-coverage', array(), $this->ranked() );
+
+        $this->assertSame( 'gsc_quota', $result->get_error_code() );
+        $this->assertSame( 'Quota exceeded.', $result->get_error_message() );
+        $this->assertSame( array( 'status' => 429 ), $result->get_error_data() );
+    }
+
+    /**
+     * Connect's own Search Console not connected code also answers not_connected with the Search Console page.
+     *
+     * @return void
+     */
+    public function test_connect_search_console_not_connected_code(): void {
+        $this->gsc->shouldReceive( 'get_search_performance' )->andReturn(
+            new WP_Error(
+                'api_error',
+                'No Google connection.',
+                array(
+                    'status' => 400,
+                    'code'   => GscService::NOT_CONNECTED,
+                )
+            )
+        );
+
+        $result = $this->call( 'get-search-performance', array(), $this->ranked() );
+
+        $this->assertSame( 'not_connected', $result->get_error_code() );
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-search-console', $result->get_error_data()['connect_url'] );
     }
 
     /**
@@ -754,7 +790,13 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
         );
 
         $this->assertSame( 'keyword_limit_reached', $result->get_error_code(), $result->get_error_message() );
-        $this->assertSame( 10, $result->get_error_data()['limit'] );
+        $this->assertSame(
+            array(
+                'status' => 429,
+                'limit'  => 10,
+            ),
+            $result->get_error_data()
+        );
         $this->assertCount( 1, $this->db->rows );
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
         $this->assertSame( 'keyword_limit_reached', $this->db->rows[1]['error_code'] );

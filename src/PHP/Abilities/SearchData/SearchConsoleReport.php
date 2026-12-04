@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * Statute Cloud connect URL. Search Console must then be connected with a
  * property chosen for the site, else `not_connected` with the URL of the
  * Search Console page, where an administrator connects it. Other errors of
- * {@see GscService} are returned as they are. The payloads Statute Cloud
+ * {@see GscService} keep only their Connect code, message and status. The payloads Statute Cloud
  * sends are cast to the output schemas, so a field it leaves out comes back
  * as 0 or null.
  *
@@ -201,11 +201,16 @@ class SearchConsoleReport {
      *
      * @param WP_Error $error Error of the Search Console service.
      *
-     * @return WP_Error `not_connected` with the Search Console page as the connect URL when Search Console is not connected, otherwise the error.
+     * @return WP_Error `not_connected` with the Search Console page as the connect URL when Search Console is not connected,
+     *                  otherwise the Connect code, the message and the HTTP status, without the rest of the cloud answer.
      */
     private function error( WP_Error $error ): WP_Error {
-        if ( ! in_array( GscService::error_code( $error ), self::NOT_CONNECTED_CODES, true ) ) {
-            return $error;
+        $code = GscService::error_code( $error );
+        if ( ! in_array( $code, self::NOT_CONNECTED_CODES, true ) ) {
+            // Only the code, message and status reach the agent, as in the REST answer of the Search Console page.
+            $data = $error->get_error_data();
+
+            return new WP_Error( $code, $error->get_error_message(), array( 'status' => is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 500 ) );
         }
 
         return AbilityError::create(

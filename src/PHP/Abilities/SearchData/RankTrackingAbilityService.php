@@ -11,6 +11,7 @@ namespace StatuteSeo\Abilities\SearchData;
 use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\CloudRequirement;
+use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\RankingsClient;
 use StatuteSeo\Services\RankTracking\RankTrackingLocale;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
@@ -165,7 +166,7 @@ class RankTrackingAbilityService {
         $new      = RankTrackingService::new_keywords( $keywords );
         $tracked  = $this->tracking->add( $keywords, (int) ( $input['post_id'] ?? 0 ) );
         if ( is_wp_error( $tracked ) ) {
-            return $tracked;
+            return $this->add_error( $tracked );
         }
 
         return AbilityOutcome::of(
@@ -175,5 +176,39 @@ class RankTrackingAbilityService {
                 'count'    => count( RankTrackingStore::all() ),
             )
         )->with_object_ids( $new );
+    }
+
+    /**
+     * The error an agent gets for keywords that could not be added.
+     *
+     * Shaped like the REST answer of the rank tracking panel: the mapped code
+     * and message ({@see CloudErrorMapper}) with the HTTP status and, for
+     * `keyword_limit_reached`, the plan's limit and the keywords the account
+     * tracks, when Statute Cloud reports them. The rest of the cloud answer
+     * is dropped. A lost connection answers `not_connected`.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error of the rank tracking service.
+     *
+     * @return WP_Error The error for the agent.
+     */
+    private function add_error( WP_Error $error ): WP_Error {
+        $mapped = CloudErrorMapper::map( $error );
+        if ( CloudErrorMapper::NOT_CONNECTED === $mapped['code'] ) {
+            $context = $this->cloud->connected();
+
+            return is_wp_error( $context ) ? $context : AbilityError::create( 'not_connected', array( 'connect_url' => (string) ( $context['urls']['connect'] ?? '' ) ) );
+        }
+
+        $data = array( 'status' => $mapped['status'] );
+        $raw  = $error->get_error_data();
+        foreach ( array( 'limit', 'current_active' ) as $key ) {
+            if ( is_array( $raw ) && isset( $raw[ $key ] ) ) {
+                $data[ $key ] = (int) $raw[ $key ];
+            }
+        }
+
+        return new WP_Error( $mapped['code'], $mapped['message'], $data );
     }
 }

@@ -90,7 +90,7 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 | `get-search-performance` | Reads Search Console clicks, impressions, CTR and average position for the last 7, 28, 90 or 180 days, by search query, page or date, or as site totals. Needs Search Console connected on **Statute SEO > Search Console**. | Free |
 | `get-index-coverage` | Reads the Search Console index coverage sample: how many URLs are indexed, have errors, have warnings or are excluded, and the URLs with errors. Needs Search Console connected. | Free |
 | `get-rankings` | Lists the keywords you track with their Google position, the change and the daily history, as in the rank tracking panel. Needs the site connected to Statute Cloud. | Free |
-| `track-keywords` | Starts tracking up to 100 keywords, optionally for a post the user can edit, within the keyword limit of your Statute Cloud plan. Needs the site connected to Statute Cloud. | Nothing at once; the daily rank checks are charged each day. The cost checked against the budget is a 30-day estimate: the rank check price for each batch of new keywords times 30 days |
+| `track-keywords` | Starts tracking keywords (up to 100 entries a call), optionally for a post the user can edit, within the keyword limit of your Statute Cloud plan. Needs the site connected to Statute Cloud. | Nothing at once; the daily rank checks are charged each day. The cost checked against the budget is a 30-day estimate: the rank check price for each batch of new keywords times 30 days |
 
 Abilities that belong to a module are offered only while that module is on: `get-post-links` needs **Link Counter**, and `start-site-audit` and `get-site-audit` need **Site Auditor**.
 
