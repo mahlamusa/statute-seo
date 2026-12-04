@@ -21,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * A keyword on both lists keeps its post; its country and language come from
  * Statute Cloud. When Statute Cloud cannot be read, the local list is kept.
  * A keyword added locally while Statute Cloud was being read is kept too, so
- * a sync racing an add (the panel or the track keywords ability) does not
- * drop it; the next sync settles it. Run when the rank tracking panel loads
+ * a sync whose read of Statute Cloud predates an add (the panel or the track
+ * keywords ability) does not drop it; the next sync settles it. Run when the rank tracking panel loads
  * and by the get rankings ability.
  *
  * @since 1.0.0

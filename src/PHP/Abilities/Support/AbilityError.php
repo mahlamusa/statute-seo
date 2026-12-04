@@ -83,8 +83,7 @@ final class AbilityError {
      * @param array<string, mixed> $data    Data the code documents.
      * @param string               $message Translated message to use instead of the code's own, for a
      *                                      service the code's message does not name (Search Console
-     *                                      rather than Statute Cloud) or an ability that can say more
-     *                                      about its own ceiling refusal, or an empty string.
+     *                                      rather than Statute Cloud), or an empty string.
      *
      * @return WP_Error Error with the translated message, the data and its HTTP status.
      * @throws InvalidArgumentException When the code is not one of the ability error codes.
