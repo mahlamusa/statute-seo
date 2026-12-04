@@ -642,6 +642,58 @@ class RedirectionService {
     }
 
     /**
+     * Retrieve several redirect rows by ID in one query.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $ids Row IDs.
+     *
+     * @return array<int, array> Rows that exist, in ID order; missing IDs are left out.
+     */
+    public function get_many( array $ids ): array {
+        $ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+        if ( empty( $ids ) ) {
+            return array();
+        }
+
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return array();
+        }
+
+        $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; IN placeholders are generated from integer-cast IDs.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE id IN ({$placeholders}) ORDER BY id ASC", array_merge( array( $table ), $ids ) ), ARRAY_A );
+
+        return array_map( array( self::class, 'normalize_row' ), $rows );
+    }
+
+    /**
+     * Retrieve the redirect row with a source URL.
+     *
+     * @since 1.0.0
+     *
+     * @param string $source_url Source URL, as stored.
+     *
+     * @return array|null Row as an associative array, or null when there is none.
+     */
+    public function get_by_source( string $source_url ): ?array {
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return null;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE source_hash = %s', $table, sha1( $source_url ) ), ARRAY_A );
+
+        return is_array( $row ) ? self::normalize_row( $row ) : null;
+    }
+
+    /**
      * Perform a bulk action on multiple redirect rows.
      *
      * Valid actions: activate (set status=active), deactivate (set

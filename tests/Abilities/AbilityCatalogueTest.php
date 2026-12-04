@@ -66,7 +66,7 @@ class AbilityCatalogueTest extends AbilitiesTestCase {
      */
     public function test_input_objects_refuse_unknown_keys(): void {
         $definitions = $this->definitions();
-        $this->assertCount( 21, $definitions );
+        $this->assertCount( 27, $definitions );
 
         foreach ( $definitions as $name => $definition ) {
             foreach ( self::objects( $definition->input_schema(), $name ) as $path => $object ) {

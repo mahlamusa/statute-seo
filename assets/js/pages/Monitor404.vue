@@ -635,27 +635,43 @@ const savingSettings = ref(false)
 
 function loadSettings() {
   const allSettings = config.settings || {}
-  const monitor = allSettings['404_monitor'] || {}
+  applySettings(allSettings['404_monitor'] || {})
+}
+
+function applySettings(monitor) {
   settings.mode = monitor.mode || 'simple'
   settings.ignore_query_params = monitor.ignore_query_params !== false
-  settings.exclude_patterns = monitor.exclude_patterns || '/wp-admin/\n/wp-includes/\n/favicon.ico'
-  settings.log_limit = monitor.log_limit || 1000
+  // A cleared field is stored as '' or 0, so show it as stored instead of the default.
+  settings.exclude_patterns = monitor.exclude_patterns ?? '/wp-admin/\n/wp-includes/\n/favicon.ico'
+  settings.log_limit = monitor.log_limit ?? 1000
 }
 
 async function saveSettings() {
   savingSettings.value = true
   try {
-    await api.post('settings', {
-      '404_monitor': {
-        mode: settings.mode,
-        ignore_query_params: settings.ignore_query_params,
-        exclude_patterns: settings.exclude_patterns,
-        log_limit: settings.log_limit,
-      },
-    })
+    const sent = {
+      mode: settings.mode,
+      ignore_query_params: settings.ignore_query_params,
+      exclude_patterns: settings.exclude_patterns,
+      log_limit: settings.log_limit,
+    }
+    const { data } = await api.post('settings', { settings: { '404_monitor': sent } })
+    // The endpoint answers with every group, filled with defaults, even when it wrote nothing.
+    const stored = data?.success === true ? data.settings?.values?.['404_monitor'] : null
+    const applied = stored
+      && stored.mode === sent.mode
+      && stored.ignore_query_params === sent.ignore_query_params
+      && Number(stored.log_limit) === Number(sent.log_limit)
+    if (!applied) {
+      message.error( __( 'Failed to save settings.', 'statute-seo' ) )
+      return
+    }
+    // The page reads its settings from the page config when the tab mounts again.
+    config.settings = { ...(config.settings || {}), '404_monitor': stored }
+    applySettings(stored)
     message.success( __( 'Settings saved.', 'statute-seo' ) )
   } catch (e) {
-    message.error( __( 'Failed to save settings.', 'statute-seo' ) )
+    message.error( e.response?.data?.message || __( 'Failed to save settings.', 'statute-seo' ) )
   } finally {
     savingSettings.value = false
   }
