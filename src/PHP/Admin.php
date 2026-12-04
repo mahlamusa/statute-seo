@@ -431,6 +431,9 @@ class Admin {
             ),
         );
 
+        // The AI settings card hides these fields from users without manage_options; the settings route refuses them.
+        $config_data['adminOnlySettingsFields'] = SiteWideAccess::ADMIN_ONLY_SETTINGS_FIELDS;
+
         if ( 'statute-seo-onboarding' === $page ) {
             $post_type_options = array();
             foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $pt ) {

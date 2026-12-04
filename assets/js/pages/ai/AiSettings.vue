@@ -81,6 +81,10 @@ const props = defineProps({
     lead: { type: String, default: '' },
 })
 
+// Fields with site-wide effects need manage_options: other users neither see nor send them.
+const config = window.statuteSeoConfig || {}
+const adminOnlyFields = config.currentUser?.canManageSiteWide ? [] : ((config.adminOnlySettingsFields || {})[props.group] || [])
+
 const fields = ref(null)
 const values = reactive({})
 const saved = ref('')
@@ -118,7 +122,8 @@ async function load() {
     loadError.value = false
     try {
         const { data } = await api.get('/settings')
-        fields.value = (data.schema && data.schema[props.group] && data.schema[props.group].fields) || null
+        const schemaFields = (data.schema && data.schema[props.group] && data.schema[props.group].fields) || null
+        fields.value = schemaFields && Object.fromEntries(Object.entries(schemaFields).filter(([key]) => !adminOnlyFields.includes(key)))
         applyValues((data.values && data.values[props.group]) || {})
         loadError.value = !fields.value
     } catch (err) {

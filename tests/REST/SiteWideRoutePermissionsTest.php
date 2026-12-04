@@ -125,6 +125,23 @@ class SiteWideRoutePermissionsTest extends TestCase {
             'settings save modules'      => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'modules' => array( 'enabled' => array() ) ) ), $admin_only ),
             'settings save other group'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'titles' => array( 'title_separator' => '|' ) ) ), $admin_only ),
             'settings save ai group'     => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'content_ai' => array( 'creativity' => 'balanced' ) ) ), $settings_cap ),
+            'settings save meta on publish' => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'content_ai' => array( 'generate_meta_on_publish' => true ) ) ), $admin_only ),
+            'settings save ai retention'    => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'content_ai' => array( 'history_retention' => '7' ) ) ), $admin_only ),
+            'settings save ai suggestions'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'content_ai' => array( 'suggestion_count' => 10 ) ) ), $admin_only ),
+            'settings save ai mixed fields' => array(
+                SettingsController::class,
+                'POST /settings',
+                array(
+                    'settings' => array(
+                        'content_ai' => array(
+                            'creativity'        => 'balanced',
+                            'history_retention' => '7',
+                        ),
+                    ),
+                ),
+                $admin_only,
+            ),
+            'settings save ai not an array' => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'content_ai' => 'x' ) ), $admin_only ),
             'settings save image style'  => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'ai_images' => array( 'style_notes' => '' ) ) ), $settings_cap ),
             'settings save hub sync'     => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'hub' => array( 'send_daily_stats' => true ) ) ), $admin_only ),
             'settings save wrong case'   => array( SettingsController::class, 'POST /settings', array( 'settings' => array( 'Content_AI' => array( 'creativity' => 'balanced' ) ) ), $admin_only ),

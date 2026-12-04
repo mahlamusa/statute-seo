@@ -43,6 +43,24 @@ final class SiteWideAccess {
     const DELEGATED_SETTINGS_GROUPS = array( 'content_ai', 'ai_images' );
 
     /**
+     * Fields of the delegated groups that still need manage_options, by group.
+     *
+     * - generate_meta_on_publish makes every publish by any author ask
+     *   Statute Cloud for a title and description, spending credits.
+     * - history_retention decides when every user's AI runs and chats are
+     *   deleted, so shortening it deletes other users' data.
+     * - suggestion_count sets how many variants, and so how many credits,
+     *   every user's Generate Meta request costs the site.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array<int, string>>
+     */
+    const ADMIN_ONLY_SETTINGS_FIELDS = array(
+        'content_ai' => array( 'generate_meta_on_publish', 'history_retention', 'suggestion_count' ),
+    );
+
+    /**
      * Whether the current user may manage redirects, run migrations and save robots.txt.
      *
      * @since 1.0.0
@@ -64,5 +82,19 @@ final class SiteWideAccess {
      */
     public static function can_write_settings_group( string $group ): bool {
         return self::can_manage() || in_array( $group, self::DELEGATED_SETTINGS_GROUPS, true );
+    }
+
+    /**
+     * Whether the current user may write one field of a settings group they may write.
+     *
+     * @since 1.0.0
+     *
+     * @param string $group Settings group ID.
+     * @param string $field Field key.
+     *
+     * @return bool False for an admin-only field when the user cannot manage options.
+     */
+    public static function can_write_settings_field( string $group, string $field ): bool {
+        return self::can_manage() || ! in_array( $field, self::ADMIN_ONLY_SETTINGS_FIELDS[ $group ] ?? array(), true );
     }
 }

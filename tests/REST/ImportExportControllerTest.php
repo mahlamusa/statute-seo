@@ -447,6 +447,56 @@ class ImportExportControllerTest extends TestCase {
     }
 
     /**
+     * Users without manage_options import the AI settings without the fields that have site-wide effects.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_skips_admin_only_ai_fields_without_manage_options(): void {
+        Functions\when( 'get_option' )->justReturn( array() );
+        $stored = null;
+        Functions\when( 'update_option' )->alias(
+            static function ( $option, $value ) use ( &$stored ) {
+                $stored = $value;
+                return true;
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) {
+                return 'statute_seo_settings' === $cap;
+            }
+        );
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'content_ai' => array(
+                        'creativity'               => 'conservative',
+                        'generate_meta_on_publish' => true,
+                        'history_retention'        => '7',
+                        'suggestion_count'         => 10,
+                    ),
+                ),
+            )
+        );
+
+        $data = ( new ImportExportController() )->import( $request )->get_data();
+
+        $this->assertTrue( $data['success'] );
+        $this->assertSame( array( 'content_ai' ), $data['imported_groups'] );
+        $this->assertContains( 'Skipped content_ai.generate_meta_on_publish: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped content_ai.history_retention: only administrators can change it.', $data['warnings'] );
+        $this->assertContains( 'Skipped content_ai.suggestion_count: only administrators can change it.', $data['warnings'] );
+        $this->assertSame( 'conservative', $stored['content_ai']['creativity'] );
+        $this->assertArrayNotHasKey( 'generate_meta_on_publish', $stored['content_ai'] );
+        $this->assertArrayNotHasKey( 'history_retention', $stored['content_ai'] );
+        $this->assertArrayNotHasKey( 'suggestion_count', $stored['content_ai'] );
+    }
+
+    /**
      * Users with manage_options import every group.
      *
      * @since 1.0.0

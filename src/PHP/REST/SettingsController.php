@@ -256,8 +256,10 @@ class SettingsController {
      *
      * Users with manage_options may save every group. Users with the
      * Settings capability may save only the groups of the AI page
-     * ({@see SiteWideAccess::DELEGATED_SETTINGS_GROUPS}); a save that names
-     * any other group, or no group, is refused.
+     * ({@see SiteWideAccess::DELEGATED_SETTINGS_GROUPS}), without their
+     * admin-only fields ({@see SiteWideAccess::ADMIN_ONLY_SETTINGS_FIELDS}).
+     * A save that names any other group or admin-only field, or no group,
+     * is refused.
      *
      * @since 1.0.0
      *
@@ -274,14 +276,19 @@ class SettingsController {
             return false;
         }
 
-        $groups = array_keys( $this->posted_settings( $request ) );
-        if ( array() === $groups ) {
+        $nested = $this->posted_settings( $request );
+        if ( array() === $nested ) {
             return false;
         }
 
-        foreach ( $groups as $group ) {
-            if ( ! SiteWideAccess::can_write_settings_group( (string) $group ) ) {
+        foreach ( $nested as $group => $values ) {
+            if ( ! is_array( $values ) || ! SiteWideAccess::can_write_settings_group( (string) $group ) ) {
                 return false;
+            }
+            foreach ( array_keys( $values ) as $field ) {
+                if ( ! SiteWideAccess::can_write_settings_field( (string) $group, (string) $field ) ) {
+                    return false;
+                }
             }
         }
 
