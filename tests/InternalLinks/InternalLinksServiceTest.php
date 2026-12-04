@@ -581,6 +581,37 @@ class InternalLinksServiceTest extends TestCase {
     }
 
     /**
+     * Suggestions cached for the content are answered while another request holds the post's lock, without taking it.
+     *
+     * @return void
+     */
+    public function test_cached_suggestions_are_answered_while_another_request_sends(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'suggest_internal_links' )->once()->andReturn( new JobReceipt( 'job-1', 'queued', null ) );
+        $hash = $this->service( $api )->request( 5, false )['hash'];
+
+        $this->meta[ InternalLinksHandler::META_KEY ] = array(
+            'hash' => $hash,
+            'data' => array(
+                'suggestions' => array(
+                    array(
+                        'target_post_id' => 7,
+                        'anchor_text'    => 'divorce mediation',
+                    ),
+                ),
+            ),
+        );
+        $other                                        = new PostJobClaims( InternalLinksHandler::TYPE );
+        $this->assertTrue( $other->hold( 5 ) );
+
+        $result = $this->service( $api )->request( 5, false );
+
+        $this->assertSame( InternalLinksService::COMPLETED, $result['status'] );
+        $this->assertCount( 1, $result['suggestions'] );
+        $this->assertCount( 1, $GLOBALS['wpdb']->rows, 'Only the other request holds the lock.' );
+    }
+
+    /**
      * The lock is released whether Statute Cloud took the job, refused it or the request threw.
      *
      * @return void

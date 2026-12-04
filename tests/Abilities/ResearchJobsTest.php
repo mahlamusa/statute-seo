@@ -181,6 +181,10 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * A keyword research job runs, then lists at most the limit of keywords, and is cancelled once a newer run replaced it.
      *
+     * A second run while the first still waits for its result is refused
+     * with job_running and a job that follows the first, sends nothing, and
+     * leaves the first job's result in place.
+     *
      * @return void
      */
     public function test_keyword_research_job(): void {
@@ -203,6 +207,26 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $this->assertSame( array( 'job_id' => $outcome->job_id() ), $outcome->output() );
         $this->assertSame( array( 'status' => 'running' ), $this->resolve( $outcome, array( $service, 'keyword_research_status' ) ) );
 
+        $parallel = $service->keyword_research(
+            array(
+                'seed'  => 'divorce',
+                'limit' => 1,
+            )
+        );
+        $this->assertInstanceOf( WP_Error::class, $parallel );
+        $this->assertSame( 'job_running', $parallel->get_error_code() );
+        $this->assertSame( 409, $parallel->get_error_data()['status'] );
+        $following = $this->jobs->find( $parallel->get_error_data()['job_id'] );
+        $this->assertSame( '1:cloud-1', $following['ref'] );
+        $this->assertSame( 3, $following['user_id'] );
+        $this->assertSame(
+            array(
+                'seed'  => 'divorce',
+                'limit' => 1,
+            ),
+            $following['input']
+        );
+
         $record             = KeywordResearchStore::get( 3 );
         $record['status']   = 'completed';
         $record['keywords'] = array( array( 'term' => 'a' ), array( 'term' => 'b' ), array( 'term' => 'c' ) );
@@ -211,9 +235,34 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $this->assertSame( 'complete', $status['status'] );
         $this->assertSame( array( array( 'term' => 'a' ), array( 'term' => 'b' ) ), $status['result']['keywords'] );
         $this->assertSame( 'divorce', $status['result']['seed'] );
+        $this->assertSame( array( array( 'term' => 'a' ) ), $service->keyword_research_status( $following )['result']['keywords'], 'The refused run follows the first run.' );
 
         $service->keyword_research( array( 'seed' => 'divorce' ) );
         $this->assertSame( 'cancelled', $this->resolve( $outcome, array( $service, 'keyword_research_status' ) )['status'] );
+    }
+
+    /**
+     * A content brief while the user's previous brief still waits for its result sends nothing and answers job_running with a job that follows it.
+     *
+     * @return void
+     */
+    public function test_parallel_content_brief_follows_the_pending_one(): void {
+        $this->api->shouldReceive( 'content_brief' )->once()->andReturnUsing(
+            static function (): JobReceipt {
+                PendingJobs::add( 'cloud-1', array( 'type' => 'content_brief' ) );
+                return new JobReceipt( 'cloud-1', 'queued', null );
+            }
+        );
+        $service = $this->research();
+
+        $first    = $service->content_brief( array( 'keyword' => 'divorce' ) );
+        $parallel = $service->content_brief( array( 'keyword' => 'custody' ) );
+
+        $this->assertSame( 'job_running', $parallel->get_error_code() );
+        $following = $this->jobs->find( $parallel->get_error_data()['job_id'] );
+        $this->assertSame( 'cloud-1', $following['ref'] );
+        $this->assertSame( array( 'status' => 'running' ), $service->content_brief_status( $following ) );
+        $this->assertSame( array( 'status' => 'running' ), $this->resolve( $first, array( $service, 'content_brief_status' ) ), 'The first brief is not replaced.' );
     }
 
     /**
@@ -381,6 +430,21 @@ class ResearchJobsTest extends AbilitiesTestCase {
         PendingJobs::delete( 'cloud-links' );
         $status = $service->internal_links_status( $job );
         $this->assertSame( 'failed', $status['status'] );
+        $this->assertNotSame( '', $status['result']['message'] );
+    }
+
+    /**
+     * An internal links job without a result whose post got a newer request reads cancelled, not failed.
+     *
+     * @return void
+     */
+    public function test_replaced_internal_links_job_is_cancelled(): void {
+        $service = $this->posts();
+        LatestPostJob::remember( 5, InternalLinksHandler::TYPE, 'cloud-newer', 'newer' );
+
+        $status = $service->internal_links_status( array( 'ref' => '5:abc' ) );
+
+        $this->assertSame( 'cancelled', $status['status'] );
         $this->assertNotSame( '', $status['result']['message'] );
     }
 

@@ -165,6 +165,12 @@ final class InternalLinksService {
             return new WP_Error( 'no_link_targets', __( 'There are no other published posts or pages to link to yet.', 'statute-seo' ), array( 'status' => 422 ) );
         }
 
+        // Suggestions already made for this content are free, so they are answered without the post's lock.
+        $cached = $force ? null : $this->cached( $post_id, $this->hash( $context, (int) get_post_meta( $post_id, self::GENERATION_META_KEY, true ) ) );
+        if ( null !== $cached && ! empty( $cached['suggestions'] ) ) {
+            return $cached;
+        }
+
         $claims = new PostJobClaims( InternalLinksHandler::TYPE );
         if ( ! $claims->hold( $post_id ) ) {
             return new WP_Error( self::IN_PROGRESS, __( 'Link suggestions for this post are already being requested. Wait a moment, then check their status.', 'statute-seo' ), array( 'status' => 409 ) );
@@ -193,8 +199,7 @@ final class InternalLinksService {
         $generation = (int) get_post_meta( $post_id, self::GENERATION_META_KEY, true );
         if ( ! $force ) {
             $hash   = $this->hash( $context, $generation );
-            $cached = InternalLinksHandler::get_cached( $post_id, $hash );
-            $status = null === $cached ? null : $this->completed( $post_id, $hash, $cached['suggestions'] ?? array() );
+            $status = $this->cached( $post_id, $hash );
             if ( null !== $status && ! empty( $status['suggestions'] ) ) {
                 return $status;
             }
@@ -219,6 +224,23 @@ final class InternalLinksService {
         LatestPostJob::remember( $post_id, InternalLinksHandler::TYPE, $receipt->job_id, $hash );
 
         return $this->pending( $hash );
+    }
+
+    /**
+     * The completed status of the suggestions cached for the post's content.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $hash    Hash of the content and generation.
+     *
+     * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>}|null Completed status, or null when
+     *                                                                                               none are cached.
+     */
+    private function cached( int $post_id, string $hash ): ?array {
+        $cached = InternalLinksHandler::get_cached( $post_id, $hash );
+
+        return null === $cached ? null : $this->completed( $post_id, $hash, $cached['suggestions'] ?? array() );
     }
 
     /**

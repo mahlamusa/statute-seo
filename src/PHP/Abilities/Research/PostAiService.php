@@ -14,6 +14,7 @@ use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Cloud\Faq\FaqService;
 use StatuteSeo\Cloud\Faq\FaqStatus;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
+use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\InternalLinks\InternalLinksService;
 use WP_Error;
@@ -188,6 +189,9 @@ class PostAiService {
     /**
      * The status of an internal link suggestion job.
      *
+     * A job without a result whose post got a newer request reads
+     * `cancelled`, not failed, so an agent is not led to pay again for it.
+     *
      * @since 1.0.0
      *
      * @param array{ref: string} $job Job record; `ref` is the post ID and the request hash.
@@ -198,6 +202,13 @@ class PostAiService {
         list( $post_id, $hash ) = self::ref( $job['ref'] );
 
         $status = $this->links->status( $post_id, $hash );
+        if ( InternalLinksService::COMPLETED !== $status['status'] ) {
+            $latest = LatestPostJob::get( $post_id, InternalLinksHandler::TYPE );
+            if ( null !== $latest && $latest['hash'] !== $hash ) {
+                return self::replaced();
+            }
+        }
+
         switch ( $status['status'] ) {
             case InternalLinksService::COMPLETED:
                 return array(
