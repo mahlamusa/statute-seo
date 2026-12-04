@@ -12,12 +12,15 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\InternalLinks\InternalLinksService;
 use StatuteSeo\Optimize\SitePostsProvider;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 use WP_Post;
@@ -53,6 +56,7 @@ class InternalLinksServiceTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $GLOBALS['wpdb']  = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the post locks.
         $this->meta       = array();
         $this->site_posts = array(
             (object) array(
@@ -122,6 +126,7 @@ class InternalLinksServiceTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
@@ -554,5 +559,48 @@ class InternalLinksServiceTest extends TestCase {
         $this->pending_jobs = array();
         $this->assertSame( InternalLinksService::IDLE, $service->status( 5, '' )['status'] );
         $this->assertSame( $queued['hash'], $service->request( 5, false )['hash'] );
+    }
+
+    /**
+     * A request while another request holds the post's lock sends nothing and is refused as in progress.
+     *
+     * @return void
+     */
+    public function test_request_while_another_request_sends_is_refused_without_a_cloud_call(): void {
+        $other = new PostJobClaims( InternalLinksHandler::TYPE );
+        $this->assertTrue( $other->hold( 5 ) );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'suggest_internal_links' );
+
+        $result = $this->service( $api )->request( 5, false );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( InternalLinksService::IN_PROGRESS, $result->get_error_code() );
+        $this->assertSame( array( 'status' => 409 ), $result->get_error_data() );
+        $this->assertArrayNotHasKey( InternalLinksService::GENERATION_META_KEY, $this->meta, 'Nothing is bumped while locked out.' );
+    }
+
+    /**
+     * The lock is released whether Statute Cloud took the job, refused it or the request threw.
+     *
+     * @return void
+     */
+    public function test_request_releases_the_lock_on_every_outcome(): void {
+        $this->service( $this->queuing_api( 1 ) )->request( 5, false );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'Released after the job was queued.' );
+
+        $refusing = Mockery::mock( ApiClient::class );
+        $refusing->shouldReceive( 'suggest_internal_links' )->andReturn( new WP_Error( 'http_request_failed', 'Timed out.' ) );
+        $this->assertInstanceOf( WP_Error::class, $this->service( $refusing )->request( 5, true ) );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'Released after a cloud error.' );
+
+        $throwing = Mockery::mock( ApiClient::class );
+        $throwing->shouldReceive( 'suggest_internal_links' )->andThrow( new RuntimeException( 'Boom.' ) );
+        try {
+            $this->service( $throwing )->request( 5, true );
+            $this->fail( 'The exception must reach the caller.' );
+        } catch ( RuntimeException $e ) {
+            $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'Released when the request threw.' );
+        }
     }
 }

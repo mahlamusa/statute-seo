@@ -37,6 +37,15 @@ class SiteCloudAudit {
     public const START_LOCK = 'statute_seo_cloud_audit_start_lock';
 
     /**
+     * Error code of a start refused because a cloud audit is already running.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const RUNNING = 'cloud_audit_running';
+
+    /**
      * Seconds after which the start lock counts as left behind by a request that died.
      *
      * @since 1.0.0
@@ -185,7 +194,7 @@ class SiteCloudAudit {
      */
     private function running_error(): WP_Error {
         return new WP_Error(
-            'cloud_audit_running',
+            self::RUNNING,
             __( 'A cloud audit is already running. Its result appears here when it is ready.', 'statute-seo' ),
             array( 'status' => 409 )
         );

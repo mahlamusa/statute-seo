@@ -202,4 +202,30 @@ class PostJobClaimsTest extends TestCase {
         $this->db->rows[ $name ] = time() . '-live';
         $this->assertFalse( ( new PostJobClaims( 'optimize' ) )->claim( 5 ), 'A fresh claim is never taken over.' );
     }
+
+    /**
+     * Holding takes only the lock: a running job does not refuse it, an overlapping holder does.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_hold_takes_the_lock_whatever_job_runs(): void {
+        PendingJobs::add(
+            'job-1',
+            array(
+                'post_id' => 5,
+                'type'    => 'faq',
+            )
+        );
+        LatestPostJob::remember( 5, 'faq', 'job-1', 'hash' );
+
+        $first = new PostJobClaims( 'faq' );
+        $this->assertTrue( $first->hold( 5 ), 'The caller compares the running job itself.' );
+        $this->assertFalse( ( new PostJobClaims( 'faq' ) )->hold( 5 ), 'An overlapping request waits for the lock.' );
+
+        $first->release();
+
+        $this->assertSame( array(), $this->db->rows );
+    }
 }

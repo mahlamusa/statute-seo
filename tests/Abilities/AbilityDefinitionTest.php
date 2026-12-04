@@ -132,7 +132,26 @@ class AbilityDefinitionTest extends AbilitiesTestCase {
         $this->assertSame( 'boolean', $schema['properties']['dry_run']['type'] );
         $this->assertSame( array( true ), $spend->output_schema()['anyOf'][0]['properties']['dry_run']['enum'] );
         $this->assertSame( array( 'type' => 'object' ), $spend->output_schema()['anyOf'][1] );
-        $this->assertSame( 'optimize', $spend->plan_action() );
+        $this->assertSame( 'optimize', $spend->plan_action( array() ) );
+
+        // A plan action that depends on the input is a callable; a string is always an action name.
+        $picked = $free->spends_credits(
+            static function (): int {
+                return 1;
+            },
+            static function ( array $input ): string {
+                return 'live' === ( $input['source'] ?? '' ) ? 'dataforseo_keyword_ideas' : '';
+            }
+        );
+        $this->assertSame( 'dataforseo_keyword_ideas', $picked->plan_action( array( 'source' => 'live' ) ) );
+        $this->assertSame( '', $picked->plan_action( array() ) );
+        $named = $free->spends_credits(
+            static function (): int {
+                return 1;
+            },
+            'strlen'
+        );
+        $this->assertSame( 'strlen', $named->plan_action( array() ) );
 
         $this->assertFalse( $free->spends() );
         $this->assertTrue( $spend->spends() );

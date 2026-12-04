@@ -11,6 +11,7 @@ namespace StatuteSeo\InternalLinks;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\Cloud\ProtectedPostRefusal;
 use StatuteSeo\Optimize\SitePostsProvider;
 use StatuteSeo\Utils\Sanitizer;
@@ -31,7 +32,10 @@ defined( 'ABSPATH' ) || exit;
  * suggestion was used, starts a new generation with its own hash so the new
  * result is never confused with the previous one. Asking for the same
  * content again while its job still runs returns that job instead of paying
- * for a second one. Requesting never changes the post; links are only added
+ * for a second one. The post's {@see PostJobClaims} lock is held from that check
+ * until the new job is remembered, so overlapping requests (the editor
+ * drawer and an AI agent, say) never both pay for it. Requesting never
+ * changes the post; links are only added
  * when the user inserts a suggestion ({@see InternalLinkInserter}).
  *
  * @since 1.0.0
@@ -73,6 +77,15 @@ final class InternalLinksService {
      * @var string
      */
     public const IDLE = 'idle';
+
+    /**
+     * Error code for a post another request is still sending a suggestion job for.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const IN_PROGRESS = 'in_progress';
 
     /**
      * Post-meta key of the suggestion generation, bumped whenever new suggestions are asked for on purpose.
@@ -132,7 +145,8 @@ final class InternalLinksService {
      * @param bool $force   Ask again even when suggestions for this content are cached.
      *
      * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>}|WP_Error
-     *         Completed with suggestions, or pending with the hash to poll; an error when the post cannot be sent or the cloud refused.
+     *         Completed with suggestions, or pending with the hash to poll; an error when the post cannot be sent, another
+     *         request is sending a job for it (`in_progress`, 409) or the cloud refused.
      */
     public function request( int $post_id, bool $force ) {
         $post = get_post( $post_id );
@@ -151,6 +165,31 @@ final class InternalLinksService {
             return new WP_Error( 'no_link_targets', __( 'There are no other published posts or pages to link to yet.', 'statute-seo' ), array( 'status' => 422 ) );
         }
 
+        $claims = new PostJobClaims( InternalLinksHandler::TYPE );
+        if ( ! $claims->hold( $post_id ) ) {
+            return new WP_Error( self::IN_PROGRESS, __( 'Link suggestions for this post are already being requested. Wait a moment, then check their status.', 'statute-seo' ), array( 'status' => 409 ) );
+        }
+
+        try {
+            return $this->request_held( $post_id, $context, $force );
+        } finally {
+            $claims->release();
+        }
+    }
+
+    /**
+     * Return cached suggestions or queue a job, while the caller holds the post's lock.
+     *
+     * @since 1.0.0
+     *
+     * @param int                  $post_id Post to suggest links for.
+     * @param array<string, mixed> $context Context sent to Statute Cloud.
+     * @param bool                 $force   Ask again even when suggestions for this content are cached.
+     *
+     * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>}|WP_Error
+     *         Completed with suggestions, or pending with the hash to poll; the error when the cloud refused.
+     */
+    private function request_held( int $post_id, array $context, bool $force ) {
         $generation = (int) get_post_meta( $post_id, self::GENERATION_META_KEY, true );
         if ( ! $force ) {
             $hash   = $this->hash( $context, $generation );

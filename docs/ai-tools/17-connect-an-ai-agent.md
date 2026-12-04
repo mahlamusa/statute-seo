@@ -97,8 +97,13 @@ Every Statute SEO ability is named `statute-seo/<name>`. Abilities from Statute 
 | `delete-redirects` | Deletes up to 100 redirects and their hit logs, and answers each deleted redirect as it was. Needs an Administrator. | Free |
 | `list-404s` | Lists the missing addresses the 404 Monitor logged, most hits first, with their status. Needs **Status & Tools**. | Free |
 | `resolve-404` | Fixes a logged 404: redirects it with a new 301 or 302 redirect, as **Promote to Redirect** does, or ignores it. Redirecting needs an Administrator and the **Redirections** module. Ignoring needs **Status & Tools**, or an Administrator when the entry is already redirected. | Free |
+| `keyword-research` | Expands a seed keyword into keyword ideas with search volume, difficulty and intent, in the background, from AI research or live keyword data (live data needs the Solo plan or higher). The result lists up to the number of keywords the agent asks for, at most 200, and also shows in the keyword research panel. | The research price, plus the keyword volumes price for every 10 keywords asked for |
+| `create-content-brief` | Writes a content brief for a keyword from the live search results, in the background: an outline, the questions searchers ask, a target length, related terms and the competing pages. Nothing is written to a post. Needs the Solo plan or higher. | The content brief price |
+| `generate-faq` | Writes questions and answers from a post's content, in the background. The post is not changed: the pairs wait in the post's SEO drawer for you to insert them. | The FAQ price |
+| `suggest-internal-links` | Suggests links from a post to your other published posts and pages, in the background. The post is not changed: you insert the suggestions you want from the post's SEO drawer. Needs the Solo plan or higher. | The internal links price; suggestions already made for the same content are free |
+| `run-cloud-audit` | Runs the cloud audit of your site (authority, backlinks, referring domains, top pages and keywords), as in the Site Auditor, in the background. If one is already running, it follows that one instead of starting another. Needs **Site Auditor** and the Solo plan or higher. | The cloud audit price |
 
-Abilities that belong to a module are offered only while that module is on: `get-post-links` needs **Link Counter**, `start-site-audit` and `get-site-audit` need **Site Auditor**, the four redirect abilities need **Redirections**, and `list-404s` and `resolve-404` need **404 Monitor**.
+Abilities that belong to a module are offered only while that module is on: `get-post-links` needs **Link Counter**, `start-site-audit`, `get-site-audit` and `run-cloud-audit` need **Site Auditor**, the four redirect abilities need **Redirections**, and `list-404s` and `resolve-404` need **404 Monitor**.
 
 ## Permissions
 
@@ -111,6 +116,7 @@ Abilities that use Statute Cloud AI tools spend credits. Each of them:
 - needs the agent to say the most credits it allows for that call (`max_credits`);
 - works out the most the call could cost before anything runs, and refuses without charging when that is more than `max_credits`, more than your site's limit, or more than your balance;
 - answers only the estimate when the agent asks for a dry run (`dry_run`).
+- refuses without charging when the action needs a higher Statute Cloud plan than yours, and names the plan.
 
 Set your site's limit on **Statute SEO > Modules**, in the **AI Agent Access** card: **Max credits per agent call** (50 by default). No call can spend more, whatever the agent asks for. Set it to 0 to stop agents from spending credits.
 

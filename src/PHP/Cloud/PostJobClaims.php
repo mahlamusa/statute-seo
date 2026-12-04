@@ -25,7 +25,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * Used by bulk and single AI optimize, bulk image alt text and bulk titles and
  * descriptions, which the Posts list and Media Library bulk actions, the REST
- * routes and the AI agent abilities share.
+ * routes and the AI agent abilities share. The FAQ generator and internal link
+ * suggestions only hold the lock ({@see self::hold()}) and keep their own
+ * running-job check, which compares the request.
  *
  * @since 1.0.0
  */
@@ -96,19 +98,43 @@ final class PostJobClaims {
      *              job of the type still runs for the post.
      */
     public function claim( int $post_id ): bool {
-        $name  = $this->name( $post_id );
-        $token = OptionLock::acquire( $name, self::STALE_AFTER );
+        if ( ! $this->hold( $post_id ) ) {
+            return false;
+        }
+        if ( null !== LatestPostJob::in_flight( $post_id, $this->type ) ) {
+            $this->release_one( $post_id );
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Hold a post's lock without the running-job check.
+     *
+     * For a service that decides itself whether a running job blocks a new
+     * one, such as the FAQ generator and internal link suggestions, which
+     * reuse a running job for the same request and send a changed or
+     * repeated-on-purpose one. Holding the lock from that check until the
+     * new job is remembered keeps two overlapping requests from both paying
+     * for the same job. The post's cached meta is dropped once the lock is
+     * held, so the check reads a job another request remembered meanwhile.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post or attachment ID.
+     *
+     * @return bool True when this request holds the lock; false while another request holds it.
+     */
+    public function hold( int $post_id ): bool {
+        $token = OptionLock::acquire( $this->name( $post_id ), self::STALE_AFTER );
         if ( null === $token ) {
             return false;
         }
         // The post's meta may have been cached by this request before the lock, so read the job another request remembered meanwhile.
         wp_cache_delete( $post_id, 'post_meta' );
-        if ( null !== LatestPostJob::in_flight( $post_id, $this->type ) ) {
-            OptionLock::release( $name, $token );
-            return false;
-        }
-
         $this->tokens[ $post_id ] = $token;
+
         return true;
     }
 
@@ -120,10 +146,23 @@ final class PostJobClaims {
      * @return void
      */
     public function release(): void {
-        foreach ( $this->tokens as $post_id => $token ) {
-            OptionLock::release( $this->name( $post_id ), $token );
+        foreach ( array_keys( $this->tokens ) as $post_id ) {
+            $this->release_one( $post_id );
         }
-        $this->tokens = array();
+    }
+
+    /**
+     * Release the claim this request holds on one post.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post or attachment ID.
+     *
+     * @return void
+     */
+    private function release_one( int $post_id ): void {
+        OptionLock::release( $this->name( $post_id ), $this->tokens[ $post_id ] );
+        unset( $this->tokens[ $post_id ] );
     }
 
     /**

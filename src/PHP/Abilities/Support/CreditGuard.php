@@ -101,7 +101,7 @@ class CreditGuard {
         }
         $estimate = max( 0, $estimate );
 
-        $plan = $this->missing_plan( $definition->plan_action(), $context );
+        $plan = $this->missing_plan( $definition->plan_action( $input ), $context );
         if ( '' !== $plan ) {
             return AbilityError::create( 'plan_required', array( 'plan' => $plan ) );
         }

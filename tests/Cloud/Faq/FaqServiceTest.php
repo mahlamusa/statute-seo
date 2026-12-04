@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
@@ -23,7 +24,9 @@ use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Cloud\PostJobClaims;
 use StatuteSeo\Tests\Cloud\VoicePreferencesFixture;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use StatuteSeo\Tests\Support\MetaSlashing;
 use WP_Error;
@@ -67,6 +70,8 @@ class FaqServiceTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the post locks.
+        Functions\when( 'wp_cache_delete' )->justReturn( true );
         // No site address remembered: job submissions are not held back.
         Functions\when( 'get_option' )->justReturn( '' );
 
@@ -113,6 +118,7 @@ class FaqServiceTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
@@ -594,5 +600,62 @@ class FaqServiceTest extends TestCase {
         $status = FaqStatus::get( 3 );
         $this->assertSame( $faqs, $status['faqs'] );
         $this->assertSame( 'Done \\o/ café', $status['message'] );
+    }
+
+    /**
+     * A start while another request holds the post's FAQ lock sends nothing and is refused as in progress.
+     *
+     * @return void
+     */
+    public function test_start_while_another_request_sends_a_faq_is_refused_without_a_cloud_call(): void {
+        $this->stub_pending_jobs();
+        $other = new PostJobClaims( FaqJobHandler::TYPE );
+        $this->assertTrue( $other->hold( 5 ) );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'faq' );
+
+        $result = $this->service(
+            $api,
+            array(
+                'post_id' => 5,
+                'content' => 'Text',
+            )
+        )->start( 5 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( FaqService::IN_PROGRESS, $result->get_error_code() );
+        $this->assertSame( array( 'status' => 409 ), $result->get_error_data() );
+        $this->assertSame( array( PostJobClaims::PREFIX . 'faq_5' ), array_keys( $GLOBALS['wpdb']->rows ), 'Only the other request still holds the lock.' );
+    }
+
+    /**
+     * The lock is released whether Statute Cloud took the job, refused it or the request threw.
+     *
+     * @return void
+     */
+    public function test_start_releases_the_lock_on_every_outcome(): void {
+        $this->stub_pending_jobs();
+        $body = array(
+            'post_id' => 5,
+            'content' => 'Text',
+        );
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'faq' )->andReturn( new JobReceipt( 'job-1', 'queued', null ), new WP_Error( 'http_request_failed', 'Timed out.' ) );
+        $service = $this->service( $api, $body );
+
+        $this->assertInstanceOf( JobReceipt::class, $service->start( 5 ) );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'Released after the job was queued.' );
+
+        $this->assertInstanceOf( WP_Error::class, $service->start( 6 ) );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'Released after a cloud error.' );
+
+        $throwing = Mockery::mock( ApiClient::class );
+        $throwing->shouldReceive( 'faq' )->andThrow( new RuntimeException( 'Boom.' ) );
+        try {
+            $this->service( $throwing, $body )->start( 7 );
+            $this->fail( 'The exception must reach the caller.' );
+        } catch ( RuntimeException $e ) {
+            $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'Released when the request threw.' );
+        }
     }
 }

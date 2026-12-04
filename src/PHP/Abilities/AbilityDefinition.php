@@ -220,13 +220,14 @@ final class AbilityDefinition {
     private ?Closure $credit_estimator = null;
 
     /**
-     * Statute Cloud action whose plan gate applies, or an empty string.
+     * Statute Cloud action whose plan gate applies, or an empty string; or a
+     * callable that picks it from the input.
      *
      * @since 1.0.0
      *
-     * @var string
+     * @var string|Closure
      */
-    private string $plan_action = '';
+    private $plan_action = '';
 
     /**
      * Job status resolvers by job type.
@@ -338,15 +339,17 @@ final class AbilityDefinition {
      *
      * @since 1.0.0
      *
-     * @param callable $estimator   Given the input array and the Statute Cloud context; returns the worst-case credits, or null when the prices it needs are unknown.
-     * @param string   $plan_action Statute Cloud action whose minimum plan (`pricing.required_plans`) applies, or an empty string.
+     * @param callable        $estimator   Given the input array and the Statute Cloud context; returns the worst-case credits, or null when the prices it needs are unknown.
+     * @param string|callable $plan_action Statute Cloud action whose minimum plan (`pricing.required_plans`) applies, or an empty string;
+     *                                     or, when the action depends on the input, a callable given the input array that returns it.
+     *                                     A string is always an action name, never a function name.
      *
      * @return self Changed copy.
      */
-    public function spends_credits( callable $estimator, string $plan_action ): self {
+    public function spends_credits( callable $estimator, $plan_action ): self {
         $copy                   = clone $this;
         $copy->credit_estimator = Closure::fromCallable( $estimator );
-        $copy->plan_action      = $plan_action;
+        $copy->plan_action      = is_string( $plan_action ) ? $plan_action : Closure::fromCallable( $plan_action );
 
         return $copy;
     }
@@ -573,14 +576,16 @@ final class AbilityDefinition {
     }
 
     /**
-     * Statute Cloud action whose plan gate applies.
+     * Statute Cloud action whose plan gate applies to a call.
      *
      * @since 1.0.0
      *
+     * @param array<string, mixed> $input Input of the call, for an action that depends on it.
+     *
      * @return string Action, or an empty string.
      */
-    public function plan_action(): string {
-        return $this->plan_action;
+    public function plan_action( array $input ): string {
+        return is_string( $this->plan_action ) ? $this->plan_action : (string) ( $this->plan_action )( $input );
     }
 
     /**
