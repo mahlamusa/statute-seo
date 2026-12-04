@@ -63,7 +63,12 @@ class RedirectionServiceExtensionTest extends TestCase {
                 return $query;
             }
         );
-        $wpdb->shouldReceive( 'get_var' )->andReturn( 'wp_statute_seo_redirections' );
+        // The table exists and has no rule with the source URL being created.
+        $wpdb->shouldReceive( 'get_var' )->andReturnUsing(
+            static function ( $query ) {
+                return 0 === strpos( (string) $query, 'SELECT 1 ' ) ? null : 'wp_statute_seo_redirections';
+            }
+        );
 
         $GLOBALS['wpdb'] = $wpdb;
     }

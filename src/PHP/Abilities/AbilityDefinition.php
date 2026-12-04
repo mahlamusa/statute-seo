@@ -109,7 +109,7 @@ final class AbilityDefinition {
      *
      * @var string[]
      */
-    public const OBJECT_TYPES = array( 'post', 'term', 'user', 'redirect', 'setting', 'job', 'none' );
+    public const OBJECT_TYPES = array( 'post', 'term', 'user', 'redirect', '404_entry', 'setting', 'job', 'none' );
 
     /**
      * Full ability name.

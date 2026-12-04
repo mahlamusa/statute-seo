@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Abilities\Redirects;
 
+use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Services\Monitor404Service;
 use WP_Error;
 
@@ -68,7 +69,7 @@ class NotFoundAbilityService {
     public function list( array $input ): array {
         $page = $this->monitor->logs(
             (string) ( $input['status'] ?? '' ),
-            (string) ( $input['search'] ?? '' ),
+            sanitize_text_field( (string) ( $input['search'] ?? '' ) ),
             (int) ( $input['page'] ?? 1 ),
             (int) ( $input['per_page'] ?? 20 ),
             (string) ( $input['orderby'] ?? 'hits' ),
@@ -98,13 +99,14 @@ class NotFoundAbilityService {
      * Redirect a log entry with a new redirect rule, or ignore it.
      *
      * Redirecting promotes the entry to a rule of the Redirections module,
-     * as the monitor's promote action does, and marks it redirected.
+     * as the monitor's promote action does, and marks it redirected. An
+     * entry deleted while the call runs answers `not_found`.
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $input Ability input: id, action, target_url and redirect_type.
      *
-     * @return array{entry: array<string, mixed>|null, redirect: array<string, mixed>|null}|WP_Error The entry after the change and the new rule, or the error.
+     * @return array{entry: array<string, mixed>, redirect: array<string, mixed>|null}|WP_Error The entry after the change and the new rule, or the error.
      */
     public function resolve( array $input ) {
         $id       = (int) $input['id'];
@@ -121,9 +123,12 @@ class NotFoundAbilityService {
         }
 
         $entry = $this->monitor->find( $id );
+        if ( null === $entry ) {
+            return AbilityError::create( 'not_found' );
+        }
 
         return array(
-            'entry'    => null === $entry ? null : self::shape( $entry ),
+            'entry'    => self::shape( $entry ),
             'redirect' => $redirect,
         );
     }

@@ -1442,6 +1442,8 @@ class Settings {
                     'help'    => __( 'The 404 log is automatically pruned once it exceeds this number of entries, keeping the database lean.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 1000,
+                    'min'     => 10,
+                    'max'     => 100000,
                 ),
             ),
         );

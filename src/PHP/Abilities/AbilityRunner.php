@@ -275,7 +275,8 @@ class AbilityRunner {
      *
      * A failed run records no credit estimate, as it records no credits; nor
      * does a run of a job ability that started no job, as it sent nothing to
-     * charge for.
+     * charge for. The object type is the one the run set, if any, and the
+     * ability's otherwise.
      *
      * @since 1.0.0
      *
@@ -288,12 +289,13 @@ class AbilityRunner {
     private function record( AbilityDefinition $definition, $outcome, ?int $estimate ): void {
         $failed = $outcome instanceof WP_Error;
         $no_job = ! $failed && '' === $outcome->job_id() && array() !== $definition->job_resolvers();
+        $type   = $failed ? $definition->object_type() : $outcome->object_type() ?? $definition->object_type();
 
         $saved = $this->log->record(
             array(
                 'user_id'         => get_current_user_id(),
                 'ability'         => $definition->name(),
-                'object_type'     => $definition->object_type(),
+                'object_type'     => $type,
                 'object_ids'      => $failed ? array() : $outcome->object_ids(),
                 'credits'         => $failed ? 0 : $outcome->credits(),
                 'credit_estimate' => $failed || $no_job ? null : $estimate,

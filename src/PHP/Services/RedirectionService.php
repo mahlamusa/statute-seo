@@ -306,7 +306,9 @@ class RedirectionService {
      *
      * Required fields: source_url, header_code. target_url is required unless
      * header_code is 410 or 451. source_url must start with '/'. source_hash
-     * is computed from source_url and must be unique.
+     * is computed from source_url and must be unique: a source URL another
+     * rule has is refused before the insert, and the unique key on
+     * source_hash refuses one a concurrent request added in between.
      *
      * Optional extension fields consumed by Statute SEO Pro: is_regex (bool),
      * conditions (JSON object string or array, stored verbatim after
@@ -338,6 +340,11 @@ class RedirectionService {
 
         $table = Database::get_redirections_table();
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; must read the current rows.
+        if ( null !== $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE source_hash = %s LIMIT 1', $table, $source_hash ) ) ) {
+            return self::duplicate_source_error();
+        }
+
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->insert is the higher-level safe wrapper.
         $inserted = $wpdb->insert(
             $table,
@@ -357,7 +364,7 @@ class RedirectionService {
 
         if ( false === $inserted ) {
             if ( $wpdb->last_error && false !== strpos( $wpdb->last_error, 'Duplicate' ) ) {
-                return new WP_Error( 'duplicate_source', __( 'A redirect with this source URL already exists.', 'statute-seo' ) );
+                return self::duplicate_source_error();
             }
             return new WP_Error( 'db_error', __( 'Could not insert redirect.', 'statute-seo' ) );
         }
@@ -1231,5 +1238,16 @@ class RedirectionService {
      */
     private static function missing_target_error(): WP_Error {
         return new WP_Error( 'invalid_target', __( 'target_url is required for this header code.', 'statute-seo' ), array( 'status' => 400 ) );
+    }
+
+    /**
+     * Build the error for a source URL another rule already has.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The duplicate_source error.
+     */
+    private static function duplicate_source_error(): WP_Error {
+        return new WP_Error( 'duplicate_source', __( 'A redirect with this source URL already exists.', 'statute-seo' ) );
     }
 }

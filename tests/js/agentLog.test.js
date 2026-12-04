@@ -46,8 +46,8 @@ describe('AI agent log display', () => {
     it('labels object types, singular and plural', () => {
         expect(objectTypeLabel('post', 1)).toBe('Post')
         expect(objectTypeLabel('post', 2)).toBe('Posts')
-        expect([objectTypeLabel('term', 2), objectTypeLabel('user', 1), objectTypeLabel('redirect', 3), objectTypeLabel('setting', 1), objectTypeLabel('job', 1)])
-            .toEqual(['Terms', 'User', 'Redirects', 'Setting', 'Job'])
+        expect([objectTypeLabel('term', 2), objectTypeLabel('user', 1), objectTypeLabel('redirect', 3), objectTypeLabel('setting', 1), objectTypeLabel('job', 1), objectTypeLabel('404_entry', 1), objectTypeLabel('404_entry', 2)])
+            .toEqual(['Terms', 'User', 'Redirects', 'Setting', 'Job', '404 entry', '404 entries'])
         expect(objectTypeLabel('widget', 1)).toBe('widget')
     })
 

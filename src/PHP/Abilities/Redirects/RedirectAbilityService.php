@@ -150,12 +150,14 @@ class RedirectAbilityService {
     /**
      * Change some fields of a rule.
      *
+     * A rule deleted while the call runs answers `not_found`.
+     *
      * @since 1.0.0
      *
      * @param int                  $id    Rule ID; the rule exists.
      * @param array<string, mixed> $input Ability input; only the keys in {@see self::FIELDS} change.
      *
-     * @return array{previous: array<string, mixed>|null, current: array<string, mixed>|null}|WP_Error The rule before and after, or the error.
+     * @return array{previous: array<string, mixed>, current: array<string, mixed>}|WP_Error The rule before and after, or the error.
      */
     public function update( int $id, array $input ) {
         $previous = $this->get( $id );
@@ -164,9 +166,14 @@ class RedirectAbilityService {
             return self::ability_error( $result );
         }
 
+        $current = $this->get( $id );
+        if ( null === $previous || null === $current ) {
+            return AbilityError::create( 'not_found' );
+        }
+
         return array(
             'previous' => $previous,
-            'current'  => $this->get( $id ),
+            'current'  => $current,
         );
     }
 
