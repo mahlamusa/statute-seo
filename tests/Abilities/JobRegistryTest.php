@@ -311,6 +311,34 @@ class JobRegistryTest extends AbilitiesTestCase {
     }
 
     /**
+     * Live jobs ahead of an expired one do not keep the prune from deleting it,
+     * and the prune deletes no more than its limit.
+     *
+     * @return void
+     */
+    public function test_prune_expired_looks_past_live_jobs(): void {
+        $jobs = $this->registry();
+        $live = array();
+        for ( $i = 0; $i < 3; $i++ ) {
+            $live[] = $this->start( $jobs, 'site_audit', (string) $i, 3 );
+        }
+        $expired = array( $this->start( $jobs, 'site_audit', '3', 3 ), $this->start( $jobs, 'site_audit', '4', 3 ) );
+        foreach ( $expired as $job_id ) {
+            $this->options[ JobRegistry::OPTION_PREFIX . $job_id ]['created_at'] = time() - JobRegistry::TTL - 1;
+        }
+
+        $this->assertSame( 1, $jobs->prune_expired( 1 ) );
+        $this->assertArrayNotHasKey( JobRegistry::OPTION_PREFIX . $expired[0], $this->options );
+        $this->assertArrayHasKey( JobRegistry::OPTION_PREFIX . $expired[1], $this->options );
+
+        $this->assertSame( 1, $jobs->prune_expired( 3 ) );
+        $this->assertArrayNotHasKey( JobRegistry::OPTION_PREFIX . $expired[1], $this->options );
+        foreach ( $live as $job_id ) {
+            $this->assertArrayHasKey( JobRegistry::OPTION_PREFIX . $job_id, $this->options );
+        }
+    }
+
+    /**
      * The get-job-status ability is read-only and answers the registry status.
      *
      * @return void
