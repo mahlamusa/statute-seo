@@ -231,6 +231,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $resolve = $registered['statute-seo/resolve-404']->input_schema();
         $this->assertSame( array( 'redirect', 'ignore' ), $resolve['properties']['action']['enum'] );
         $this->assertSame( array( 301, 302 ), $resolve['properties']['redirect_type']['enum'] );
+        $this->assertSame( $create['properties']['target_url']['maxLength'], $resolve['properties']['target_url']['maxLength'], 'The 404 log stores targets as long as a rule does.' );
 
         $bad = (object) array(
             'id'     => 5,

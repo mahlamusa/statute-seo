@@ -63,7 +63,7 @@ class Monitor404ServiceBulkRedirectTest extends TestCase {
     }
 
     /**
-     * Swap in a database that refuses every query, as MySQL does for a value too long for its column.
+     * Swap in a database that refuses every query.
      *
      * @return void
      */
