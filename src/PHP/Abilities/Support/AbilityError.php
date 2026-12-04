@@ -37,7 +37,7 @@ defined( 'ABSPATH' ) || exit;
  * | `forbidden_setting`       | `keys`                                |
  * | `module_inactive`         | none                                  |
  * | `job_not_found`           | none                                  |
- * | `job_running`             | `job_id`                              |
+ * | `job_running`             | `job_id`, unless the run is starting  |
  * | `not_found`               | none                                  |
  * | `invalid_input`           | `reason`                              |
  * | `exception`               | none                                  |

@@ -305,7 +305,7 @@ New `abilities` section:
 | `forbidden_setting` | `keys` |
 | `module_inactive` | none |
 | `job_not_found` | none |
-| `job_running` | `job_id` |
+| `job_running` | `job_id`, the job that follows the running run. None while another request is still starting that run: the agent calls again shortly. |
 | `not_found` | none |
 | `invalid_input` | `reason` |
 | `exception` | none (HTTP 500). The callback failed unexpectedly; what it threw is not sent to the agent and is written to the PHP error log while `WP_DEBUG` is on. |
