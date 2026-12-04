@@ -69,6 +69,15 @@ class RedirectAbilities implements AbilityProvider {
     private const MAX_LOG_URL = 255;
 
     /**
+     * Actions resolve-404 runs.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const RESOLVE_ACTIONS = array( 'redirect', 'ignore' );
+
+    /**
      * Redirect rules.
      *
      * @since 1.0.0
@@ -446,7 +455,7 @@ class RedirectAbilities implements AbilityProvider {
                     ),
                     'action'        => array(
                         'type'        => 'string',
-                        'enum'        => array( 'redirect', 'ignore' ),
+                        'enum'        => self::RESOLVE_ACTIONS,
                         'description' => __( 'redirect to send visitors to target_url, or ignore.', 'statute-seo' ),
                     ),
                     'target_url'    => array(
@@ -497,6 +506,9 @@ class RedirectAbilities implements AbilityProvider {
             ->with_object_type( 'redirect' )
             ->with_guard(
                 static function ( array $input ) use ( $not_found ): ?WP_Error {
+                    if ( ! in_array( $input['action'] ?? '', self::RESOLVE_ACTIONS, true ) ) {
+                        return AbilityError::create( 'invalid_input', array( 'reason' => __( 'action must be redirect or ignore', 'statute-seo' ) ) );
+                    }
                     if ( ! $not_found->exists( (int) $input['id'] ) ) {
                         return AbilityError::create( 'not_found' );
                     }

@@ -622,7 +622,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * A missing entry, Redirections off for a redirect, and a redirect without a target are refused and not logged.
+     * A missing entry, an unknown action, Redirections off for a redirect, and a redirect without a target are refused and not logged.
      *
      * @return void
      */
@@ -639,6 +639,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
 
         $this->assertSame( 'not_found', $this->call( 'resolve-404', array( 'id' => 404 ) + $redirect )->get_error_code() );
         $this->assertSame( 'invalid_input', $this->call( 'resolve-404', array( 'target_url' => 'javascript:alert(1)' ) + $redirect )->get_error_code() );
+        $this->assertSame( 'invalid_input', $this->call( 'resolve-404', array( 'action' => 'delete' ) + $redirect )->get_error_code() );
 
         $this->enable_modules( array( 'ai-agent-access', '404-monitor' ) );
         $this->assertSame( 'module_inactive', $this->call( 'resolve-404', $redirect )->get_error_code() );
