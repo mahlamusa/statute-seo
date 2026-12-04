@@ -641,8 +641,9 @@ function loadSettings() {
 function applySettings(monitor) {
   settings.mode = monitor.mode || 'simple'
   settings.ignore_query_params = monitor.ignore_query_params !== false
-  settings.exclude_patterns = monitor.exclude_patterns || '/wp-admin/\n/wp-includes/\n/favicon.ico'
-  settings.log_limit = monitor.log_limit || 1000
+  // A cleared field is stored as '' or 0, so show it as stored instead of the default.
+  settings.exclude_patterns = monitor.exclude_patterns ?? '/wp-admin/\n/wp-includes/\n/favicon.ico'
+  settings.log_limit = monitor.log_limit ?? 1000
 }
 
 async function saveSettings() {

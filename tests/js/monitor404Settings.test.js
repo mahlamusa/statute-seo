@@ -135,4 +135,28 @@ describe('404 Monitor settings tab', () => {
         expect(message.error).toHaveBeenCalledWith('Failed to save settings.')
         expect(message.success).not.toHaveBeenCalled()
     })
+
+    it('shows a cleared log limit and exclude list as stored, not as the defaults', async () => {
+        const stored = { ...STORED, exclude_patterns: '', log_limit: 0 }
+        api.post.mockResolvedValue({ data: { success: true, settings: { values: { '404_monitor': stored } } } })
+        const el = await mountSettingsTab()
+        const patterns = el.querySelector('textarea')
+        patterns.value = ''
+        patterns.dispatchEvent(new Event('input'))
+        const limit = el.querySelector('input[type="number"]')
+        limit.value = ''
+        limit.dispatchEvent(new Event('input'))
+        await nextTick()
+
+        await save(el)
+
+        expect(message.success).toHaveBeenCalled()
+        expect(el.querySelector('textarea').value).toBe('')
+        expect(el.querySelector('input[type="number"]').value).toBe('0')
+
+        document.body.innerHTML = ''
+        const again = await mountSettingsTab()
+        expect(again.querySelector('textarea').value).toBe('')
+        expect(again.querySelector('input[type="number"]').value).toBe('0')
+    })
 })
