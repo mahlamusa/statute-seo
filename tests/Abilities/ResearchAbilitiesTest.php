@@ -385,11 +385,10 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
             'dry_run'     => true,
         );
 
-        // AI source: 1 plus 1 per 10 keywords of the default limit of 50.
-        $this->assertSame( 6, $this->call( 'keyword-research', array( 'seed' => 'divorce' ) + $dry )['estimate'] );
-        // Live data: 2 plus 1 for each started 10 of 15 keywords.
+        // Keyword research costs the flat price of its source, whatever the limit.
+        $this->assertSame( 1, $this->call( 'keyword-research', array( 'seed' => 'divorce' ) + $dry )['estimate'] );
         $this->assertSame(
-            4,
+            2,
             $this->call(
                 'keyword-research',
                 array(
@@ -400,7 +399,7 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
             )['estimate']
         );
         $this->assertSame(
-            21,
+            1,
             $this->call(
                 'keyword-research',
                 array(
@@ -428,17 +427,17 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
             'keyword-research',
             array(
                 'seed'        => 'divorce',
-                'max_credits' => 5,
+                'max_credits' => 0,
             )
         );
 
         $this->assertSame( 'credit_budget_exceeded', $result->get_error_code() );
-        $this->assertSame( 6, $result->get_error_data()['estimate'] );
+        $this->assertSame( 1, $result->get_error_data()['estimate'] );
         $this->assertCount( 0, $this->db->rows );
     }
 
     /**
-     * An unknown keyword volumes or flat price refuses with pricing_unavailable.
+     * An unknown flat price refuses with pricing_unavailable.
      *
      * @return void
      */
@@ -453,6 +452,7 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
                 'keyword-research',
                 array(
                     'seed'        => 'divorce',
+                    'source'      => 'dataforseo',
                     'max_credits' => 50,
                 )
             )->get_error_code()

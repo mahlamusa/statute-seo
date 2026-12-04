@@ -18,12 +18,12 @@ defined( 'ABSPATH' ) || exit;
  * suggestion or cloud audit call could cost, from the prices in the Statute
  * Cloud context.
  *
- * Each of these is one Statute Cloud job at a flat price (`pricing.actions`).
- * Keyword research also counts the keyword volumes price
- * (`pricing.keyword_volumes`, credits per 10 keywords) for every 10 keywords
- * of the requested limit, so the estimate stays the most the call could cost
- * should Statute Cloud charge volumes on research. A price the context does
- * not report gives null, which the credit guard answers with
+ * Each of these is one Statute Cloud job at a flat price (`pricing.actions`):
+ * Statute Cloud reserves that price when it accepts the job and never keeps
+ * more. Keyword research is charged the flat price of its source whatever
+ * the limit, since the limit is not sent to Statute Cloud and only trims
+ * the list the run returned. A price the
+ * context does not report gives null, which the credit guard answers with
  * `pricing_unavailable`; no price is guessed.
  *
  * @since 1.0.0
@@ -94,7 +94,7 @@ final class ResearchEstimates {
     public const DEFAULT_LIMIT = 50;
 
     /**
-     * Most keywords a keyword research call returns.
+     * Most keywords a keyword research call returns: the rows the plugin keeps of one Statute Cloud run.
      *
      * @since 1.0.0
      *
@@ -131,20 +131,17 @@ final class ResearchEstimates {
     }
 
     /**
-     * Keyword research: the source's flat price plus the keyword volumes price for every 10 keywords of the limit.
+     * Keyword research: the flat price of the source, whatever the limit.
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $input   Input with `source` and `limit`.
+     * @param array<string, mixed> $input   Input with `source`.
      * @param array<string, mixed> $context Statute Cloud context.
      *
-     * @return int|null Credits, or null when a price is unknown.
+     * @return int|null Credits, or null when the price is unknown.
      */
     public static function keyword_research( array $input, array $context ): ?int {
-        $flat    = self::flat( self::keyword_action( $input ), $context );
-        $volumes = $context['pricing']['keyword_volumes'] ?? null;
-
-        return null !== $flat && is_int( $volumes ) ? $flat + (int) ceil( self::keyword_limit( $input ) / 10 ) * $volumes : null;
+        return self::flat( self::keyword_action( $input ), $context );
     }
 
     /**

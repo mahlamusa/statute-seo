@@ -190,7 +190,7 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/keyword-research',
             __( 'Research keywords', 'statute-seo' ),
-            __( 'Expands a seed keyword into related keyword ideas with search volume, difficulty, intent and cost per click, with Statute Cloud, in the background. source ai uses AI keyword research; source dataforseo uses live keyword data, which may need a higher Statute Cloud plan (plan_required names it). Costs the flat price of the source (prices.actions.keyword_research or prices.actions.dataforseo_keyword_ideas, see statute-seo/get-credit-balance) plus the keyword volumes price for every 10 keywords of limit; that worst case must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result lists up to limit keywords once complete. The result replaces the user\'s latest keyword research in the Statute SEO keyword research panel.', 'statute-seo' ),
+            __( 'Expands a seed keyword into related keyword ideas with search volume, difficulty, intent and cost per click, with Statute Cloud, in the background. source ai uses AI keyword research; source dataforseo uses live keyword data, which may need a higher Statute Cloud plan (plan_required names it). Costs the flat price of the source (prices.actions.keyword_research or prices.actions.dataforseo_keyword_ideas, see statute-seo/get-credit-balance), whatever the limit, which must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result lists up to limit keywords once complete. The result replaces the user\'s latest keyword research in the Statute SEO keyword research panel, so read it before starting another run. While the user\'s previous run is still waiting for its result, nothing is sent or charged: the call fails with job_running, whose job_id follows that run. While another request is still starting a run for the user, the call fails with job_running without a job_id and nothing is charged; call again shortly to follow that run.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'seed' ),
@@ -212,7 +212,7 @@ class ResearchAbilities implements AbilityProvider {
                         'minimum'     => 1,
                         'maximum'     => ResearchEstimates::MAX_LIMIT,
                         'default'     => ResearchEstimates::DEFAULT_LIMIT,
-                        'description' => __( 'Most keywords the result lists, up to 200. Defaults to 50.', 'statute-seo' ),
+                        'description' => __( 'Most keywords the result lists, up to 200. Defaults to 50. The limit only trims the list the run returned, so any limit costs the same.', 'statute-seo' ),
                     ),
                 ),
             ),
@@ -238,7 +238,7 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/create-content-brief',
             __( 'Create a content brief', 'statute-seo' ),
-            __( 'Writes a content brief for a target keyword with Statute Cloud, in the background, from the live search results in a country and the site language: an outline of H2 and H3 headings, the questions searchers ask, a target word count, related terms and the competing pages. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.content_brief price (see statute-seo/get-credit-balance), which must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the brief once complete. Nothing is written to a post. The brief replaces the user\'s latest brief in the Statute SEO content brief panel.', 'statute-seo' ),
+            __( 'Writes a content brief for a target keyword with Statute Cloud, in the background, from the live search results in a country and the site language: an outline of H2 and H3 headings, the questions searchers ask, a target word count, related terms and the competing pages. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.content_brief price (see statute-seo/get-credit-balance), which must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the brief once complete. Nothing is written to a post. The brief replaces the user\'s latest brief in the Statute SEO content brief panel, so read it before starting another brief. While the user\'s previous brief is still waiting for its result, nothing is sent or charged: the call fails with job_running, whose job_id follows that brief. While another request is still starting a brief for the user, the call fails with job_running without a job_id and nothing is charged; call again shortly to follow that brief.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'keyword' ),
@@ -343,7 +343,7 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/run-cloud-audit',
             __( 'Run the cloud audit', 'statute-seo' ),
-            __( 'Runs the Statute Cloud audit of the whole site, in the background: its authority score, backlinks, referring domains, estimated organic traffic and keywords, and its top pages and keywords, as in the Site Auditor. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.cloud_audit price (see statute-seo/get-credit-balance), which must fit max_credits. If a cloud audit is already running, no new one is sent or charged and the job_id follows the running one (already_running is true). Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the audit once complete.', 'statute-seo' ),
+            __( 'Runs the Statute Cloud audit of the whole site, in the background: its authority score, backlinks, referring domains, estimated organic traffic and keywords, and its top pages and keywords, as in the Site Auditor. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.cloud_audit price (see statute-seo/get-credit-balance), which must fit max_credits. If a cloud audit is already running, no new one is sent or charged and the job_id follows the running one (already_running is true). While another request is still sending a cloud audit, the call fails with cloud_audit_running (409) and nothing is charged; call again shortly to follow that audit. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the audit once complete.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'properties' => array(),

@@ -150,7 +150,7 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | `generate-alt-text` | $, J | `upload_files` and the matching REST route check | – | 1 per image × images without alt. Images with alt are skipped at no cost. |
 | `generate-faq` | $ | `edit_post` (FaqController) | – | Flat FAQ price. |
 | `suggest-internal-links` | $ | `edit_post` (InternalLinksController) | – | Flat price. The required plan is taken from `pricing.required_plans`. |
-| `keyword-research` | $ | `statute_seo_optimizer` ‖ admin (KeywordResearchController) | – | Flat price plus `keyword_volumes` (credits per 10 keywords) × the requested limit. |
+| `keyword-research` | $ | `statute_seo_optimizer` ‖ admin (KeywordResearchController) | – | Flat price of the source, whatever the limit: Statute Cloud charges each run its flat price, and the limit (at most 200) is not sent and only trims the list the run returned. |
 | `create-content-brief` | $ | `statute_seo_optimizer` ‖ admin and `edit_posts` (ContentBriefController) | – | Flat price. |
 | `create-article-draft` | $, J | `statute_seo_optimizer` ‖ admin and `edit_posts` (ArticleDraftController) | `content-writer` | The word limit × per-word rate for the chosen quality (`WritingPricing`), plus the fixed prices of the research, outline, FAQ and image steps requested. The run's word limit is set to the requested limit, so the charge can't exceed the estimate. |
 | `run-cloud-audit` | $, J | `CloudAuditTool::CAPABILITY` (`manage_options`) | `seo-analysis` | Flat price. |
@@ -240,7 +240,7 @@ src/PHP/Abilities/
 1. Core validates the input against `input_schema`, then semantic validation runs (the object exists and is the right type).
    1a. The input is cast to the types of `input_schema` (`"12"` to 12, `"true"` to true), as the REST route of WordPress 7.1 does and WordPress 6.9 and direct calls do not. The permission callback, the guards and the service get the cast input. Input that cannot be cast is refused with `invalid_input` and not logged.
 2. `ConfirmGuard` and `SettingsGuard`, for C abilities and `update-settings`, and the other guards of an ability (for example `start-site-audit` refuses a site with no published post).
-3. `CreditGuard`, for $ abilities. It estimates from `CloudContext`: `pricing.actions` for flat prices, `rank_check` and `keyword_volumes` for the object prices, `required_plans` for plan gates, and `WritingPricing` for drafts. Then it applies `max_credits`, the ceiling, `dry_run` and the balance. If prices are unknown, it refuses with `pricing_unavailable` and never guesses.
+3. `CreditGuard`, for $ abilities. It estimates from `CloudContext`: `pricing.actions` for flat prices, `rank_check` for the object prices, `required_plans` for plan gates, and `WritingPricing` for drafts. Then it applies `max_credits`, the ceiling, `dry_run` and the balance. If prices are unknown, it refuses with `pricing_unavailable` and never guesses.
 4. Service call. Bulk calls check permission per item and report items they couldn't process in `skipped`, each with a reason. A call that starts a job stores its cast input with the job. A callback that throws, or returns something else than an outcome or an error, is answered with `exception`.
 5. `AbilityLogRepository::record()` for non-readonly abilities, on success or failure (not for guard refusals). A row that cannot be saved is written to the PHP error log while `WP_DEBUG` is on.
 6. The output is shaped to `output_schema`.
@@ -305,7 +305,7 @@ New `abilities` section:
 | `forbidden_setting` | `keys` |
 | `module_inactive` | none |
 | `job_not_found` | none |
-| `job_running` | `job_id` |
+| `job_running` | `job_id`, the job that follows the running run. None while another request is still starting that run: the agent calls again shortly. |
 | `not_found` | none |
 | `invalid_input` | `reason` |
 | `exception` | none (HTTP 500). The callback failed unexpectedly; what it threw is not sent to the agent and is written to the PHP error log while `WP_DEBUG` is on. |
