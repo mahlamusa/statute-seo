@@ -543,6 +543,8 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
     /**
      * Accepted runs call their service with the input, match the output schema and log one row each.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_accepted_runs_are_logged_once(): void {
@@ -595,6 +597,8 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
 
     /**
      * A service error is answered as it is and logged as a failed run.
+     *
+     * @since 1.0.0
      *
      * @return void
      */

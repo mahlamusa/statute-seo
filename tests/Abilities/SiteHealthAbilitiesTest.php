@@ -668,6 +668,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     /**
      * The bulk audit job completes once every post has a fresh audit, with each new score.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_bulk_audit_job_status(): void {
@@ -783,6 +785,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     /**
      * When the audit queue is empty, posts whose audit never ran count as done, so the job ends.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_bulk_audit_job_ends_when_the_queue_is_empty(): void {
@@ -808,6 +812,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
 
     /**
      * A post neither audited nor editable by the reader any more reads no_access, so the answer does not tell whether it was audited.
+     *
+     * @since 1.0.0
      *
      * @return void
      */

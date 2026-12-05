@@ -403,6 +403,8 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
     /**
      * A source URL that already has a rule answers that rule, unchanged, with created false, and is logged as a failure.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_create_redirect_with_a_duplicate_source_returns_the_existing_rule(): void {

@@ -87,12 +87,16 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * Runs in place of each one-second wait of a start while another request is starting the same run.
      *
+     * @since 1.0.0
+     *
      * @var callable
      */
     private $pause;
 
     /**
      * Number of waits, and of drops of this request's cache, so far.
+     *
+     * @since 1.0.0
      *
      * @var array{pauses: int, flushes: int}
      */
@@ -103,6 +107,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
 
     /**
      * Set up the meta stubs, the lock table and the mocked client.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -163,6 +169,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
 
     /**
      * Starter whose waits run {@see self::$pause} instead of sleeping.
+     *
+     * @since 1.0.0
      *
      * @return JobStart Starter.
      */
@@ -231,6 +239,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
      * already_running with a job that follows the first, sends nothing, and
      * leaves the first job's result in place.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_keyword_research_job(): void {
@@ -288,6 +298,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * A content brief while the user's previous brief still waits for its result sends nothing and answers already_running with a job that follows it.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_parallel_content_brief_follows_the_pending_one(): void {
@@ -312,6 +324,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * A start while another request holds the user's start lock of the tool through the whole wait sends nothing and answers job_running without a job.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_start_while_another_request_starts_sends_nothing(): void {
@@ -334,6 +348,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
 
     /**
      * A start while another request is starting a run waits for it, then follows the run it recorded without sending or charging another.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -482,6 +498,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * An agent call while another request for the same post's FAQ is being sent waits, then follows the job it sent and is not charged.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_overlapping_faq_request_is_not_charged(): void {
@@ -509,6 +527,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
 
     /**
      * A FAQ call that waited for another request reports already_running from the post's meta read under the lock, not from what this request cached before.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -557,6 +577,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * An agent call while another request holds the post's FAQ lock through the whole wait sends nothing and answers job_running.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_faq_request_still_being_sent_after_the_wait_answers_job_running(): void {
@@ -574,6 +596,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
 
     /**
      * An agent call for the same FAQ request as a running drawer run follows that job and is not charged again.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -742,6 +766,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * Link suggestions follow a request for the same content still running, also once another request sending it is done, and a new request does not.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_internal_links_follow_a_running_request(): void {
@@ -801,6 +827,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * The cloud audit follows a running audit, starts one otherwise, and answers any other refusal as the ability error.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_cloud_audit_start(): void {
@@ -839,6 +867,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
      * The object cache here cannot drop its in-memory copy between two calls,
      * so only the start lock clearing the run option keeps the second call
      * from sending and charging a second audit.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
