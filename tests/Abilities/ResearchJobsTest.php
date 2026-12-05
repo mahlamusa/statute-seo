@@ -508,6 +508,53 @@ class ResearchJobsTest extends AbilitiesTestCase {
     }
 
     /**
+     * A FAQ call that waited for another request reports already_running from the post's meta read under the lock, not from what this request cached before.
+     *
+     * @return void
+     */
+    public function test_faq_followed_after_the_wait_reads_already_running_under_the_lock(): void {
+        $this->api->shouldNotReceive( 'faq' );
+        $cached = array();
+        Functions\when( 'wp_cache_supports' )->justReturn( false );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) use ( &$cached ) {
+                if ( ! array_key_exists( (int) $post_id, $cached ) ) {
+                    // This request keeps the post's meta it read first, as the object cache would.
+                    $cached[ (int) $post_id ] = $this->post_meta[ (int) $post_id ] ?? array();
+                }
+                return $cached[ (int) $post_id ][ $key ] ?? '';
+            }
+        );
+        Functions\when( 'wp_cache_delete' )->alias(
+            static function ( $key, $group = '' ) use ( &$cached ): bool {
+                if ( 'post_meta' === $group ) {
+                    unset( $cached[ (int) $key ] );
+                }
+                return true;
+            }
+        );
+        // Read the post's meta before the other request sends, as a call made earlier in this request would.
+        $this->assertNull( LatestPostJob::in_flight( 5, FaqJobHandler::TYPE ) );
+        $other = new PostJobClaims( FaqJobHandler::TYPE );
+        $other->hold( 5 );
+        $this->pause = function () use ( $other ): void {
+            $this->queue_faq(
+                array(
+                    'post_id' => 5,
+                    'content' => 'Text',
+                )
+            );
+            $other->release();
+        };
+
+        $outcome = $this->posts()->faq( array( 'post_id' => 5 ) );
+
+        $this->assertTrue( $outcome->output()['already_running'] );
+        $this->assertSame( '5:cloud-faq', $this->jobs->find( $outcome->job_id() )['ref'] );
+        $this->assertSame( 0, $this->waits['flushes'] );
+    }
+
+    /**
      * An agent call while another request holds the post's FAQ lock through the whole wait sends nothing and answers job_running.
      *
      * @return void
@@ -784,6 +831,63 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $refusing->shouldReceive( 'start' )->andReturn( new WP_Error( 'authority_data_unavailable', 'Not now.', array( 'status' => 503 ) ) );
         $error = ( new CloudAuditJobs( $refusing, $run, $this->failure(), $this->jobs, $this->starter() ) )->start();
         $this->assertSame( 'authority_data_unavailable', $error->get_error_code() );
+    }
+
+    /**
+     * A cloud audit start that waited for another request reads the run that request recorded, not the run this request cached, so the audit is sent once.
+     *
+     * The object cache here cannot drop its in-memory copy between two calls,
+     * so only the start lock clearing the run option keeps the second call
+     * from sending and charging a second audit.
+     *
+     * @return void
+     */
+    public function test_cloud_audit_waiting_for_another_request_is_sent_once(): void {
+        $cached = array();
+        Functions\when( 'wp_cache_supports' )->justReturn( false );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+        Functions\when( 'current_time' )->justReturn( '2026-12-05 10:00:00' );
+        Functions\when( 'get_option' )->alias(
+            function ( $name, $fallback = false ) use ( &$cached ) {
+                if ( CloudAuditRun::OPTION_KEY !== $name ) {
+                    return $this->options[ $name ] ?? $fallback;
+                }
+                if ( ! array_key_exists( $name, $cached ) ) {
+                    // This request keeps the first value it read, as the object cache would.
+                    $cached[ $name ] = $this->options[ $name ] ?? null;
+                }
+                return $cached[ $name ] ?? $fallback;
+            }
+        );
+        Functions\when( 'wp_cache_delete' )->alias(
+            static function ( $key, $group = '' ) use ( &$cached ): bool {
+                if ( 'options' === $group && ( CloudAuditRun::OPTION_KEY === $key || 'notoptions' === $key ) ) {
+                    unset( $cached[ CloudAuditRun::OPTION_KEY ] );
+                }
+                return true;
+            }
+        );
+        $this->api->shouldReceive( 'cloud_audit' )->once()->andReturnUsing(
+            static function (): JobReceipt {
+                PendingJobs::add( 'cloud-other', array( 'type' => 'cloud_audit' ) );
+                return new JobReceipt( 'cloud-other', 'queued', null );
+            }
+        );
+        $token = OptionLock::acquire( SiteCloudAudit::START_LOCK, 60 );
+        $this->assertNotNull( $token );
+        $this->pause = function () use ( $token ): void {
+            // The other request sends its audit: it holds the lock, records the run and releases it.
+            OptionLock::release( SiteCloudAudit::START_LOCK, $token );
+            $this->assertIsArray( ( new SiteCloudAudit( $this->api, new CloudAuditRun() ) )->start() );
+        };
+        $audit       = new SiteCloudAudit( $this->api, new CloudAuditRun() );
+
+        $outcome = ( new CloudAuditJobs( $audit, new CloudAuditRun(), $this->failure(), $this->jobs, $this->starter() ) )->start();
+
+        $this->assertInstanceOf( AbilityOutcome::class, $outcome );
+        $this->assertTrue( $outcome->output()['already_running'] );
+        $this->assertSame( 'cloud-other', $this->jobs->find( $outcome->job_id() )['ref'] );
+        $this->assertSame( 0, $this->waits['flushes'], 'The object cache could not drop its in-memory copy.' );
     }
 
     /**

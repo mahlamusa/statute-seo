@@ -144,9 +144,10 @@ final class InternalLinksService {
      * @param int  $post_id Post to suggest links for.
      * @param bool $force   Ask again even when suggestions for this content are cached.
      *
-     * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>}|WP_Error
-     *         Completed with suggestions, or pending with the hash to poll; an error when the post cannot be sent, another
-     *         request is sending a job for it (`in_progress`, 409) or the cloud refused.
+     * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>, reused?: bool}|WP_Error
+     *         Completed with suggestions, or pending with the hash to poll (`reused` true when it follows a job already
+     *         running for the same content); an error when the post cannot be sent, another request is sending a job for
+     *         it (`in_progress`, 409) or the cloud refused.
      */
     public function request( int $post_id, bool $force ) {
         $post = get_post( $post_id );
@@ -192,8 +193,9 @@ final class InternalLinksService {
      * @param array<string, mixed> $context Context sent to Statute Cloud.
      * @param bool                 $force   Ask again even when suggestions for this content are cached.
      *
-     * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>}|WP_Error
-     *         Completed with suggestions, or pending with the hash to poll; the error when the cloud refused.
+     * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>, reused?: bool}|WP_Error
+     *         Completed with suggestions, or pending with the hash to poll (`reused` true when it follows a job already
+     *         running for the same content); the error when the cloud refused.
      */
     private function request_held( int $post_id, array $context, bool $force ) {
         $generation = (int) get_post_meta( $post_id, self::GENERATION_META_KEY, true );
@@ -204,7 +206,7 @@ final class InternalLinksService {
                 return $status;
             }
             if ( null === $status && $this->in_flight( $post_id, $hash ) ) {
-                return $this->pending( $hash );
+                return $this->pending( $hash ) + array( 'reused' => true );
             }
             $force = null !== $status;
         }

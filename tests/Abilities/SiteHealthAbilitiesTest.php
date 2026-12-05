@@ -807,6 +807,36 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
+     * A post neither audited nor editable by the reader any more reads no_access, so the answer does not tell whether it was audited.
+     *
+     * @return void
+     */
+    public function test_bulk_audit_post_not_audited_and_not_editable_reads_no_access(): void {
+        $this->post( 1 );
+        $this->post( 2 );
+        $this->editable = array( 1, 2 );
+        $this->registrar()->register();
+        $output = $this->call( 'start-bulk-audit', array( 'post_ids' => array( 1, 2 ) ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+
+        // Post 1 still lets the reader follow the job; post 2 was neither audited nor stays editable.
+        $this->editable = array( 1 );
+        $status         = $this->jobs->status( $output['job_id'] );
+
+        $this->assertSame( 'complete', $status['status'] );
+        $this->assertSame( 'not_audited', $status['result']['posts'][0]['reason'] );
+        $this->assertSame(
+            array(
+                'post_id' => 2,
+                'score'   => null,
+                'reason'  => 'no_access',
+            ),
+            $status['result']['posts'][1]
+        );
+    }
+
+    /**
      * Reads are not logged.
      *
      * @return void

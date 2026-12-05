@@ -389,7 +389,7 @@ class ResearchAbilities implements AbilityProvider {
             ),
             'already_running' => array(
                 'type'        => 'boolean',
-                'description' => __( 'True when the same run was already going and the job follows it; nothing new was sent or charged.', 'statute-seo' ),
+                'description' => __( 'True when job_id follows a run already in progress instead of a new one; nothing new was sent or charged. For keyword research and content briefs that is the user\'s run already in progress, which may have other input than this call.', 'statute-seo' ),
             ),
         );
 

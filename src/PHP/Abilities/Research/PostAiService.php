@@ -136,13 +136,12 @@ class PostAiService {
 
         return $this->start->follow(
             function () use ( $post_id ) {
-                $running = LatestPostJob::in_flight( $post_id, FaqJobHandler::TYPE );
                 $receipt = $this->faq->start( $post_id );
                 if ( is_wp_error( $receipt ) ) {
                     return $this->failure->error( $receipt );
                 }
 
-                return $this->started( self::FAQ, $post_id, $receipt->job_id, null !== $running && $running['job_id'] === $receipt->job_id );
+                return $this->started( self::FAQ, $post_id, $receipt->job_id, $receipt->reused );
             },
             FaqService::IN_PROGRESS
         );
@@ -166,15 +165,12 @@ class PostAiService {
 
         return $this->start->follow(
             function () use ( $post_id ) {
-                $running = LatestPostJob::in_flight( $post_id, InternalLinksHandler::TYPE );
-                $result  = $this->links->request( $post_id, false );
+                $result = $this->links->request( $post_id, false );
                 if ( is_wp_error( $result ) ) {
                     return $this->failure->error( $result );
                 }
 
-                $following = InternalLinksService::PENDING === $result['status'] && null !== $running && $running['hash'] === $result['hash'];
-
-                return $this->started( self::INTERNAL_LINKS, $post_id, $result['hash'], $following );
+                return $this->started( self::INTERNAL_LINKS, $post_id, $result['hash'], ! empty( $result['reused'] ) );
             },
             InternalLinksService::IN_PROGRESS
         );

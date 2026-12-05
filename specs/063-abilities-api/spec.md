@@ -59,7 +59,7 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | MCP | Rely on the separate MCP Adapter. Every ability sets `meta.mcp.public = true`. |
 | On/off | New module **AI Agent Access** (`ai-agent-access`), on by default. Off means no Statute SEO abilities are registered. |
 | Architecture | Callbacks call services. Logic that lives in a REST controller is extracted into a service the controller and ability share. Permission checks are shared the same way. |
-| Long-running work | Start abilities return a `job_id`. `get-job-status` reports progress and results. A start that finds the same run already going sends and charges nothing and answers a success with `already_running: true` and a `job_id` that follows that run. |
+| Long-running work | Start abilities return a `job_id`. `get-job-status` reports progress and results. A start that finds the same run already going sends and charges nothing and answers a success with `already_running: true` and a `job_id` that follows that run. For `keyword-research` and `create-content-brief` that is the user's run already in progress, which may have other input. |
 | Credits | Every credit-spending ability requires `max_credits`. It computes a worst-case estimate and refuses when that exceeds `max_credits` or the site ceiling (default 50 per call). `dry_run: true` returns the estimate only. |
 | Destructive changes | Allowed, annotated `destructive: true`, behind the settings or status-tools permission. Site-wide indexing changes also need `confirm: true`. |
 | Meta writes | Values the agent gives overwrite, like a drawer edit, and the response returns the previous values. AI-generated suggestions keep the existing rule (empty field filled, a field with a value waits for review). |
@@ -104,7 +104,7 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | `get-site-overview` | R | `statute_seo_dashboard` ‖ admin (DashboardController) | – | Authority Score, action items, score distribution, issue counts. |
 | `start-site-audit` | W, J | `statute_seo_site_auditor` ‖ admin (SiteAuditController) | `seo-analysis` | If an audit is running, returns its job instead of starting another. Gated like the Site Auditor menu (`Admin.php:181`). |
 | `get-site-audit` | R | same | `seo-analysis` | Critical, Warning and Info, paginated. |
-| `start-bulk-audit` | W, J | `edit_post` per post (BulkAuditController) | – | Post IDs (max 500) or a `find-posts` filter. Posts the user can't edit go in `skipped`. In the job result, a null score has a `reason`: `not_audited`, or `no_access` when the reader can no longer edit the post. |
+| `start-bulk-audit` | W, J | `edit_post` per post (BulkAuditController) | – | Post IDs (max 500) or a `find-posts` filter. Posts the user can't edit go in `skipped`. In the job result, a null score has a `reason`: `not_audited`, or `no_access` when the reader cannot edit the post or it no longer exists (this wins, so the answer never tells whether such a post was audited). |
 | `get-job-status` | R | the starting user or `manage_options` | – | Any `job_id` from a J ability. |
 | `list-broken-links` | R | BrokenLinksController dashboard check | – | Paginated, filter by post and status. |
 | `recheck-broken-links` | W | BrokenLinksController recheck check (`edit_post` per post) | – | |

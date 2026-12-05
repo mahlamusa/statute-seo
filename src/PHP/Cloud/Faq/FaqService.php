@@ -122,12 +122,12 @@ final class FaqService {
      * @param int                  $post_id Post ID.
      * @param array<string, mixed> $body    Request body from the builder.
      *
-     * @return JobReceipt|WP_Error Receipt (the running job's when one exists), or the error.
+     * @return JobReceipt|WP_Error Receipt (the running job's, marked reused, when one exists), or the error.
      */
     private function submit( int $post_id, array $body ) {
         $running = LatestPostJob::in_flight( $post_id, FaqJobHandler::TYPE );
         if ( null !== $running && FaqRequestBuilder::hash( $body ) === $running['hash'] ) {
-            return new JobReceipt( $running['job_id'], 'queued', null );
+            return JobReceipt::reused( $running['job_id'] );
         }
 
         $receipt = $this->api_client->faq( $body );

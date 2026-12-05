@@ -50,6 +50,15 @@ final class JobReceipt {
     public ?int $eta_seconds;
 
     /**
+     * Whether this is the receipt of a job already running, reused instead of sending a new one.
+     *
+     * @since 1.0.0
+     *
+     * @var bool
+     */
+    public bool $reused = false;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -62,5 +71,21 @@ final class JobReceipt {
         $this->job_id      = $job_id;
         $this->status      = $status;
         $this->eta_seconds = $eta_seconds;
+    }
+
+    /**
+     * The receipt of a queued job already running, reused instead of sending a new one.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Job identifier of the running job.
+     *
+     * @return self Receipt marked as reused.
+     */
+    public static function reused( string $job_id ): self {
+        $receipt         = new self( $job_id, 'queued', null );
+        $receipt->reused = true;
+
+        return $receipt;
     }
 }
