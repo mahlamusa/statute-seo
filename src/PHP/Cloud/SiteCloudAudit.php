@@ -138,6 +138,10 @@ class SiteCloudAudit {
             return $this->running_error();
         }
 
+        // This request may have cached the run before the lock, so read the run another request recorded meanwhile.
+        wp_cache_delete( CloudAuditRun::OPTION_KEY, 'options' );
+        wp_cache_delete( 'notoptions', 'options' );
+
         try {
             return $this->start_locked();
         } finally {

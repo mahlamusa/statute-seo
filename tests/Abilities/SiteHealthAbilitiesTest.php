@@ -668,6 +668,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     /**
      * The bulk audit job completes once every post has a fresh audit, with each new score.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_bulk_audit_job_status(): void {
@@ -741,10 +743,12 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
                     array(
                         'post_id' => 2,
                         'score'   => null,
+                        'reason'  => 'no_access',
                     ),
                 ),
             ),
-            $revoked['result']
+            $revoked['result'],
+            'An audited post the reader can no longer edit reads no_access, not its score.'
         );
     }
 
@@ -781,6 +785,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     /**
      * When the audit queue is empty, posts whose audit never ran count as done, so the job ends.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_bulk_audit_job_ends_when_the_queue_is_empty(): void {
@@ -794,7 +800,46 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $status = $this->jobs->status( $output['job_id'] );
 
         $this->assertSame( 'complete', $status['status'] );
-        $this->assertNull( $status['result']['posts'][0]['score'] );
+        $this->assertSame(
+            array(
+                'post_id' => 1,
+                'score'   => null,
+                'reason'  => 'not_audited',
+            ),
+            $status['result']['posts'][0]
+        );
+    }
+
+    /**
+     * A post neither audited nor editable by the reader any more reads no_access, so the answer does not tell whether it was audited.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_audit_post_not_audited_and_not_editable_reads_no_access(): void {
+        $this->post( 1 );
+        $this->post( 2 );
+        $this->editable = array( 1, 2 );
+        $this->registrar()->register();
+        $output = $this->call( 'start-bulk-audit', array( 'post_ids' => array( 1, 2 ) ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+
+        // Post 1 still lets the reader follow the job; post 2 was neither audited nor stays editable.
+        $this->editable = array( 1 );
+        $status         = $this->jobs->status( $output['job_id'] );
+
+        $this->assertSame( 'complete', $status['status'] );
+        $this->assertSame( 'not_audited', $status['result']['posts'][0]['reason'] );
+        $this->assertSame(
+            array(
+                'post_id' => 2,
+                'score'   => null,
+                'reason'  => 'no_access',
+            ),
+            $status['result']['posts'][1]
+        );
     }
 
     /**

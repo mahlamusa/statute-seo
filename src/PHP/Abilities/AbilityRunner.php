@@ -300,7 +300,7 @@ class AbilityRunner {
                 'credits'         => $failed ? 0 : $outcome->credits(),
                 'credit_estimate' => $failed || $no_job ? null : $estimate,
                 'result'          => $failed ? 'error' : $outcome->result(),
-                'error_code'      => $failed ? (string) $outcome->get_error_code() : '',
+                'error_code'      => $failed ? (string) $outcome->get_error_code() : $outcome->error_code(),
                 'job_id'          => $failed ? '' : $outcome->job_id(),
             )
         );

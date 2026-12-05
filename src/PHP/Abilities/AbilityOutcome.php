@@ -23,7 +23,8 @@ defined( 'ABSPATH' ) || exit;
  *   depends on what the run did rather than on the ability;
  * - {@see self::with_credits()}: the credits Statute Cloud charged;
  * - {@see self::with_job_id()}: the job a start ability created;
- * - {@see self::partial()}: some items were skipped.
+ * - {@see self::partial()}: some items were skipped;
+ * - {@see self::failed()}: the run answered but did not do what was asked.
  *
  * {@see AbilityRunner} returns only the output to WordPress. Read-only
  * abilities are never logged, so they just wrap their output.
@@ -85,6 +86,15 @@ final class AbilityOutcome {
      * @var bool
      */
     private bool $partial = false;
+
+    /**
+     * Error code the log records for a run that answered without doing what was asked, or an empty string.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private string $error_code = '';
 
     /**
      * Constructor.
@@ -195,6 +205,22 @@ final class AbilityOutcome {
     }
 
     /**
+     * A copy the log records as failed, with an error code, though the agent still gets the output.
+     *
+     * @since 1.0.0
+     *
+     * @param string $error_code Error code the log records.
+     *
+     * @return self Changed copy.
+     */
+    public function failed( string $error_code ): self {
+        $copy             = clone $this;
+        $copy->error_code = $error_code;
+
+        return $copy;
+    }
+
+    /**
      * Output for the agent.
      *
      * @since 1.0.0
@@ -254,9 +280,24 @@ final class AbilityOutcome {
      *
      * @since 1.0.0
      *
-     * @return string `success` or `partial`.
+     * @return string `success`, `partial` or `error`.
      */
     public function result(): string {
+        if ( '' !== $this->error_code ) {
+            return 'error';
+        }
+
         return $this->partial ? 'partial' : 'success';
+    }
+
+    /**
+     * Error code recorded in the log.
+     *
+     * @since 1.0.0
+     *
+     * @return string Error code of a run marked {@see self::failed()}, or an empty string.
+     */
+    public function error_code(): string {
+        return $this->error_code;
     }
 }

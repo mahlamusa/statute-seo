@@ -19,6 +19,7 @@ use StatuteSeo\Abilities\Definitions\JobAbilities;
 use StatuteSeo\Abilities\Definitions\ResearchAbilities;
 use StatuteSeo\Abilities\Log\AbilityLogRepository;
 use StatuteSeo\Abilities\Research\CloudAuditJobs;
+use StatuteSeo\Abilities\Research\JobStart;
 use StatuteSeo\Abilities\Research\PostAiService;
 use StatuteSeo\Abilities\Research\UserResearchService;
 use StatuteSeo\Abilities\Support\CloudRequirement;
@@ -542,6 +543,8 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
     /**
      * Accepted runs call their service with the input, match the output schema and log one row each.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_accepted_runs_are_logged_once(): void {
@@ -557,12 +560,19 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
         $row = 0;
         foreach ( $runs as $name => list( $service, $method, $input, $ids ) ) {
             $job_id  = 'job-' . $name;
-            $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) )->with_job_id( $job_id )->with_object_ids( $ids );
+            $outcome = JobStart::outcome( $job_id, false )->with_object_ids( $ids );
             $service->shouldReceive( $method )->once()->with( Mockery::subset( $input ) )->andReturn( $outcome );
 
             $result = $this->call( $name, $input + $budget );
 
-            $this->assertSame( array( 'job_id' => $job_id ), $result, $name );
+            $this->assertSame(
+                array(
+                    'job_id'          => $job_id,
+                    'already_running' => false,
+                ),
+                $result,
+                $name
+            );
             $this->assertMatchesSchema( $result, $this->registered()[ 'statute-seo/' . $name ]->output_schema() );
             $this->assertCount( ++$row, $this->db->rows, $name );
             $logged = $this->db->rows[ $row ];
@@ -588,11 +598,13 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
     /**
      * A service error is answered as it is and logged as a failed run.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_failed_run_is_logged_as_error(): void {
         $this->post( 5 );
-        $this->posts->shouldReceive( 'faq' )->once()->andReturn( new WP_Error( 'in_progress', 'Already being requested.', array( 'status' => 409 ) ) );
+        $this->posts->shouldReceive( 'faq' )->once()->andReturn( new WP_Error( 'job_running', 'Still starting.', array( 'status' => 409 ) ) );
 
         $result = $this->call(
             'generate-faq',
@@ -602,10 +614,10 @@ class ResearchAbilitiesTest extends AbilitiesTestCase {
             )
         );
 
-        $this->assertSame( 'in_progress', $result->get_error_code() );
+        $this->assertSame( 'job_running', $result->get_error_code() );
         $this->assertCount( 1, $this->db->rows );
         $this->assertSame( 'error', $this->db->rows[1]['result'] );
-        $this->assertSame( 'in_progress', $this->db->rows[1]['error_code'] );
+        $this->assertSame( 'job_running', $this->db->rows[1]['error_code'] );
     }
 
     /**

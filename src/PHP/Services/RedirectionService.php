@@ -1256,9 +1256,9 @@ class RedirectionService {
      *
      * @since 1.0.0
      *
-     * @return WP_Error The duplicate_source error.
+     * @return WP_Error The duplicate_source error with HTTP status 409.
      */
     private static function duplicate_source_error(): WP_Error {
-        return new WP_Error( 'duplicate_source', __( 'A redirect with this source URL already exists.', 'statute-seo' ) );
+        return new WP_Error( 'duplicate_source', __( 'A redirect with this source URL already exists.', 'statute-seo' ), array( 'status' => 409 ) );
     }
 }
