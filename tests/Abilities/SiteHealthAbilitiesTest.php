@@ -741,10 +741,12 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
                     array(
                         'post_id' => 2,
                         'score'   => null,
+                        'reason'  => 'no_access',
                     ),
                 ),
             ),
-            $revoked['result']
+            $revoked['result'],
+            'An audited post the reader can no longer edit reads no_access, not its score.'
         );
     }
 
@@ -794,7 +796,14 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $status = $this->jobs->status( $output['job_id'] );
 
         $this->assertSame( 'complete', $status['status'] );
-        $this->assertNull( $status['result']['posts'][0]['score'] );
+        $this->assertSame(
+            array(
+                'post_id' => 1,
+                'score'   => null,
+                'reason'  => 'not_audited',
+            ),
+            $status['result']['posts'][0]
+        );
     }
 
     /**

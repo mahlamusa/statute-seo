@@ -204,7 +204,7 @@ class SiteHealthAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/start-bulk-audit',
             __( 'Start bulk SEO audit', 'statute-seo' ),
-            __( 'Queues a fresh Statute SEO audit of up to 500 posts, which re-runs the SEO checks and stores each post\'s score in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result lists each post\'s new score, null for a post you can no longer edit. Name the posts either by post_ids or by a filter, which takes the filters of statute-seo/find-posts and audits the first 500 posts it finds, in its order; matched then says how many posts the filter found and capped is true when there were more than 500. Posts you cannot edit, IDs that match no post (both not_editable) and posts of a type Statute SEO does not track (not_tracked) are listed in skipped and not audited.', 'statute-seo' ),
+            __( 'Queues a fresh Statute SEO audit of up to 500 posts, which re-runs the SEO checks and stores each post\'s score in the background. Returns at once with a job_id: follow it with statute-seo/get-job-status until the status is complete, when its result lists each post\'s new score. A null score comes with a reason: not_audited (the post was not audited, for example it was deleted or its audit failed) or no_access (you can no longer edit the post). Name the posts either by post_ids or by a filter, which takes the filters of statute-seo/find-posts and audits the first 500 posts it finds, in its order; matched then says how many posts the filter found and capped is true when there were more than 500. Posts you cannot edit, IDs that match no post (both not_editable) and posts of a type Statute SEO does not track (not_tracked) are listed in skipped and not audited.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'properties' => array(
@@ -612,24 +612,30 @@ class SiteHealthAbilities implements AbilityProvider {
     }
 
     /**
-     * Bulk audit scores, with the score of each post the reader can no longer edit left out.
+     * Bulk audit scores, with the score of each post the reader can no longer edit left out, and the reason of each null score.
      *
      * The job status re-checks only that the reader may still start the
      * audit, which one editable post is enough for, so access to each post
-     * is checked again here.
+     * is checked again here. A post the reader cannot edit reads `no_access`
+     * whether or not it was audited, so the answer never tells that.
      *
      * @since 1.0.0
      *
-     * @param array<int, array{post_id: int, score: int|null}> $scores Score of each queued post.
+     * @param array<int, array{post_id: int, score: int|null}> $scores Score of each queued post, null when it was not audited.
      *
-     * @return array<int, array{post_id: int, score: int|null}> The scores, null for a post the reader cannot edit.
+     * @return array<int, array{post_id: int, score: int|null, reason?: string}> The scores; a null score has the reason
+     *                                                                           `no_access` (the reader cannot edit the post)
+     *                                                                           or `not_audited`.
      */
     private static function editable_scores( array $scores ): array {
         _prime_post_caches( array_column( $scores, 'post_id' ), false, false );
 
         foreach ( $scores as $index => $score ) {
             if ( ! PostAccess::can_edit( $score['post_id'] ) ) {
-                $scores[ $index ]['score'] = null;
+                $scores[ $index ]['score']  = null;
+                $scores[ $index ]['reason'] = 'no_access';
+            } elseif ( null === $score['score'] ) {
+                $scores[ $index ]['reason'] = 'not_audited';
             }
         }
 

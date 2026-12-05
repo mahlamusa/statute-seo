@@ -401,7 +401,7 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
-     * A source URL that already has a rule answers that rule, unchanged, with created false.
+     * A source URL that already has a rule answers that rule, unchanged, with created false, and is logged as a failure.
      *
      * @return void
      */
@@ -421,6 +421,9 @@ class RedirectAbilitiesTest extends AbilitiesTestCase {
         $this->assertSame( 7, $output['redirect']['id'] );
         $this->assertSame( 'https://example.test/new/', $output['redirect']['target_url'] );
         $this->assertCount( 1, $this->db->rows );
+        $this->assertSame( 'error', $this->db->rows[1]['result'] );
+        $this->assertSame( 'duplicate_source', $this->db->rows[1]['error_code'] );
+        $this->assertSame( '[]', $this->db->rows[1]['object_ids'], 'The existing rule was not written, so it is not logged as touched.' );
     }
 
     /**

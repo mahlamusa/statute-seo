@@ -37,7 +37,7 @@ defined( 'ABSPATH' ) || exit;
  * | `forbidden_setting`       | `keys`                                |
  * | `module_inactive`         | none                                  |
  * | `job_not_found`           | none                                  |
- * | `job_running`             | `job_id`, unless the run is starting  |
+ * | `job_running`             | none                                  |
  * | `not_found`               | none                                  |
  * | `invalid_input`           | `reason`                              |
  * | `exception`               | none                                  |
@@ -168,7 +168,7 @@ final class AbilityError {
             case 'job_not_found':
                 return __( 'No job with this ID was found. It may have expired after 7 days, it was started by another user, or you may no longer run the ability that started it.', 'statute-seo' );
             case 'job_running':
-                return __( 'A job of this kind is already running. Follow it with statute-seo/get-job-status and the job ID in the error data.', 'statute-seo' );
+                return __( 'Another request is still starting this run, so nothing was sent or charged. Call again in a moment to follow that run.', 'statute-seo' );
             case 'not_found':
                 return __( 'The item was not found.', 'statute-seo' );
             case 'exception':

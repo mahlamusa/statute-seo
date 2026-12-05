@@ -220,7 +220,10 @@ class RedirectAbilities implements AbilityProvider {
                     return $result;
                 }
 
-                return AbilityOutcome::of( $result )->with_object_ids( array( $result['redirect']['id'] ) );
+                $outcome = AbilityOutcome::of( $result );
+
+                // A duplicate source writes nothing: the existing rule is answered, and the run is logged as failed.
+                return $result['created'] ? $outcome->with_object_ids( array( $result['redirect']['id'] ) ) : $outcome->failed( 'duplicate_source' );
             }
         ) )
             ->for_module( 'redirections' )

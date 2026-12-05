@@ -800,7 +800,7 @@ class SearchDataAbilitiesTest extends AbilitiesTestCase {
         $row = $this->db->rows[1];
         $this->assertSame( 'statute-seo/track-keywords', $row['ability'] );
         $this->assertSame( 'none', $row['object_type'] );
-        $this->assertSame( '["b","c"]', $row['object_ids'] );
+        $this->assertSame( '[]', $row['object_ids'], 'Keywords are not object IDs, so none are logged.' );
         $this->assertSame( 0, $row['credits'] );
         $this->assertSame( 30, $row['credit_estimate'] );
         $this->assertSame( 'success', $row['result'] );

@@ -23,7 +23,9 @@ defined( 'ABSPATH' ) || exit;
  * Auditor shows.
  *
  * While a cloud audit is already running, no new one is sent or charged: the
- * job follows the running audit, as the site audit ability does. A job reads
+ * job follows the running audit, as the site audit ability does. While
+ * another request is still sending one, the start waits for it (see
+ * {@see JobStart}), then follows the audit it sent. A job reads
  * `cancelled` once a newer cloud audit replaced its run.
  *
  * @since 1.0.0
@@ -76,6 +78,15 @@ class CloudAuditJobs {
     private JobRegistry $jobs;
 
     /**
+     * Starter that follows an audit another request is sending.
+     *
+     * @since 1.0.0
+     *
+     * @var JobStart
+     */
+    private JobStart $start;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -84,12 +95,14 @@ class CloudAuditJobs {
      * @param CloudAuditRun  $run     Latest run record.
      * @param CloudFailure   $failure Statute Cloud error mapping.
      * @param JobRegistry    $jobs    Job registry.
+     * @param JobStart       $start   Starter that follows an audit another request is sending.
      */
-    public function __construct( SiteCloudAudit $audit, CloudAuditRun $run, CloudFailure $failure, JobRegistry $jobs ) {
+    public function __construct( SiteCloudAudit $audit, CloudAuditRun $run, CloudFailure $failure, JobRegistry $jobs, JobStart $start ) {
         $this->audit   = $audit;
         $this->run     = $run;
         $this->failure = $failure;
         $this->jobs    = $jobs;
+        $this->start   = $start;
     }
 
     /**
@@ -97,28 +110,27 @@ class CloudAuditJobs {
      *
      * An audit is followed only once its run is recorded and waiting for
      * the result. While another request is still sending one, the latest
-     * run is the previous audit, so the `cloud_audit_running` error is
-     * answered instead of a job that would read that older result.
+     * run is the previous audit, so the start is called again once that
+     * request is done instead of answering a job that would read that older
+     * result.
      *
      * @since 1.0.0
      *
      * @return AbilityOutcome|WP_Error The job, and whether it follows an audit already running; or the error.
      */
     public function start() {
-        $state   = $this->audit->start();
-        $running = is_wp_error( $state ) && SiteCloudAudit::RUNNING === $state->get_error_code() && 'pending' === $this->audit->state()['status'];
-        if ( is_wp_error( $state ) && ! $running ) {
-            return $this->failure->error( $state );
-        }
+        return $this->start->follow(
+            function () {
+                $state   = $this->audit->start();
+                $running = is_wp_error( $state ) && SiteCloudAudit::RUNNING === $state->get_error_code() && 'pending' === $this->audit->state()['status'];
+                if ( is_wp_error( $state ) && ! $running ) {
+                    return $this->failure->error( $state );
+                }
 
-        $job_id = $this->jobs->create( self::TYPE, $this->run->get()['job_id'], get_current_user_id() );
-
-        return AbilityOutcome::of(
-            array(
-                'job_id'          => $job_id,
-                'already_running' => $running,
-            )
-        )->with_job_id( $job_id );
+                return JobStart::outcome( $this->jobs->create( self::TYPE, $this->run->get()['job_id'], get_current_user_id() ), $running );
+            },
+            SiteCloudAudit::RUNNING
+        );
     }
 
     /**

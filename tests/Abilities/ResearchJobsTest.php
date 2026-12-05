@@ -13,6 +13,7 @@ use Mockery;
 use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\CloudAi\CloudFailure;
 use StatuteSeo\Abilities\Research\CloudAuditJobs;
+use StatuteSeo\Abilities\Research\JobStart;
 use StatuteSeo\Abilities\Research\PostAiService;
 use StatuteSeo\Abilities\Research\UserResearchService;
 use StatuteSeo\Abilities\Support\CloudRequirement;
@@ -84,6 +85,23 @@ class ResearchJobsTest extends AbilitiesTestCase {
     private JobRegistry $jobs;
 
     /**
+     * Runs in place of each one-second wait of a start while another request is starting the same run.
+     *
+     * @var callable
+     */
+    private $pause;
+
+    /**
+     * Number of waits, and of drops of this request's cache, so far.
+     *
+     * @var array{pauses: int, flushes: int}
+     */
+    private array $waits = array(
+        'pauses'  => 0,
+        'flushes' => 0,
+    );
+
+    /**
      * Set up the meta stubs, the lock table and the mocked client.
      *
      * @return void
@@ -95,6 +113,18 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $this->api       = Mockery::mock( ApiClient::class );
         $this->jobs      = new JobRegistry();
         $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Options table stand-in for the post locks.
+        $this->pause     = static function (): void {};
+        $this->waits     = array(
+            'pauses'  => 0,
+            'flushes' => 0,
+        );
+        Functions\when( 'wp_cache_supports' )->justReturn( true );
+        Functions\when( 'wp_cache_flush_runtime' )->alias(
+            function (): bool {
+                ++$this->waits['flushes'];
+                return true;
+            }
+        );
 
         Functions\when( 'wp_slash' )->returnArg();
         Functions\when( 'wp_cache_delete' )->justReturn( true );
@@ -132,6 +162,20 @@ class ResearchJobsTest extends AbilitiesTestCase {
     }
 
     /**
+     * Starter whose waits run {@see self::$pause} instead of sleeping.
+     *
+     * @return JobStart Starter.
+     */
+    private function starter(): JobStart {
+        return new JobStart(
+            function (): void {
+                ++$this->waits['pauses'];
+                ( $this->pause )();
+            }
+        );
+    }
+
+    /**
      * Mapping of cloud errors for the services.
      *
      * @return CloudFailure Mapping.
@@ -146,7 +190,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
      * @return UserResearchService Service.
      */
     private function research(): UserResearchService {
-        return new UserResearchService( new KeywordResearchService( $this->api ), new ContentBriefService( $this->api ), $this->failure(), $this->jobs );
+        return new UserResearchService( new KeywordResearchService( $this->api ), new ContentBriefService( $this->api ), $this->failure(), $this->jobs, $this->starter() );
     }
 
     /**
@@ -165,7 +209,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
             }
         );
 
-        return new PostAiService( new FaqService( $this->api, $builder ), new InternalLinksService( $this->api, new SitePostsProvider() ), $this->failure(), $this->jobs );
+        return new PostAiService( new FaqService( $this->api, $builder ), new InternalLinksService( $this->api, new SitePostsProvider() ), $this->failure(), $this->jobs, $this->starter() );
     }
 
     /**
@@ -183,8 +227,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
     /**
      * A keyword research job runs, then lists at most the limit of keywords, and is cancelled once a newer run replaced it.
      *
-     * A second run while the first still waits for its result is refused
-     * with job_running and a job that follows the first, sends nothing, and
+     * A second run while the first still waits for its result answers
+     * already_running with a job that follows the first, sends nothing, and
      * leaves the first job's result in place.
      *
      * @return void
@@ -206,7 +250,13 @@ class ResearchJobsTest extends AbilitiesTestCase {
                 'limit' => 2,
             )
         );
-        $this->assertSame( array( 'job_id' => $outcome->job_id() ), $outcome->output() );
+        $this->assertSame(
+            array(
+                'job_id'          => $outcome->job_id(),
+                'already_running' => false,
+            ),
+            $outcome->output()
+        );
         $this->assertSame( array( 'status' => 'running' ), $this->resolve( $outcome, array( $service, 'keyword_research_status' ) ) );
 
         $parallel = $service->keyword_research(
@@ -215,19 +265,11 @@ class ResearchJobsTest extends AbilitiesTestCase {
                 'limit' => 1,
             )
         );
-        $this->assertInstanceOf( WP_Error::class, $parallel );
-        $this->assertSame( 'job_running', $parallel->get_error_code() );
-        $this->assertSame( 409, $parallel->get_error_data()['status'] );
-        $following = $this->jobs->find( $parallel->get_error_data()['job_id'] );
+        $this->assertInstanceOf( AbilityOutcome::class, $parallel );
+        $this->assertTrue( $parallel->output()['already_running'] );
+        $following = $this->jobs->find( $parallel->job_id() );
         $this->assertSame( '1:cloud-1', $following['ref'] );
         $this->assertSame( 3, $following['user_id'] );
-        $this->assertSame(
-            array(
-                'seed'  => 'divorce',
-                'limit' => 1,
-            ),
-            $following['input']
-        );
 
         $record             = KeywordResearchStore::get( 3 );
         $record['status']   = 'completed';
@@ -244,7 +286,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
     }
 
     /**
-     * A content brief while the user's previous brief still waits for its result sends nothing and answers job_running with a job that follows it.
+     * A content brief while the user's previous brief still waits for its result sends nothing and answers already_running with a job that follows it.
      *
      * @return void
      */
@@ -260,15 +302,15 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $first    = $service->content_brief( array( 'keyword' => 'divorce' ) );
         $parallel = $service->content_brief( array( 'keyword' => 'custody' ) );
 
-        $this->assertSame( 'job_running', $parallel->get_error_code() );
-        $following = $this->jobs->find( $parallel->get_error_data()['job_id'] );
+        $this->assertTrue( $parallel->output()['already_running'] );
+        $following = $this->jobs->find( $parallel->job_id() );
         $this->assertSame( 'cloud-1', $following['ref'] );
         $this->assertSame( array( 'status' => 'running' ), $service->content_brief_status( $following ) );
         $this->assertSame( array( 'status' => 'running' ), $this->resolve( $first, array( $service, 'content_brief_status' ) ), 'The first brief is not replaced.' );
     }
 
     /**
-     * A start while another request holds the user's start lock of the tool sends nothing and answers job_running without a job.
+     * A start while another request holds the user's start lock of the tool through the whole wait sends nothing and answers job_running without a job.
      *
      * @return void
      */
@@ -284,8 +326,40 @@ class ResearchJobsTest extends AbilitiesTestCase {
             $this->assertSame( 'job_running', $refused->get_error_code() );
             $this->assertSame( array( 'status' => 409 ), $refused->get_error_data() );
         }
+        $this->assertSame( 20, $this->waits['pauses'], 'Each start waits ten seconds for the other request.' );
+        $this->assertSame( 20, $this->waits['flushes'], 'Each new call reads past the cache of this request.' );
         $this->assertCount( 2, $GLOBALS['wpdb']->rows, 'The other requests keep their locks.' );
         $this->assertSame( '', KeywordResearchStore::get( 3 )['job_id'] );
+    }
+
+    /**
+     * A start while another request is starting a run waits for it, then follows the run it recorded without sending or charging another.
+     *
+     * @return void
+     */
+    public function test_start_follows_the_run_another_request_was_starting(): void {
+        $this->api->shouldNotReceive( 'keyword_research' );
+        $name  = UserResearchService::START_LOCK_PREFIX . UserResearchService::KEYWORD_RESEARCH . '_3';
+        $token = OptionLock::acquire( $name, 60 );
+        $this->assertNotNull( $token );
+        $this->pause = static function () use ( $name, $token ): void {
+            // The other request records its run and releases the lock during the first wait.
+            PendingJobs::add( 'cloud-other', array( 'type' => 'keyword_research' ) );
+            $record           = KeywordResearchStore::get( 3 );
+            $record['status'] = 'pending';
+            $record['job_id'] = 'cloud-other';
+            KeywordResearchStore::save( 3, $record );
+            OptionLock::release( $name, $token );
+        };
+
+        $outcome = $this->research()->keyword_research( array( 'seed' => 'divorce' ) );
+
+        $this->assertInstanceOf( AbilityOutcome::class, $outcome );
+        $this->assertTrue( $outcome->output()['already_running'] );
+        $this->assertSame( '50:cloud-other', $this->jobs->find( $outcome->job_id() )['ref'] );
+        $this->assertSame( 1, $this->waits['pauses'] );
+        $this->assertSame( 1, $this->waits['flushes'] );
+        $this->assertCount( 0, $GLOBALS['wpdb']->rows, 'No lock is left behind.' );
     }
 
     /**
@@ -320,7 +394,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
         KeywordResearchStore::save( 3, array( 'status' => 'failed' ) );
         $throwing = Mockery::mock( ApiClient::class );
         $throwing->shouldReceive( 'keyword_research' )->once()->andThrow( new RuntimeException( 'Network down.' ) );
-        $service = new UserResearchService( new KeywordResearchService( $throwing ), new ContentBriefService( $throwing ), $this->failure(), $this->jobs );
+        $service = new UserResearchService( new KeywordResearchService( $throwing ), new ContentBriefService( $throwing ), $this->failure(), $this->jobs, $this->starter() );
         try {
             $service->keyword_research( array( 'seed' => 'divorce' ) );
             $this->fail( 'The request should throw.' );
@@ -375,7 +449,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
                 )
             )
         );
-        $error = ( new UserResearchService( new KeywordResearchService( $refusing ), new ContentBriefService( $refusing ), $this->failure(), $this->jobs ) )->content_brief( array( 'keyword' => 'divorce' ) );
+        $error = ( new UserResearchService( new KeywordResearchService( $refusing ), new ContentBriefService( $refusing ), $this->failure(), $this->jobs, $this->starter() ) )->content_brief( array( 'keyword' => 'divorce' ) );
         $this->assertSame( 'plan_required', $error->get_error_code() );
         $this->assertSame( 'starter', $error->get_error_data()['plan'] );
     }
@@ -406,7 +480,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
     }
 
     /**
-     * An agent call while another request for the same post's FAQ is being sent sends nothing and answers in_progress.
+     * An agent call while another request for the same post's FAQ is being sent waits, then follows the job it sent and is not charged.
      *
      * @return void
      */
@@ -414,12 +488,41 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $this->api->shouldNotReceive( 'faq' );
         $other = new PostJobClaims( FaqJobHandler::TYPE );
         $other->hold( 5 );
+        $this->pause = function () use ( $other ): void {
+            // The drawer's request sends its job and releases the post during the first wait.
+            $this->queue_faq(
+                array(
+                    'post_id' => 5,
+                    'content' => 'Text',
+                )
+            );
+            $other->release();
+        };
+
+        $outcome = $this->posts()->faq( array( 'post_id' => 5 ) );
+
+        $this->assertInstanceOf( AbilityOutcome::class, $outcome );
+        $this->assertTrue( $outcome->output()['already_running'] );
+        $this->assertSame( '5:cloud-faq', $this->jobs->find( $outcome->job_id() )['ref'] );
+        $this->assertSame( 1, $this->waits['pauses'] );
+    }
+
+    /**
+     * An agent call while another request holds the post's FAQ lock through the whole wait sends nothing and answers job_running.
+     *
+     * @return void
+     */
+    public function test_faq_request_still_being_sent_after_the_wait_answers_job_running(): void {
+        $this->api->shouldNotReceive( 'faq' );
+        $other = new PostJobClaims( FaqJobHandler::TYPE );
+        $other->hold( 5 );
 
         $error = $this->posts()->faq( array( 'post_id' => 5 ) );
 
         $this->assertInstanceOf( WP_Error::class, $error );
-        $this->assertSame( 'in_progress', $error->get_error_code() );
-        $this->assertSame( 409, $error->get_error_data()['status'] );
+        $this->assertSame( JobStart::STARTING, $error->get_error_code() );
+        $this->assertSame( array( 'status' => 409 ), $error->get_error_data() );
+        $this->assertSame( 10, $this->waits['pauses'] );
     }
 
     /**
@@ -434,6 +537,8 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $drawer = $service->faq( array( 'post_id' => 5 ) );
         $agent  = $service->faq( array( 'post_id' => 5 ) );
 
+        $this->assertFalse( $drawer->output()['already_running'] );
+        $this->assertTrue( $agent->output()['already_running'] );
         $this->assertSame( $this->jobs->find( $drawer->job_id() )['ref'], $this->jobs->find( $agent->job_id() )['ref'] );
         $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'No lock is left behind.' );
     }
@@ -487,7 +592,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
                 );
             }
         );
-        $service = new PostAiService( new FaqService( $this->api, $builder ), new InternalLinksService( $this->api, new SitePostsProvider() ), $this->failure(), $this->jobs );
+        $service = new PostAiService( new FaqService( $this->api, $builder ), new InternalLinksService( $this->api, new SitePostsProvider() ), $this->failure(), $this->jobs, $this->starter() );
 
         $first   = $service->faq( array( 'post_id' => 5 ) );
         $content = 'Edited text';
@@ -588,6 +693,65 @@ class ResearchJobsTest extends AbilitiesTestCase {
     }
 
     /**
+     * Link suggestions follow a request for the same content still running, also once another request sending it is done, and a new request does not.
+     *
+     * @return void
+     */
+    public function test_internal_links_follow_a_running_request(): void {
+        $post               = new WP_Post();
+        $post->ID           = 5;
+        $post->post_title   = 'Family law';
+        $post->post_content = '<p>We offer divorce mediation.</p>';
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_posts' )->alias(
+            static function ( $args ) {
+                return isset( $args['meta_key'] ) ? array() : array(
+                    (object) array(
+                        'ID'         => 7,
+                        'post_title' => 'Divorce mediation guide',
+                    ),
+                );
+            }
+        );
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/?p=7' );
+        Functions\when( 'get_post_type' )->justReturn( 'post' );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'has_blocks' )->justReturn( false );
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'delete_post_meta' )->justReturn( true );
+        $this->api->shouldReceive( 'suggest_internal_links' )->once()->andReturnUsing(
+            static function (): JobReceipt {
+                PendingJobs::add(
+                    'cloud-links',
+                    array(
+                        'post_id' => 5,
+                        'type'    => InternalLinksHandler::TYPE,
+                    )
+                );
+                return new JobReceipt( 'cloud-links', 'queued', null );
+            }
+        );
+        $service = $this->posts();
+
+        $first = $service->internal_links( array( 'post_id' => 5 ) );
+        $this->assertFalse( $first->output()['already_running'], 'Nothing was running for the post.' );
+
+        $again = $service->internal_links( array( 'post_id' => 5 ) );
+        $this->assertTrue( $again->output()['already_running'] );
+        $this->assertSame( $this->jobs->find( $first->job_id() )['ref'], $this->jobs->find( $again->job_id() )['ref'] );
+
+        $other = new PostJobClaims( InternalLinksHandler::TYPE );
+        $other->hold( 5 );
+        $this->pause = static function () use ( $other ): void {
+            $other->release();
+        };
+        $waited      = $service->internal_links( array( 'post_id' => 5 ) );
+        $this->assertTrue( $waited->output()['already_running'] );
+        $this->assertSame( 1, $this->waits['pauses'], 'The call waited for the request another one was sending.' );
+    }
+
+    /**
      * The cloud audit follows a running audit, starts one otherwise, and answers any other refusal as the ability error.
      *
      * @return void
@@ -596,28 +760,29 @@ class ResearchJobsTest extends AbilitiesTestCase {
         $audit = Mockery::mock( SiteCloudAudit::class );
         $run   = Mockery::mock( CloudAuditRun::class );
         $run->shouldReceive( 'get' )->andReturn( array( 'job_id' => 'cloud-1' ) );
-        $audit->shouldReceive( 'start' )->times( 3 )->andReturn(
+        $audit->shouldReceive( 'start' )->times( 4 )->andReturn(
+            new WP_Error( SiteCloudAudit::RUNNING, 'Running.', array( 'status' => 409 ) ),
             new WP_Error( SiteCloudAudit::RUNNING, 'Running.', array( 'status' => 409 ) ),
             new WP_Error( SiteCloudAudit::RUNNING, 'Running.', array( 'status' => 409 ) ),
             array( 'status' => 'pending' )
         );
-        $audit->shouldReceive( 'state' )->twice()->andReturn( array( 'status' => 'pending' ), array( 'status' => 'completed' ) );
-        $service = new CloudAuditJobs( $audit, $run, $this->failure(), $this->jobs );
+        $audit->shouldReceive( 'state' )->times( 3 )->andReturn( array( 'status' => 'pending' ), array( 'status' => 'completed' ), array( 'status' => 'pending' ) );
+        $service = new CloudAuditJobs( $audit, $run, $this->failure(), $this->jobs, $this->starter() );
 
         $following = $service->start();
         $this->assertTrue( $following->output()['already_running'] );
         $this->assertSame( 'cloud-1', $this->jobs->find( $following->job_id() )['ref'] );
+        $this->assertSame( 0, $this->waits['pauses'] );
 
         $sending = $service->start();
-        $this->assertInstanceOf( WP_Error::class, $sending, 'Another request is still sending one, so the previous result is not followed.' );
-        $this->assertSame( SiteCloudAudit::RUNNING, $sending->get_error_code() );
-        $this->assertSame( 409, $sending->get_error_data()['status'] );
+        $this->assertTrue( $sending->output()['already_running'], 'Another request was still sending one, so the call waited, then followed it.' );
+        $this->assertSame( 1, $this->waits['pauses'] );
 
         $started = $service->start();
         $this->assertFalse( $started->output()['already_running'] );
         $refusing = Mockery::mock( SiteCloudAudit::class );
         $refusing->shouldReceive( 'start' )->andReturn( new WP_Error( 'authority_data_unavailable', 'Not now.', array( 'status' => 503 ) ) );
-        $error = ( new CloudAuditJobs( $refusing, $run, $this->failure(), $this->jobs ) )->start();
+        $error = ( new CloudAuditJobs( $refusing, $run, $this->failure(), $this->jobs, $this->starter() ) )->start();
         $this->assertSame( 'authority_data_unavailable', $error->get_error_code() );
     }
 
@@ -637,7 +802,7 @@ class ResearchJobsTest extends AbilitiesTestCase {
                 'audit'   => array( 'summary' => array( 'authority' => 40 ) ),
             )
         );
-        $service = new CloudAuditJobs( $audit, $run, $this->failure(), $this->jobs );
+        $service = new CloudAuditJobs( $audit, $run, $this->failure(), $this->jobs, $this->starter() );
 
         $this->assertSame(
             array(

@@ -12,6 +12,7 @@ use StatuteSeo\Abilities\AbilityDefinition;
 use StatuteSeo\Abilities\AbilityProvider;
 use StatuteSeo\Abilities\CloudAi\CloudFailure;
 use StatuteSeo\Abilities\Research\CloudAuditJobs;
+use StatuteSeo\Abilities\Research\JobStart;
 use StatuteSeo\Abilities\Research\PostAiService;
 use StatuteSeo\Abilities\Research\ResearchEstimates;
 use StatuteSeo\Abilities\Research\UserResearchService;
@@ -190,7 +191,7 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/keyword-research',
             __( 'Research keywords', 'statute-seo' ),
-            __( 'Expands a seed keyword into related keyword ideas with search volume, difficulty, intent and cost per click, with Statute Cloud, in the background. source ai uses AI keyword research; source dataforseo uses live keyword data, which may need a higher Statute Cloud plan (plan_required names it). Costs the flat price of the source (prices.actions.keyword_research or prices.actions.dataforseo_keyword_ideas, see statute-seo/get-credit-balance), whatever the limit, which must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result lists up to limit keywords once complete. The result replaces the user\'s latest keyword research in the Statute SEO keyword research panel, so read it before starting another run. While the user\'s previous run is still waiting for its result, nothing is sent or charged: the call fails with job_running, whose job_id follows that run. While another request is still starting a run for the user, the call fails with job_running without a job_id and nothing is charged; call again shortly to follow that run.', 'statute-seo' ),
+            __( 'Expands a seed keyword into related keyword ideas with search volume, difficulty, intent and cost per click, with Statute Cloud, in the background. source ai uses AI keyword research; source dataforseo uses live keyword data, which may need a higher Statute Cloud plan (plan_required names it). Costs the flat price of the source (prices.actions.keyword_research or prices.actions.dataforseo_keyword_ideas, see statute-seo/get-credit-balance), whatever the limit, which must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result lists up to limit keywords once complete. The result replaces the user\'s latest keyword research in the Statute SEO keyword research panel, so read it before starting another run. While the user\'s previous run is still waiting for its result, nothing is sent or charged and the job_id follows that run (already_running is true). While another request is still starting a run for the user, the call waits up to 10 seconds for it, then follows it; if it is still starting, the call fails with job_running and nothing is charged: call again shortly to follow that run.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'seed' ),
@@ -238,7 +239,7 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/create-content-brief',
             __( 'Create a content brief', 'statute-seo' ),
-            __( 'Writes a content brief for a target keyword with Statute Cloud, in the background, from the live search results in a country and the site language: an outline of H2 and H3 headings, the questions searchers ask, a target word count, related terms and the competing pages. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.content_brief price (see statute-seo/get-credit-balance), which must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the brief once complete. Nothing is written to a post. The brief replaces the user\'s latest brief in the Statute SEO content brief panel, so read it before starting another brief. While the user\'s previous brief is still waiting for its result, nothing is sent or charged: the call fails with job_running, whose job_id follows that brief. While another request is still starting a brief for the user, the call fails with job_running without a job_id and nothing is charged; call again shortly to follow that brief.', 'statute-seo' ),
+            __( 'Writes a content brief for a target keyword with Statute Cloud, in the background, from the live search results in a country and the site language: an outline of H2 and H3 headings, the questions searchers ask, a target word count, related terms and the competing pages. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.content_brief price (see statute-seo/get-credit-balance), which must fit max_credits. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the brief once complete. Nothing is written to a post. The brief replaces the user\'s latest brief in the Statute SEO content brief panel, so read it before starting another brief. While the user\'s previous brief is still waiting for its result, nothing is sent or charged and the job_id follows that brief (already_running is true). While another request is still starting a brief for the user, the call waits up to 10 seconds for it, then follows it; if it is still starting, the call fails with job_running and nothing is charged: call again shortly to follow that brief.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'keyword' ),
@@ -281,7 +282,7 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/generate-faq',
             __( 'Generate a FAQ for a post', 'statute-seo' ),
-            __( 'Writes questions and answers from a post\'s saved content with Statute Cloud AI, in the background. The post is not changed: the pairs wait in the post\'s SEO drawer, where a person can insert them as a FAQ block with FAQPage schema. Costs the flat prices.actions.faq price (see statute-seo/get-credit-balance), which must fit max_credits. While a FAQ for the same content is still being written, that job is followed at no cost; while another request is sending one for the post, the call fails with in_progress and nothing is charged. Password-protected posts and posts without content are refused. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the pairs once complete.', 'statute-seo' ),
+            __( 'Writes questions and answers from a post\'s saved content with Statute Cloud AI, in the background. The post is not changed: the pairs wait in the post\'s SEO drawer, where a person can insert them as a FAQ block with FAQPage schema. Costs the flat prices.actions.faq price (see statute-seo/get-credit-balance), which must fit max_credits. While a FAQ for the same content is still being written, nothing is sent or charged and the job_id follows that job (already_running is true). While another request is sending one for the post, the call waits up to 10 seconds for it, then follows it; if it is still sending, the call fails with job_running and nothing is charged. Password-protected posts and posts without content are refused. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the pairs once complete.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_id' ),
@@ -312,7 +313,7 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/suggest-internal-links',
             __( 'Suggest internal links for a post', 'statute-seo' ),
-            __( 'Suggests links from a post\'s paragraphs and lists to the site\'s other published posts and pages with Statute Cloud AI, in the background. The post is not changed: the suggestions wait in the post\'s SEO drawer, where a person can insert each one. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.internal_links price (see statute-seo/get-credit-balance), which must fit max_credits; suggestions already made for the same content are answered again at no cost, and a request for the same content still running is followed at no cost. While another request is sending one for the post, the call fails with in_progress and nothing is charged. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the suggestions once complete.', 'statute-seo' ),
+            __( 'Suggests links from a post\'s paragraphs and lists to the site\'s other published posts and pages with Statute Cloud AI, in the background. The post is not changed: the suggestions wait in the post\'s SEO drawer, where a person can insert each one. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.internal_links price (see statute-seo/get-credit-balance), which must fit max_credits; suggestions already made for the same content are answered again at no cost. While a request for the same content is still running, nothing is sent or charged and the job_id follows it (already_running is true). While another request is sending one for the post, the call waits up to 10 seconds for it, then follows it; if it is still sending, the call fails with job_running and nothing is charged. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the suggestions once complete.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'required'   => array( 'post_id' ),
@@ -343,19 +344,12 @@ class ResearchAbilities implements AbilityProvider {
         return ( new AbilityDefinition(
             'statute-seo/run-cloud-audit',
             __( 'Run the cloud audit', 'statute-seo' ),
-            __( 'Runs the Statute Cloud audit of the whole site, in the background: its authority score, backlinks, referring domains, estimated organic traffic and keywords, and its top pages and keywords, as in the Site Auditor. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.cloud_audit price (see statute-seo/get-credit-balance), which must fit max_credits. If a cloud audit is already running, no new one is sent or charged and the job_id follows the running one (already_running is true). While another request is still sending a cloud audit, the call fails with cloud_audit_running (409) and nothing is charged; call again shortly to follow that audit. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the audit once complete.', 'statute-seo' ),
+            __( 'Runs the Statute Cloud audit of the whole site, in the background: its authority score, backlinks, referring domains, estimated organic traffic and keywords, and its top pages and keywords, as in the Site Auditor. May need a higher Statute Cloud plan (plan_required names it). Costs the flat prices.actions.cloud_audit price (see statute-seo/get-credit-balance), which must fit max_credits. If a cloud audit is already running, no new one is sent or charged and the job_id follows the running one (already_running is true). While another request is still sending a cloud audit, the call waits up to 10 seconds for it, then follows it; if it is still sending, the call fails with job_running and nothing is charged: call again shortly to follow that audit. Returns a job_id: follow it with statute-seo/get-job-status, whose result holds the audit once complete.', 'statute-seo' ),
             array(
                 'type'       => 'object',
                 'properties' => array(),
             ),
-            self::job_output(
-                array(
-                    'already_running' => array(
-                        'type'        => 'boolean',
-                        'description' => __( 'True when a cloud audit was already running and the job follows it; nothing new was charged.', 'statute-seo' ),
-                    ),
-                )
-            ),
+            self::job_output(),
             AbilityDefinition::WRITE,
             array( new CloudAuditController(), 'check_permission' ),
             function () {
@@ -381,21 +375,23 @@ class ResearchAbilities implements AbilityProvider {
     }
 
     /**
-     * Output schema of a started job.
+     * Output schema of a started job, the shape of {@see JobStart::outcome()}.
      *
      * @since 1.0.0
      *
-     * @param array<string, array<string, mixed>> $extra Other properties.
-     *
      * @return array<string, mixed> JSON Schema.
      */
-    private static function job_output( array $extra = array() ): array {
+    private static function job_output(): array {
         $properties = array(
-            'job_id' => array(
+            'job_id'          => array(
                 'type'        => 'string',
                 'description' => __( 'Pass to statute-seo/get-job-status to follow the job and read its result.', 'statute-seo' ),
             ),
-        ) + $extra;
+            'already_running' => array(
+                'type'        => 'boolean',
+                'description' => __( 'True when the same run was already going and the job follows it; nothing new was sent or charged.', 'statute-seo' ),
+            ),
+        );
 
         return array(
             'type'       => 'object',
@@ -444,7 +440,7 @@ class ResearchAbilities implements AbilityProvider {
     private function research(): UserResearchService {
         if ( null === $this->research ) {
             $api            = Plugin::get_instance()->get_cloud_api();
-            $this->research = new UserResearchService( new KeywordResearchService( $api ), new ContentBriefService( $api ), $this->failure(), $this->jobs );
+            $this->research = new UserResearchService( new KeywordResearchService( $api ), new ContentBriefService( $api ), $this->failure(), $this->jobs, JobStart::create() );
         }
 
         return $this->research;
@@ -460,7 +456,7 @@ class ResearchAbilities implements AbilityProvider {
     private function posts(): PostAiService {
         if ( null === $this->posts ) {
             $api         = Plugin::get_instance()->get_cloud_api();
-            $this->posts = new PostAiService( new FaqService( $api, new FaqRequestBuilder() ), new InternalLinksService( $api, new SitePostsProvider() ), $this->failure(), $this->jobs );
+            $this->posts = new PostAiService( new FaqService( $api, new FaqRequestBuilder() ), new InternalLinksService( $api, new SitePostsProvider() ), $this->failure(), $this->jobs, JobStart::create() );
         }
 
         return $this->posts;
@@ -475,7 +471,7 @@ class ResearchAbilities implements AbilityProvider {
      */
     private function audits(): CloudAuditJobs {
         if ( null === $this->audits ) {
-            $this->audits = new CloudAuditJobs( SiteCloudAudit::create(), new CloudAuditRun(), $this->failure(), $this->jobs );
+            $this->audits = new CloudAuditJobs( SiteCloudAudit::create(), new CloudAuditRun(), $this->failure(), $this->jobs, JobStart::create() );
         }
 
         return $this->audits;

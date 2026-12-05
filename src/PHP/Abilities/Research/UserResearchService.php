@@ -10,7 +10,6 @@ namespace StatuteSeo\Abilities\Research;
 
 use StatuteSeo\Abilities\AbilityOutcome;
 use StatuteSeo\Abilities\CloudAi\CloudFailure;
-use StatuteSeo\Abilities\Support\AbilityError;
 use StatuteSeo\Abilities\Support\JobRegistry;
 use StatuteSeo\Cloud\Jobs\UserJobStatus;
 use StatuteSeo\Cloud\OptionLock;
@@ -34,10 +33,10 @@ defined( 'ABSPATH' ) || exit;
  * holds that run and the older job reads `cancelled`. So that a run still
  * waiting for its result is never replaced after it was paid for, a start
  * while the user's run is pending sends and charges nothing and answers
- * `job_running` with a job that follows the pending run. A per-user lock
+ * `already_running` with a job that follows the pending run. A per-user lock
  * for each tool, held from that check until the new run is recorded, makes
- * two calls at the same moment send one run: the other answers `job_running`
- * without a job, and a call made shortly after follows the run.
+ * two calls at the same moment send one run: the other waits for the lock
+ * (see {@see JobStart}), then follows the run.
  *
  * @since 1.0.0
  */
@@ -116,6 +115,15 @@ class UserResearchService {
     private JobRegistry $jobs;
 
     /**
+     * Starter that follows a run another request is starting.
+     *
+     * @since 1.0.0
+     *
+     * @var JobStart
+     */
+    private JobStart $start;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -124,12 +132,14 @@ class UserResearchService {
      * @param ContentBriefService    $briefs   Content briefs.
      * @param CloudFailure           $failure  Statute Cloud error mapping.
      * @param JobRegistry            $jobs     Job registry.
+     * @param JobStart               $start    Starter that follows a run another request is starting.
      */
-    public function __construct( KeywordResearchService $keywords, ContentBriefService $briefs, CloudFailure $failure, JobRegistry $jobs ) {
+    public function __construct( KeywordResearchService $keywords, ContentBriefService $briefs, CloudFailure $failure, JobRegistry $jobs, JobStart $start ) {
         $this->keywords = $keywords;
         $this->briefs   = $briefs;
         $this->failure  = $failure;
         $this->jobs     = $jobs;
+        $this->start    = $start;
     }
 
     /**
@@ -151,7 +161,7 @@ class UserResearchService {
             $user_id,
             function () use ( $input, $user_id ) {
                 $prefix  = ResearchEstimates::keyword_limit( $input ) . ':';
-                $running = $this->running( self::KEYWORD_RESEARCH, KeywordResearchStore::get( $user_id ), $prefix, $user_id, $input );
+                $running = $this->following( self::KEYWORD_RESEARCH, KeywordResearchStore::get( $user_id ), $prefix, $user_id );
                 if ( null !== $running ) {
                     return $running;
                 }
@@ -182,7 +192,7 @@ class UserResearchService {
             self::CONTENT_BRIEF,
             $user_id,
             function () use ( $input, $user_id ) {
-                $running = $this->running( self::CONTENT_BRIEF, ContentBriefStore::get( $user_id ), '', $user_id, $input );
+                $running = $this->following( self::CONTENT_BRIEF, ContentBriefStore::get( $user_id ), '', $user_id );
                 if ( null !== $running ) {
                     return $running;
                 }
@@ -263,9 +273,7 @@ class UserResearchService {
      * @return AbilityOutcome The job; credits are charged when Statute Cloud answers, so none are recorded yet.
      */
     private function started( string $type, string $ref, int $user_id ): AbilityOutcome {
-        $job_id = $this->jobs->create( $type, $ref, $user_id );
-
-        return AbilityOutcome::of( array( 'job_id' => $job_id ) )->with_job_id( $job_id );
+        return JobStart::outcome( $this->jobs->create( $type, $ref, $user_id ), false );
     }
 
     /**
@@ -273,10 +281,10 @@ class UserResearchService {
      *
      * The lock is held from the check for a pending run until the new run is
      * recorded, so of two calls at the same moment only one reaches Statute
-     * Cloud. The other sends and charges nothing and answers `job_running`
-     * without a job, since the run it would follow is not recorded yet. The
-     * user's cached meta is dropped once the lock is held, so the check reads
-     * a run another request recorded meanwhile.
+     * Cloud. The other sends and charges nothing and waits for the lock,
+     * since the run it would follow is not recorded yet. The user's cached
+     * meta is dropped once the lock is held, so the check reads a run another
+     * request recorded meanwhile.
      *
      * @since 1.0.0
      *
@@ -284,35 +292,37 @@ class UserResearchService {
      * @param int      $user_id User who asked.
      * @param callable $start   Checks for a pending run and starts one; returns the job or the error.
      *
-     * @return AbilityOutcome|WP_Error The job, or the error.
+     * @return AbilityOutcome|WP_Error The job, or the error; `job_running` while another request still starts a run after the wait.
      */
     private function exclusive( string $type, int $user_id, callable $start ) {
         $name = self::START_LOCK_PREFIX . $type . '_' . $user_id;
-        $lock = OptionLock::acquire( $name, self::START_LOCK_STALE_AFTER );
-        if ( null === $lock ) {
-            return AbilityError::create(
-                'job_running',
-                array(),
-                __( 'Another request is starting a run of this tool for you, so nothing was sent or charged. Call again in a moment to follow that run.', 'statute-seo' )
-            );
-        }
 
-        // The user's meta may have been cached by this request before the lock, so read the run another request recorded meanwhile.
-        wp_cache_delete( $user_id, 'user_meta' );
+        return $this->start->follow(
+            static function () use ( $name, $user_id, $start ) {
+                $lock = OptionLock::acquire( $name, self::START_LOCK_STALE_AFTER );
+                if ( null === $lock ) {
+                    return JobStart::starting();
+                }
 
-        try {
-            return $start();
-        } finally {
-            OptionLock::release( $name, $lock );
-        }
+                // The user's meta may have been cached by this request before the lock, so read the run another request recorded meanwhile.
+                wp_cache_delete( $user_id, 'user_meta' );
+
+                try {
+                    return $start();
+                } finally {
+                    OptionLock::release( $name, $lock );
+                }
+            },
+            JobStart::STARTING
+        );
     }
 
     /**
-     * The refusal of a start while the user's previous run still waits for its result.
+     * The answer of a start while the user's previous run still waits for its result.
      *
-     * Nothing is sent to Statute Cloud, so nothing is charged. The error
-     * carries a job that follows the pending run, so the agent can read its
-     * result instead of replacing it.
+     * Nothing is sent to Statute Cloud, so nothing is charged. The job
+     * follows the pending run, so the agent reads its result instead of
+     * replacing it.
      *
      * @since 1.0.0
      *
@@ -320,24 +330,16 @@ class UserResearchService {
      * @param array<string, mixed> $record  The user's stored record.
      * @param string               $prefix  What the job reference holds before the Statute Cloud job ID.
      * @param int                  $user_id User who asked.
-     * @param array<string, mixed> $input   Input of the refused start, kept for the job status permission check.
      *
-     * @return WP_Error|null The `job_running` error, or null when no run is pending.
+     * @return AbilityOutcome|null The job that follows the pending run, with `already_running` true; or null when no run is pending.
      */
-    private function running( string $type, array $record, string $prefix, int $user_id, array $input ): ?WP_Error {
+    private function following( string $type, array $record, string $prefix, int $user_id ): ?AbilityOutcome {
         $record = UserJobStatus::present( $record );
         if ( 'pending' !== $record['status'] || '' === $record['job_id'] ) {
             return null;
         }
 
-        $job_id = $this->jobs->create( $type, $prefix . $record['job_id'], $user_id );
-        $this->jobs->remember_input( $job_id, $input );
-
-        return AbilityError::create(
-            'job_running',
-            array( 'job_id' => $job_id ),
-            __( 'Your previous run of this tool is still waiting for its result, so nothing was sent or charged. Follow it with statute-seo/get-job-status and the job ID in the error data, and read its result before you start another run.', 'statute-seo' )
-        );
+        return JobStart::outcome( $this->jobs->create( $type, $prefix . $record['job_id'], $user_id ), true );
     }
 
     /**

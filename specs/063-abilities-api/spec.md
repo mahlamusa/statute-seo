@@ -59,7 +59,7 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | MCP | Rely on the separate MCP Adapter. Every ability sets `meta.mcp.public = true`. |
 | On/off | New module **AI Agent Access** (`ai-agent-access`), on by default. Off means no Statute SEO abilities are registered. |
 | Architecture | Callbacks call services. Logic that lives in a REST controller is extracted into a service the controller and ability share. Permission checks are shared the same way. |
-| Long-running work | Start abilities return a `job_id`. `get-job-status` reports progress and results. |
+| Long-running work | Start abilities return a `job_id`. `get-job-status` reports progress and results. A start that finds the same run already going sends and charges nothing and answers a success with `already_running: true` and a `job_id` that follows that run. |
 | Credits | Every credit-spending ability requires `max_credits`. It computes a worst-case estimate and refuses when that exceeds `max_credits` or the site ceiling (default 50 per call). `dry_run: true` returns the estimate only. |
 | Destructive changes | Allowed, annotated `destructive: true`, behind the settings or status-tools permission. Site-wide indexing changes also need `confirm: true`. |
 | Meta writes | Values the agent gives overwrite, like a drawer edit, and the response returns the previous values. AI-generated suggestions keep the existing rule (empty field filled, a field with a value waits for review). |
@@ -104,7 +104,7 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | `get-site-overview` | R | `statute_seo_dashboard` ‖ admin (DashboardController) | – | Authority Score, action items, score distribution, issue counts. |
 | `start-site-audit` | W, J | `statute_seo_site_auditor` ‖ admin (SiteAuditController) | `seo-analysis` | If an audit is running, returns its job instead of starting another. Gated like the Site Auditor menu (`Admin.php:181`). |
 | `get-site-audit` | R | same | `seo-analysis` | Critical, Warning and Info, paginated. |
-| `start-bulk-audit` | W, J | `edit_post` per post (BulkAuditController) | – | Post IDs (max 500) or a `find-posts` filter. Posts the user can't edit go in `skipped`. |
+| `start-bulk-audit` | W, J | `edit_post` per post (BulkAuditController) | – | Post IDs (max 500) or a `find-posts` filter. Posts the user can't edit go in `skipped`. In the job result, a null score has a `reason`: `not_audited`, or `no_access` when the reader can no longer edit the post. |
 | `get-job-status` | R | the starting user or `manage_options` | – | Any `job_id` from a J ability. |
 | `list-broken-links` | R | BrokenLinksController dashboard check | – | Paginated, filter by post and status. |
 | `recheck-broken-links` | W | BrokenLinksController recheck check (`edit_post` per post) | – | |
@@ -123,11 +123,11 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | Ability | Type | Permission | Module | Notes |
 |---|---|---|---|---|
 | `list-redirects` | R | `manage_options` (RedirectionsController:178) | `redirections` | Paginated, search by source or target. |
-| `create-redirect` | W | same | `redirections` | Types 301, 302, 307, 410 and 451. A duplicate source returns the existing rule. |
+| `create-redirect` | W | same | `redirections` | Types 301, 302, 307, 410 and 451. A duplicate source returns the existing rule with `created: false`, logged as an `error` row with `duplicate_source`. |
 | `update-redirect` | W | same | `redirections` | Partial update. Returns previous values. |
 | `delete-redirects` | D | same | `redirections` | IDs, max 100. Returns the deleted rows. |
 | `list-404s` | R | `statute_seo_status_tools` ‖ admin (Monitor404Controller) | `404-monitor` | Top missing URLs with hits. |
-| `resolve-404` | W | same | `404-monitor` | `redirect` (target, type 301 or 302, as the monitor's redirect action) or `ignore`. Redirect also needs `redirections` on. |
+| `resolve-404` | W | `redirect`: `manage_options` (`Monitor404Access::can_redirect`). `ignore`: `statute_seo_status_tools` ‖ admin, or `manage_options` when the entry is redirected (`Monitor404Access::can_write_entries`) | `404-monitor` | `redirect` (target, type 301 or 302, as the monitor's redirect action) or `ignore`. Redirect also needs `redirections` on. |
 
 ### Settings, modules and migrations
 
@@ -148,10 +148,10 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 | `generate-titles-descriptions` | $, J | `statute_seo_optimizer` ‖ admin, and `edit_post` each (BulkMetaController) | – | Cost per post × posts. Max 50 posts. Existing rule: empty fields are filled, others go to review. |
 | `optimize-posts` | $, J | `statute_seo_optimizer` ‖ admin, and `PostAccess::can_edit` each (OptimizeController) | – | 10 per post (the per-post maximum) × posts. The real charge is usually lower. |
 | `generate-alt-text` | $, J | `upload_files` and the matching REST route check | – | 1 per image × images without alt. Images with alt are skipped at no cost. |
-| `generate-faq` | $ | `edit_post` (FaqController) | – | Flat FAQ price. |
-| `suggest-internal-links` | $ | `edit_post` (InternalLinksController) | – | Flat price. The required plan is taken from `pricing.required_plans`. |
-| `keyword-research` | $ | `statute_seo_optimizer` ‖ admin (KeywordResearchController) | – | Flat price of the source, whatever the limit: Statute Cloud charges each run its flat price, and the limit (at most 200) is not sent and only trims the list the run returned. |
-| `create-content-brief` | $ | `statute_seo_optimizer` ‖ admin and `edit_posts` (ContentBriefController) | – | Flat price. |
+| `generate-faq` | $, J | `edit_post` (FaqController) | – | Flat FAQ price. |
+| `suggest-internal-links` | $, J | `edit_post` (InternalLinksController) | – | Flat price. The required plan is taken from `pricing.required_plans`. |
+| `keyword-research` | $, J | `statute_seo_optimizer` ‖ admin (KeywordResearchController) | – | Flat price of the source, whatever the limit: Statute Cloud charges each run its flat price, and the limit (at most 200) is not sent and only trims the list the run returned. |
+| `create-content-brief` | $, J | `statute_seo_optimizer` ‖ admin and `edit_posts` (ContentBriefController) | – | Flat price. |
 | `create-article-draft` | $, J | `statute_seo_optimizer` ‖ admin and `edit_posts` (ArticleDraftController) | `content-writer` | The word limit × per-word rate for the chosen quality (`WritingPricing`), plus the fixed prices of the research, outline, FAQ and image steps requested. The run's word limit is set to the requested limit, so the charge can't exceed the estimate. |
 | `run-cloud-audit` | $, J | `CloudAuditTool::CAPABILITY` (`manage_options`) | `seo-analysis` | Flat price. |
 | `list-meta-suggestions` | R | `statute_seo_optimizer` ‖ admin | – | Not applicable. Lists suggestions waiting for review (`_statute_seo_meta_suggestion`). |
@@ -161,8 +161,8 @@ Statute SEO registers its features as WordPress abilities, so AI agents can mana
 
 | Ability | Type | Permission | Module | Notes |
 |---|---|---|---|---|
-| `get-rankings` | R | `statute_seo_optimizer` ‖ admin (RankTrackingController) | – | Tracked keywords, positions and change. |
-| `track-keywords` | $ | same, and `PostAccess::can_edit` for post-linked keywords | – | Estimate: the `rank_check` price per batch of keywords × 30 days, stated as a 30-day estimate. Adding stays within the plan keyword limit (`rankings.keyword_limit`). |
+| `get-rankings` | R | `statute_seo_optimizer` ‖ admin (RankTrackingController) | – | Tracked keywords, positions and change. Like the panel, each read refreshes the plugin's local copy of the tracked-keyword list from Statute Cloud. |
+| `track-keywords` | $ | same, and `PostAccess::can_edit` for post-linked keywords | – | Estimate: the `rank_check` price per batch of keywords × 30 days, stated as a 30-day estimate. Adding stays within the plan keyword limit (`rankings.keyword_limit`). Logged without object IDs, as keywords are not IDs. |
 | `get-search-performance` | R | `statute_seo_settings` ‖ admin (GscController) | – | Clicks, impressions, CTR and position by query or page, date presets. |
 | `get-index-coverage` | R | same | – | The GSC index coverage sample. |
 
@@ -305,10 +305,13 @@ New `abilities` section:
 | `forbidden_setting` | `keys` |
 | `module_inactive` | none |
 | `job_not_found` | none |
-| `job_running` | `job_id`, the job that follows the running run. None while another request is still starting that run: the agent calls again shortly. |
+| `job_running` | none. Another request is still starting the same run after a wait of about 10 seconds, so nothing was sent or charged: the agent calls again shortly to follow that run. A run already going is not an error: see Long-running work. |
 | `not_found` | none |
 | `invalid_input` | `reason` |
 | `exception` | none (HTTP 500). The callback failed unexpectedly; what it threw is not sent to the agent and is written to the PHP error log while `WP_DEBUG` is on. |
+| `db_error` | none (HTTP 500). A database write of a redirect or 404 entry failed, so nothing was changed. |
+
+Statute Cloud refusals that have no code above pass through unchanged, with their own code, message and HTTP status and no other data (`CloudFailure`), such as Statute Cloud's `site_locked`. Service refusals pass through the same way, such as `no_content` for a post without content. The table is therefore not exhaustive for those.
 
 Messages are translatable and written so an agent can relay them to a person.
 

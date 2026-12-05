@@ -166,7 +166,7 @@ class RankTrackingAbilityService {
      *
      * @param array<string, mixed> $input Input with `keywords` and `post_id`.
      *
-     * @return AbilityOutcome|WP_Error The keywords now tracked, logged with the new ones, or the error of Statute Cloud.
+     * @return AbilityOutcome|WP_Error The keywords now tracked, or the error of Statute Cloud. The log records no object IDs, as keywords are not IDs.
      */
     public function track( array $input ) {
         $keywords = (array) ( $input['keywords'] ?? array() );
@@ -182,7 +182,7 @@ class RankTrackingAbilityService {
                 'added'    => $new,
                 'count'    => count( RankTrackingStore::all() ),
             )
-        )->with_object_ids( $new );
+        );
     }
 
     /**

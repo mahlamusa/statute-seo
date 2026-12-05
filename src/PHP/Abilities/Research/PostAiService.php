@@ -30,8 +30,9 @@ defined( 'ABSPATH' ) || exit;
  * the SEO drawer for a person to insert them, as when the drawer asked. The
  * services hold the post's lock while they check for a running job and send
  * a new one, so an agent call that overlaps a drawer request for the same
- * post never pays twice: the same request reuses the running job, and a call
- * made while the other is still sending answers `in_progress`.
+ * post never pays twice: the same request follows the running job with
+ * `already_running` true, and a call made while the other is still sending
+ * waits for it (see {@see JobStart}), then follows the job it sent.
  *
  * @since 1.0.0
  */
@@ -92,6 +93,15 @@ class PostAiService {
     private JobRegistry $jobs;
 
     /**
+     * Starter that follows a job another request is sending.
+     *
+     * @since 1.0.0
+     *
+     * @var JobStart
+     */
+    private JobStart $start;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -100,16 +110,20 @@ class PostAiService {
      * @param InternalLinksService $links   Internal link suggestions.
      * @param CloudFailure         $failure Statute Cloud error mapping.
      * @param JobRegistry          $jobs    Job registry.
+     * @param JobStart             $start   Starter that follows a job another request is sending.
      */
-    public function __construct( FaqService $faq, InternalLinksService $links, CloudFailure $failure, JobRegistry $jobs ) {
+    public function __construct( FaqService $faq, InternalLinksService $links, CloudFailure $failure, JobRegistry $jobs, JobStart $start ) {
         $this->faq     = $faq;
         $this->links   = $links;
         $this->failure = $failure;
         $this->jobs    = $jobs;
+        $this->start   = $start;
     }
 
     /**
      * Ask for a post's FAQ.
+     *
+     * The job follows the FAQ job running for the same content, if any.
      *
      * @since 1.0.0
      *
@@ -119,19 +133,27 @@ class PostAiService {
      */
     public function faq( array $input ) {
         $post_id = (int) ( $input['post_id'] ?? 0 );
-        $receipt = $this->faq->start( $post_id );
-        if ( is_wp_error( $receipt ) ) {
-            return $this->failure->error( $receipt );
-        }
 
-        return $this->started( self::FAQ, $post_id, $receipt->job_id );
+        return $this->start->follow(
+            function () use ( $post_id ) {
+                $running = LatestPostJob::in_flight( $post_id, FaqJobHandler::TYPE );
+                $receipt = $this->faq->start( $post_id );
+                if ( is_wp_error( $receipt ) ) {
+                    return $this->failure->error( $receipt );
+                }
+
+                return $this->started( self::FAQ, $post_id, $receipt->job_id, null !== $running && $running['job_id'] === $receipt->job_id );
+            },
+            FaqService::IN_PROGRESS
+        );
     }
 
     /**
      * Ask for a post's internal link suggestions.
      *
      * Suggestions already made for the same content are answered from the
-     * cache at no cost; the job then reads complete at once.
+     * cache at no cost; the job then reads complete at once. The job follows
+     * the request running for the same content, if any.
      *
      * @since 1.0.0
      *
@@ -141,12 +163,21 @@ class PostAiService {
      */
     public function internal_links( array $input ) {
         $post_id = (int) ( $input['post_id'] ?? 0 );
-        $result  = $this->links->request( $post_id, false );
-        if ( is_wp_error( $result ) ) {
-            return $this->failure->error( $result );
-        }
 
-        return $this->started( self::INTERNAL_LINKS, $post_id, $result['hash'] );
+        return $this->start->follow(
+            function () use ( $post_id ) {
+                $running = LatestPostJob::in_flight( $post_id, InternalLinksHandler::TYPE );
+                $result  = $this->links->request( $post_id, false );
+                if ( is_wp_error( $result ) ) {
+                    return $this->failure->error( $result );
+                }
+
+                $following = InternalLinksService::PENDING === $result['status'] && null !== $running && $running['hash'] === $result['hash'];
+
+                return $this->started( self::INTERNAL_LINKS, $post_id, $result['hash'], $following );
+            },
+            InternalLinksService::IN_PROGRESS
+        );
     }
 
     /**
@@ -235,13 +266,12 @@ class PostAiService {
      * @param string $type    Job type.
      * @param int    $post_id Post the request is for.
      * @param string $key     Statute Cloud job ID or request hash.
+     * @param bool   $running True when the job follows a request already running, so nothing was sent or charged.
      *
      * @return AbilityOutcome The job, logged against the post; credits are charged when Statute Cloud answers, so none are recorded yet.
      */
-    private function started( string $type, int $post_id, string $key ): AbilityOutcome {
-        $job_id = $this->jobs->create( $type, $post_id . ':' . $key, get_current_user_id() );
-
-        return AbilityOutcome::of( array( 'job_id' => $job_id ) )->with_job_id( $job_id )->with_object_ids( array( $post_id ) );
+    private function started( string $type, int $post_id, string $key, bool $running ): AbilityOutcome {
+        return JobStart::outcome( $this->jobs->create( $type, $post_id . ':' . $key, get_current_user_id() ), $running )->with_object_ids( array( $post_id ) );
     }
 
     /**
