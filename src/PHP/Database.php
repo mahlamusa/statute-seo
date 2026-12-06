@@ -137,7 +137,9 @@ class Database {
      * Runs through dbDelta() so additive schema changes (new columns or
      * indexes) are applied idempotently on activation. The
      * (status, created_at) composite index supports
-     * EmailReportJob::count_404s_since() at scale.
+     * EmailReportJob::count_404s_since() at scale. Every write sets both
+     * times with the site time, so updated_at does not follow the database
+     * clock on update.
      *
      * @since 1.0.0
      *
@@ -159,7 +161,7 @@ class Database {
             referer varchar(255) DEFAULT NULL,
             user_agent varchar(255) DEFAULT NULL,
             created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY  (id),
             KEY uri (uri),
             KEY status (status),
@@ -696,9 +698,10 @@ class Database {
     /**
      * Count active 404 entries created after a given unix timestamp.
      *
-     * Powered by the (status, created_at) composite index. Returns 0 when
-     * the table is missing (404 monitor never installed) so the caller does
-     * not need its own existence guard.
+     * The created_at column holds the site time, so the timestamp is compared
+     * in the site time zone. Powered by the (status, created_at) composite index.
+     * Returns 0 when the table is missing (404 monitor never installed) so
+     * the caller does not need its own existence guard.
      *
      * @since 1.0.0
      *
@@ -712,7 +715,7 @@ class Database {
         if ( ! self::table_exists( $table ) ) {
             return 0;
         }
-        $since_sql = $since_ts > 0 ? gmdate( 'Y-m-d H:i:s', $since_ts ) : '1970-01-01 00:00:00';
+        $since_sql = $since_ts > 0 ? wp_date( 'Y-m-d H:i:s', $since_ts ) : '1970-01-01 00:00:00';
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
         return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'active' AND created_at > %s", $table, $since_sql ) );
     }

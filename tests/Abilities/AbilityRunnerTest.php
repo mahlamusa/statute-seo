@@ -512,6 +512,39 @@ class AbilityRunnerTest extends AbilitiesTestCase {
     }
 
     /**
+     * A paid job run that follows a run already running logs no estimate, as it sent and charged nothing.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_paid_job_run_that_follows_a_running_job_logs_no_estimate(): void {
+        $estimator = static function (): int {
+            return 20;
+        };
+        $resolver  = static function (): array {
+            return array( 'status' => 'queued' );
+        };
+        $followed  = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array( 'already_running' => true ) )->with_job_id( 'job-1' ) )
+            ->spends_credits( $estimator, '' )
+            ->with_job_type( 'fixture', $resolver );
+
+        $this->runner()->run( $followed, array( 'max_credits' => 30 ) );
+
+        $this->assertSame( 'success', $this->db->rows[1]['result'] );
+        $this->assertSame( 'job-1', $this->db->rows[1]['job_id'] );
+        $this->assertNull( $this->db->rows[1]['credit_estimate'] );
+
+        $started = $this->fixture( AbilityDefinition::WRITE, AbilityOutcome::of( array( 'already_running' => false ) )->with_job_id( 'job-2' ) )
+            ->spends_credits( $estimator, '' )
+            ->with_job_type( 'fixture', $resolver );
+
+        $this->runner()->run( $started, array( 'max_credits' => 30 ) );
+
+        $this->assertSame( 20, $this->db->rows[2]['credit_estimate'] );
+    }
+
+    /**
      * The permission check gets the input as an array and answers a boolean or an error.
      *
      * @return void

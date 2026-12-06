@@ -668,7 +668,9 @@ class RankMathMigrationService {
      * Phase 3: Import Rank Math 404 logs into the Statute SEO 404 Monitor table.
      *
      * Each `wp_rank_math_404_logs` row becomes an active 404 log entry with the
-     * original hit count. URIs already in the Statute SEO table are skipped.
+     * original hit count, first and last seen at the time of the import, in
+     * the site time like the logger. URIs already in the Statute SEO table
+     * are skipped.
      *
      * @since 1.0.0
      *
@@ -685,6 +687,7 @@ class RankMathMigrationService {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Rank Math table.
             $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT uri, times_accessed, referer, user_agent FROM %i', $rm_404s ), ARRAY_A );
             if ( is_array( $rows ) ) {
+                $now = current_time( 'mysql' );
                 foreach ( $rows as $row ) {
                     ++$total;
                     $uri = (string) $row['uri'];
@@ -700,8 +703,10 @@ class RankMathMigrationService {
                             'hits'       => (int) $row['times_accessed'],
                             'referer'    => isset( $row['referer'] ) ? (string) $row['referer'] : null,
                             'user_agent' => isset( $row['user_agent'] ) ? (string) $row['user_agent'] : null,
+                            'created_at' => $now,
+                            'updated_at' => $now,
                         ),
-                        array( '%s', '%s', '%d', '%s', '%s' )
+                        array( '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
                     );
                     ++$migrated;
                 }
