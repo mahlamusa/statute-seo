@@ -772,9 +772,10 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
             'audited_at' => $job['created_at'],
             'stored_at'  => $queued_at - 0.001,
         );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'get_post_meta' )->alias(
             static function () use ( &$audit ) {
-                return json_encode( $audit );
+                return wp_json_encode( $audit );
             }
         );
         Functions\when( 'as_has_scheduled_action' )->justReturn( true );
