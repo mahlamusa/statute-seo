@@ -105,11 +105,11 @@ Statute SEO registers its features as abilities with the WordPress Abilities API
 
 * Turn it on: keep the **AI Agent Access** module on (it is on by default), install and activate the MCP Adapter, and connect your AI app with an application password. The "Connect an AI agent" guide at https://statuteseo.com/docs/ walks through it.
 * Permissions: the agent acts as the WordPress user it signs in as and runs the same permission checks as the Statute SEO screens, including Role Manager changes.
-* Abilities: posts (find posts, read and update post SEO, audit a post), site health (dashboard overview, site audit, bulk audit, broken links, post links, schema preview), redirects and 404s, search data (Search Console performance and index coverage, rank tracking), research (keyword research, content briefs, FAQs, internal link suggestions, cloud audit) and Statute Cloud AI fixes (titles and descriptions, Optimize, image alt text), plus the credit balance and job status.
+* Abilities: post SEO and audits, site health, redirects and 404s, Search Console and rank tracking, research (keywords, content briefs, FAQs, internal links, cloud audit) and Statute Cloud AI fixes, plus the credit balance and job status.
 * Credits: abilities that use Statute Cloud need a connected site, and those that cost credits (the AI tools, research and rank tracking) spend them only within the budget the agent sets on each call and the **Max credits per agent call** limit on the AI Agent Access card (50 by default; 0 stops agents from spending credits). Agents cannot change that limit.
 * Agent log: every change an agent makes is listed in **Statute SEO > Status & Tools > Logs > AI agent**, kept for 90 days and included in personal data export and erasure.
 
-Abilities run on your site and use no new external service: abilities that use Statute Cloud send the same requests as the matching Statute SEO screens (see External services).
+Abilities add no new external service: those that use Statute Cloud send the same requests as the matching screens (see External services).
 
 = For developers =
 
