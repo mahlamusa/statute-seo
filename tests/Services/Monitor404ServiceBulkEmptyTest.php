@@ -31,12 +31,16 @@ class Monitor404ServiceBulkEmptyTest extends TestCase {
     /**
      * Database stand-in.
      *
+     * @since 1.0.0
+     *
      * @var CountingWpdb
      */
     private $db;
 
     /**
      * Set up Brain\Monkey, a database stand-in and a cache flush that must not run.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -54,6 +58,8 @@ class Monitor404ServiceBulkEmptyTest extends TestCase {
     /**
      * Tear down Brain\Monkey.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -65,6 +71,8 @@ class Monitor404ServiceBulkEmptyTest extends TestCase {
     /**
      * Redirecting no entries succeeds without a query.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_bulk_redirect_with_no_ids_runs_no_query(): void {
@@ -74,6 +82,8 @@ class Monitor404ServiceBulkEmptyTest extends TestCase {
 
     /**
      * A too-long target is still refused when there are no entries.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -88,6 +98,8 @@ class Monitor404ServiceBulkEmptyTest extends TestCase {
     /**
      * Ignoring no entries runs no query.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_bulk_ignore_with_no_ids_runs_no_query(): void {
@@ -98,6 +110,8 @@ class Monitor404ServiceBulkEmptyTest extends TestCase {
 
     /**
      * Deleting no entries runs no query.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
