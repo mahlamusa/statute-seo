@@ -234,7 +234,7 @@ class Monitor404Service {
      *
      * @since 1.0.0
      *
-     * @param int[]  $ids           Log entry IDs, not empty.
+     * @param int[]  $ids           Log entry IDs. An empty list changes nothing.
      * @param string $redirect_to   Sanitized target URL.
      * @param int    $redirect_type 301 or 302; anything else is saved as 301.
      *
@@ -245,6 +245,10 @@ class Monitor404Service {
 
         if ( null !== self::target_error( $redirect_to ) ) {
             return false;
+        }
+
+        if ( empty( $ids ) ) {
+            return true;
         }
 
         $placeholders = self::id_placeholders( $ids );
@@ -268,12 +272,16 @@ class Monitor404Service {
      *
      * @since 1.0.0
      *
-     * @param int[] $ids Log entry IDs, not empty.
+     * @param int[] $ids Log entry IDs. An empty list changes nothing.
      *
      * @return void
      */
     public function bulk_ignore( array $ids ): void {
         global $wpdb;
+
+        if ( empty( $ids ) ) {
+            return;
+        }
 
         $placeholders = self::id_placeholders( $ids );
 
@@ -294,12 +302,16 @@ class Monitor404Service {
      *
      * @since 1.0.0
      *
-     * @param int[] $ids Log entry IDs, not empty.
+     * @param int[] $ids Log entry IDs. An empty list changes nothing.
      *
      * @return void
      */
     public function bulk_delete( array $ids ): void {
         global $wpdb;
+
+        if ( empty( $ids ) ) {
+            return;
+        }
 
         $placeholders = self::id_placeholders( $ids );
 
