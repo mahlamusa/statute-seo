@@ -9,6 +9,7 @@
 namespace StatuteSeo\Tests\Utils;
 
 use Brain\Monkey;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Services\RankMathMigrationService;
 use StatuteSeo\Tests\Support\CountingWpdb;
@@ -88,6 +89,7 @@ class QueryCacheWritersTest extends TestCase {
             ),
         );
         $key               = QueryCache::key( 'read', array( QueryCache::LOGS_404 ), array() );
+        Functions\expect( 'current_time' )->once()->with( 'mysql' )->andReturn( '2026-11-14 10:00:00' );
 
         $this->assertSame( 1, RankMathMigrationService::migrate_404_logs()['migrated'] );
 

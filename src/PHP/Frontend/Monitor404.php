@@ -88,7 +88,8 @@ class Monitor404 {
      * Execute redirects for URIs that have been configured to redirect.
      *
      * The redirect exits before the 404 logger runs, so the hit on the
-     * redirected entry is counted here.
+     * redirected entry is counted here, and its last-seen time is stamped
+     * with the site time, like every other write to the table.
      *
      * @since 1.0.0
      *
@@ -118,7 +119,7 @@ class Monitor404 {
         $table = Database::get_404_logs_table();
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The URI passes through a %s placeholder. Custom table write; the cached reads of the table are invalidated below.
         $wpdb->query(
-            $wpdb->prepare( "UPDATE %i SET hits = hits + 1 WHERE uri = %s AND status = 'redirected'", $table, $uri )
+            $wpdb->prepare( "UPDATE %i SET hits = hits + 1, updated_at = %s WHERE uri = %s AND status = 'redirected'", $table, current_time( 'mysql' ), $uri )
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         QueryCache::invalidate( QueryCache::LOGS_404 );
@@ -194,7 +195,9 @@ class Monitor404 {
      * Log a 404 hit. Upserts the URI row (increments hit count if exists).
      *
      * A repeat hit only adds to the count: an entry keeps its status, so an
-     * ignored or redirected entry stays that way. The lookups here feed the
+     * ignored or redirected entry stays that way. Both times are written with
+     * the site time, so last seen never falls before first seen when the
+     * database clock is in another time zone. The lookups here feed the
      * write, so they read the database directly; every write invalidates the
      * cached reads of the table.
      *
@@ -211,6 +214,7 @@ class Monitor404 {
         $table     = Database::get_404_logs_table();
         $mode      = $settings['mode'] ?? 'simple';
         $log_limit = (int) ( $settings['log_limit'] ?? 1000 );
+        $now       = current_time( 'mysql' );
 
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- User values pass through %s/%d placeholders. Custom table; the lookup feeds the write, which invalidates the cached reads of the table.
         $existing = $wpdb->get_row(
@@ -221,8 +225,9 @@ class Monitor404 {
         if ( $existing ) {
             $wpdb->query(
                 $wpdb->prepare(
-                    'UPDATE %i SET hits = hits + 1 WHERE id = %d',
+                    'UPDATE %i SET hits = hits + 1, updated_at = %s WHERE id = %d',
                     $table,
+                    $now,
                     (int) $existing['id']
                 )
             );
@@ -235,7 +240,8 @@ class Monitor404 {
         $data = array(
             'uri'        => $uri,
             'hits'       => 1,
-            'created_at' => current_time( 'mysql' ),
+            'created_at' => $now,
+            'updated_at' => $now,
         );
 
         if ( 'advanced' === $mode ) {
