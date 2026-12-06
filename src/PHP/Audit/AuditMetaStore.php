@@ -9,7 +9,10 @@ defined( 'ABSPATH' ) || exit;
  * The audit is kept as JSON in `_statute_seo_audit_data` (the meta is
  * registered as a string), with the audit time and score beside it. The drawer
  * save, the queued audit job, the site audit and lazy evaluation all store the
- * result through here so they write the same shape.
+ * result through here so they write the same shape. The stored JSON also holds
+ * `stored_at`, the Unix time it was saved with microseconds, so a bulk audit
+ * can tell an audit stored after it was queued from one stored earlier in the
+ * same second.
  *
  * @since 1.0.0
  */
@@ -30,6 +33,7 @@ final class AuditMetaStore {
      * @return void
      */
     public static function save( int $post_id, array $audit ): void {
+        $audit['stored_at'] = microtime( true );
         update_post_meta( $post_id, '_statute_seo_audit_data', wp_slash( wp_json_encode( $audit ) ) );
         update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
         if ( isset( $audit['score'] ) ) {

@@ -266,8 +266,18 @@ class SiteHealthAbilities implements AbilityProvider {
                     $post_ids = (array) $input['post_ids'];
                 }
 
-                $result = $service->queue_tracked_in_background( $post_ids );
-                $job_id = $jobs->create( 'bulk_audit', (string) wp_json_encode( $result['queued'] ), get_current_user_id() );
+                $queued_at = microtime( true );
+                $result    = $service->queue_tracked_in_background( $post_ids );
+                $job_id    = $jobs->create(
+                    'bulk_audit',
+                    (string) wp_json_encode(
+                        array(
+                            'post_ids'  => $result['queued'],
+                            'queued_at' => $queued_at,
+                        )
+                    ),
+                    get_current_user_id()
+                );
 
                 $outcome = AbilityOutcome::of( array( 'job_id' => $job_id ) + $result + $found )
                     ->with_object_ids( $result['queued'] )
@@ -281,8 +291,8 @@ class SiteHealthAbilities implements AbilityProvider {
             ->with_job_type(
                 'bulk_audit',
                 static function ( array $job ) use ( $service ): array {
-                    $post_ids = json_decode( $job['ref'], true );
-                    $progress = $service->progress( is_array( $post_ids ) ? $post_ids : array(), $job['created_at'] );
+                    $ref      = json_decode( $job['ref'], true );
+                    $progress = $service->progress( (array) ( $ref['post_ids'] ?? array() ), (float) ( $ref['queued_at'] ?? 0 ) );
                     $status   = array(
                         'status'   => 'complete',
                         'progress' => array(
