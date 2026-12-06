@@ -99,18 +99,6 @@ Write inside WordPress. Your post changes only when you use the text. Writing co
 * WooCommerce product descriptions and Elementor widgets.
 * A history of everything the AI wrote, stored on your site, with personal data export and erasure.
 
-= AI agents (Abilities API) =
-
-Statute SEO registers its features as abilities with the WordPress Abilities API, so an AI agent in an app such as Claude Desktop, Cursor or VS Code can read and improve your site's SEO through the WordPress MCP Adapter plugin. Statute SEO does not include an MCP server.
-
-* Turn it on: keep the **AI Agent Access** module on (it is on by default), install and activate the MCP Adapter, and connect your AI app with an application password. The "Connect an AI agent" guide at https://statuteseo.com/docs/ walks through it.
-* Permissions: the agent acts as the WordPress user it signs in as and runs the same permission checks as the Statute SEO screens, including Role Manager changes.
-* Abilities: posts (find posts, read and update post SEO, audit a post), site health (dashboard overview, site audit, bulk audit, broken links, post links, schema preview), redirects and 404s, search data (Search Console performance and index coverage, rank tracking), research (keyword research, content briefs, FAQs, internal link suggestions, cloud audit) and Statute Cloud AI fixes (titles and descriptions, Optimize, image alt text), plus the credit balance and job status.
-* Credits: abilities that use Statute Cloud need a connected site, and those that cost credits (the AI tools, research and rank tracking) spend them only within the budget the agent sets on each call and the **Max credits per agent call** limit on the AI Agent Access card (50 by default; 0 stops agents from spending credits). Agents cannot change that limit.
-* Agent log: every change an agent makes is listed in **Statute SEO > Status & Tools > Logs > AI agent**, kept for 90 days and included in personal data export and erasure.
-
-Abilities run on your site and use no new external service: abilities that use Statute Cloud send the same requests as the matching Statute SEO screens (see External services).
-
 = For developers =
 
 Filters and actions for the head output, titles, robots, schema graph, breadcrumbs, sitemaps, hreflang, audit checks, AI tools and email reports. Developer docs: https://statuteseo.com/docs/.
@@ -168,6 +156,18 @@ By default your SEO data is kept, so you can reinstall without losing work. To r
 * Action Scheduler 4.2.0 (GPL-3.0-or-later): https://github.com/woocommerce/action-scheduler
 * Compiled into `assets/dist/`, with dependencies pinned in `package-lock.json`: Vue 3.5.45 (MIT) https://github.com/vuejs/core, Pinia 2.3.1 (MIT) https://github.com/vuejs/pinia, Ant Design Vue 4.2.6 and its icons 6.1.0 (MIT) https://github.com/vueComponent/ant-design-vue, axios 1.21.1 (MIT) https://github.com/axios/axios, DOMPurify 3.4.18 (MPL-2.0 or Apache-2.0) https://github.com/cure53/DOMPurify
 * Inter, JetBrains Mono and Playfair Display fonts, Fontsource 5.2.8 (SIL OFL 1.1) https://fontsource.org, in `assets/fonts/` with their licence texts.
+
+= Can an AI agent manage my SEO? =
+
+Statute SEO registers its features as abilities with the WordPress Abilities API, so an AI agent in an app such as Claude Desktop, Cursor or VS Code can read and improve your site's SEO through the WordPress MCP Adapter plugin. Statute SEO does not include an MCP server.
+
+* Turn it on: keep the **AI Agent Access** module on (it is on by default), install and activate the MCP Adapter, and connect your AI app with an application password. The "Connect an AI agent" guide at https://statuteseo.com/docs/ walks through it.
+* Permissions: the agent acts as the WordPress user it signs in as and runs the same permission checks as the Statute SEO screens, including Role Manager changes.
+* Abilities: post SEO and audits, site health, redirects and 404s, Search Console and rank tracking, research (keywords, content briefs, FAQs, internal links, cloud audit) and Statute Cloud AI fixes, plus the credit balance and job status.
+* Credits: abilities that use Statute Cloud need a connected site, and those that cost credits (the AI tools, research and rank tracking) spend them only within the budget the agent sets on each call and the **Max credits per agent call** limit on the AI Agent Access card (50 by default; 0 stops agents from spending credits). Agents cannot change that limit.
+* Agent log: every change an agent makes is listed in **Statute SEO > Status & Tools > Logs > AI agent**, kept for 90 days and included in personal data export and erasure.
+
+Abilities add no new external service: those that use Statute Cloud send the same requests as the matching screens (see External services).
 
 = Where is the documentation? =
 
