@@ -132,8 +132,9 @@ class BulkAuditService {
     /**
      * The progress of audits queued at a time.
      *
-     * A post counts as done once its stored audit is newer than the time
-     * the audits were queued. When no bulk audit job or SEO audit job is
+     * A post counts as done once its audit was stored after the audits were
+     * queued, compared to the microsecond so an audit stored earlier in the
+     * same second does not count. When no bulk audit job or SEO audit job is
      * waiting or running any more, the posts not audited by then (deleted,
      * or their audit failed) count as done too, so the work always
      * finishes. Reads the stored audits in one query and the queue in one
@@ -142,11 +143,11 @@ class BulkAuditService {
      * @since 1.0.0
      *
      * @param int[] $post_ids  Post IDs that were queued.
-     * @param int   $queued_at Unix time the audits were queued.
+     * @param float $queued_at Unix time the audits were queued, with microseconds.
      *
      * @return array{done: int, total: int, scores: array<int, array{post_id: int, score: int|null}>} Posts done, posts queued, and the score of each post audited since then (null when it was not).
      */
-    public function progress( array $post_ids, int $queued_at ): array {
+    public function progress( array $post_ids, float $queued_at ): array {
         $post_ids = self::clean_ids( $post_ids );
         update_meta_cache( 'post', $post_ids );
 
@@ -154,7 +155,7 @@ class BulkAuditService {
         $audited = 0;
         foreach ( $post_ids as $post_id ) {
             $audit = AuditMetaStore::read( $post_id );
-            $fresh = is_array( $audit ) && (int) ( $audit['audited_at'] ?? 0 ) >= $queued_at;
+            $fresh = is_array( $audit ) && (float) ( $audit['stored_at'] ?? 0 ) >= $queued_at;
 
             $scores[] = array(
                 'post_id' => $post_id,

@@ -677,13 +677,13 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         $this->post( 2 );
         $this->editable = array( 1, 2 );
         $this->registrar()->register();
-        $output  = $this->call( 'start-bulk-audit', array( 'post_ids' => array( 1, 2 ) ) );
-        $created = $this->jobs->find( $output['job_id'] )['created_at'];
+        $output    = $this->call( 'start-bulk-audit', array( 'post_ids' => array( 1, 2 ) ) );
+        $queued_at = json_decode( $this->jobs->find( $output['job_id'] )['ref'], true )['queued_at'];
 
         $audits = array(
             1 => array(
-                'score'      => 80,
-                'audited_at' => $created,
+                'score'     => 80,
+                'stored_at' => $queued_at,
             ),
         );
         Functions\when( 'get_post_meta' )->alias(
@@ -705,8 +705,8 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
         );
 
         $audits[2] = array(
-            'score'      => 40,
-            'audited_at' => $created + 5,
+            'score'     => 40,
+            'stored_at' => $queued_at + 5,
         );
         $complete  = $this->jobs->status( $output['job_id'] );
 
@@ -753,7 +753,49 @@ class SiteHealthAbilitiesTest extends AbilitiesTestCase {
     }
 
     /**
+     * An audit stored earlier in the same second the bulk audit was queued is not taken as its fresh audit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_audit_ignores_an_earlier_audit_from_the_same_second(): void {
+        $this->post( 1 );
+        $this->editable = array( 1 );
+        $this->registrar()->register();
+        $output    = $this->call( 'start-bulk-audit', array( 'post_ids' => array( 1 ) ) );
+        $job       = $this->jobs->find( $output['job_id'] );
+        $queued_at = json_decode( $job['ref'], true )['queued_at'];
+
+        $audit = array(
+            'score'      => 55,
+            'audited_at' => $job['created_at'],
+            'stored_at'  => $queued_at - 0.001,
+        );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'get_post_meta' )->alias(
+            static function () use ( &$audit ) {
+                return wp_json_encode( $audit );
+            }
+        );
+        Functions\when( 'as_has_scheduled_action' )->justReturn( true );
+
+        $status = $this->jobs->status( $output['job_id'] );
+
+        $this->assertSame( 'queued', $status['status'] );
+        $this->assertNull( $status['result'] );
+
+        $audit['stored_at'] = $queued_at + 0.001;
+        $complete           = $this->jobs->status( $output['job_id'] );
+
+        $this->assertSame( 'complete', $complete['status'] );
+        $this->assertSame( 55, $complete['result']['posts'][0]['score'] );
+    }
+
+    /**
      * While the background job that queues the audits waits, the bulk audit job is queued, not complete.
+     *
+     * @since 1.0.0
      *
      * @return void
      */

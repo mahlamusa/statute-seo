@@ -68,7 +68,7 @@ class AuditMetaStoreTest extends TestCase {
     }
 
     /**
-     * The stored audit JSON decodes back to the same audit, quotes, backslashes and accents included.
+     * The stored audit JSON decodes back to the same audit, quotes, backslashes and accents included, plus the time it was stored.
      *
      * @since 1.0.0
      *
@@ -87,9 +87,14 @@ class AuditMetaStoreTest extends TestCase {
             ),
         );
 
+        $before = microtime( true );
         AuditMetaStore::save( 7, $audit );
+        $stored = json_decode( $this->meta['_statute_seo_audit_data'], true );
 
-        $this->assertSame( $audit, json_decode( $this->meta['_statute_seo_audit_data'], true ) );
+        $this->assertGreaterThanOrEqual( $before, $stored['stored_at'] );
+        $this->assertLessThanOrEqual( microtime( true ), $stored['stored_at'] );
+        unset( $stored['stored_at'] );
+        $this->assertSame( $audit, $stored );
         $this->assertSame( '2026-11-12 10:00:00', $this->meta['_statute_seo_last_audit'] );
         $this->assertSame( 72, $this->meta['_statute_seo_score'] );
     }
