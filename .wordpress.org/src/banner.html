@@ -55,27 +55,20 @@ html, body { margin: 0; padding: 0; overflow: hidden; background: var(--ink); }
 }
 .main { left: 26px; top: 22px; --sx: 160; --sy: 32; --sw: 1280; --sh: 868; --w: 318; background-image: url("../screenshot-3.png"); transform: rotate(-1.5deg); }
 .health { left: 16px; top: 150px; --sx: 236; --sy: 378; --sw: 372; --sh: 155; --w: 168; background-image: url("../screenshot-4.png"); z-index: 2; }
-.preview { left: 236px; top: 150px; --sx: 676; --sy: 44; --sw: 750; --sh: 136; --w: 214; background-image: url("../screenshot-1.png"); z-index: 3; border: 2px solid var(--gold); }
+.preview { left: 176px; top: 176px; --sx: 676; --sy: 44; --sw: 750; --sh: 136; --w: 214; background-image: url("../screenshot-1.png"); z-index: 3; border: 2px solid var(--gold); }
 
-.lockup { position: absolute; left: 466px; right: 22px; top: 26px; }
-.head { display: flex; align-items: center; gap: 10px; }
+.lockup { position: absolute; left: 432px; right: 22px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
 .mark {
-    width: 38px; height: 38px; border-radius: 50%; background: var(--bg); flex: none;
+    width: 50px; height: 50px; border-radius: 50%; background: var(--bg);
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.4);
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.4), 0 12px 30px -10px rgba(0, 0, 0, 0.5);
 }
-.mark img { width: 32px; height: 32px; display: block; }
-.name { font-family: "Playfair Display", serif; font-weight: 600; font-size: 26px; line-height: 1; white-space: nowrap; }
+.mark img { width: 43px; height: 43px; display: block; }
+.name { margin-top: 12px; font-family: "Playfair Display", serif; font-weight: 700; font-size: 56px; line-height: 1; letter-spacing: -0.4px; white-space: nowrap; }
 .name span { color: var(--gold); }
-.title { margin-top: 12px; font-family: "Playfair Display", serif; font-weight: 700; font-size: 30px; line-height: 1.08; letter-spacing: -0.3px; }
-.title em { font-style: normal; color: var(--gold); }
-.sub { margin-top: 8px; font-size: 11.5px; font-weight: 500; line-height: 1.45; color: rgba(245, 243, 238, 0.82); }
-.cta {
-    display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 18px;
-    border-radius: 999px; background: linear-gradient(180deg, #e6c454, #D4AF37);
-    color: var(--ink); font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
-    box-shadow: 0 10px 22px -10px rgba(212, 175, 55, 0.9);
-}
+.tagline { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 4.2px; text-transform: uppercase; color: var(--gold); }
+.sub { margin-top: 14px; padding-left: 12px; border-left: 3px solid var(--gold); font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--bg); }
+.sub em { font-style: normal; color: var(--gold); }
 </style>
 </head>
 <body>
@@ -88,15 +81,10 @@ html, body { margin: 0; padding: 0; overflow: hidden; background: var(--ink); }
     <div class="shot preview" role="img" aria-label="SEO drawer showing an SEO score of 94, excellent"></div>
 
     <div class="lockup">
-        <div class="head">
-            <div class="mark"><img src="../../assets/images/logo/statute-seo-icon.svg" alt=""></div>
-            <div class="name">Statute <span>SEO</span></div>
-        </div>
-        <div class="title">The Standard<br>of <em>Search</em></div>
-        <div class="sub">Built to rank in search and be cited in AI answers.<br>Free SEO for WordPress.</div>
-        <div class="cta">Get it free
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
-        </div>
+        <div class="mark"><img src="../../assets/images/logo/statute-seo-icon.svg" alt=""></div>
+        <div class="name">Statute <span>SEO</span></div>
+        <div class="tagline">The Standard of Search</div>
+        <div class="sub">Built to rank in search<br>and be cited in <em>AI answers.</em></div>
     </div>
 </div>
 <script>
