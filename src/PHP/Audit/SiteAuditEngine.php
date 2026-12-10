@@ -363,7 +363,7 @@ class SiteAuditEngine {
             $issues['critical'][] = array(
                 'type'    => 'duplicate_titles',
                 /* translators: %d is the number of posts with duplicate SEO titles */
-                'title'   => sprintf( __( '%d posts share duplicate SEO titles', 'statute-seo' ), count( $dup_posts ) ),
+                'title'   => sprintf( _n( '%d post shares a duplicate SEO title', '%d posts share duplicate SEO titles', count( $dup_posts ), 'statute-seo' ), count( $dup_posts ) ),
                 'message' => __( 'Multiple posts have the same SEO title, which confuses search engines.', 'statute-seo' ),
                 'posts'   => $dup_posts,
             );
@@ -381,7 +381,7 @@ class SiteAuditEngine {
             $issues['critical'][] = array(
                 'type'    => 'missing_meta_description',
                 /* translators: %d is the number of posts missing a meta description */
-                'title'   => sprintf( __( '%d posts missing meta description', 'statute-seo' ), count( $posts_list ) ),
+                'title'   => sprintf( _n( '%d post missing meta description', '%d posts missing meta description', count( $posts_list ), 'statute-seo' ), count( $posts_list ) ),
                 'message' => __( 'Posts without meta descriptions may show poor snippets in search results.', 'statute-seo' ),
                 'posts'   => $posts_list,
             );
@@ -399,7 +399,7 @@ class SiteAuditEngine {
             $issues['warning'][] = array(
                 'type'    => 'missing_focus_keywords',
                 /* translators: %d is the number of posts missing a focus keyword */
-                'title'   => sprintf( __( '%d posts missing focus keywords', 'statute-seo' ), count( $posts_list ) ),
+                'title'   => sprintf( _n( '%d post missing focus keywords', '%d posts missing focus keywords', count( $posts_list ), 'statute-seo' ), count( $posts_list ) ),
                 'message' => __( 'Setting focus keywords helps target your content for specific search queries.', 'statute-seo' ),
                 'posts'   => $posts_list,
             );
@@ -412,14 +412,14 @@ class SiteAuditEngine {
                 'title'  => $row->post_title,
                 'edit'   => get_edit_post_link( (int) $row->ID, 'raw' ),
                 /* translators: %d is the word count of the thin post */
-                'detail' => sprintf( __( '%d words', 'statute-seo' ), $row->word_count ),
+                'detail' => sprintf( _n( '%d word', '%d words', $row->word_count, 'statute-seo' ), $row->word_count ),
             );
         }
         if ( ! empty( $thin_list ) ) {
             $issues['warning'][] = array(
                 'type'    => 'thin_content',
                 /* translators: %d is the number of posts with fewer than 300 words */
-                'title'   => sprintf( __( '%d posts with thin content (under 300 words)', 'statute-seo' ), count( $thin_list ) ),
+                'title'   => sprintf( _n( '%d post with thin content (under 300 words)', '%d posts with thin content (under 300 words)', count( $thin_list ), 'statute-seo' ), count( $thin_list ) ),
                 'message' => __( 'Short content may rank poorly. Aim for at least 300 words per post.', 'statute-seo' ),
                 'posts'   => $thin_list,
             );
@@ -437,7 +437,7 @@ class SiteAuditEngine {
             $issues['warning'][] = array(
                 'type'    => 'missing_alt_text',
                 /* translators: %d is the number of posts with images missing alt text */
-                'title'   => sprintf( __( '%d posts with images missing alt text', 'statute-seo' ), count( $missing_alt_list ) ),
+                'title'   => sprintf( _n( '%d post with images missing alt text', '%d posts with images missing alt text', count( $missing_alt_list ), 'statute-seo' ), count( $missing_alt_list ) ),
                 'message' => __( 'Images without alt text hurt accessibility and image SEO.', 'statute-seo' ),
                 'posts'   => $missing_alt_list,
             );
@@ -456,7 +456,7 @@ class SiteAuditEngine {
             $issues['info'][] = array(
                 'type'    => 'orphaned_content',
                 /* translators: %d is the number of posts with no internal links pointing to them */
-                'title'   => sprintf( __( '%d posts with no internal links pointing to them', 'statute-seo' ), count( $orphan_list ) ),
+                'title'   => sprintf( _n( '%d post with no internal links pointing to it', '%d posts with no internal links pointing to them', count( $orphan_list ), 'statute-seo' ), count( $orphan_list ) ),
                 'message' => __( 'Orphaned content is harder for search engines and users to discover. Add internal links to these posts from other content.', 'statute-seo' ),
                 'posts'   => $orphan_list,
             );
@@ -786,7 +786,7 @@ class SiteAuditEngine {
             $issues['warning'][] = array(
                 'type'    => 'users_missing_seo_title',
                 /* translators: %d is the number of authors missing an SEO title */
-                'title'   => sprintf( __( '%d author archive(s) missing SEO title', 'statute-seo' ), count( $missing_title ) ),
+                'title'   => sprintf( _n( '%d author archive missing SEO title', '%d author archives missing SEO title', count( $missing_title ), 'statute-seo' ), count( $missing_title ) ),
                 'message' => __( 'Author archive pages without an SEO title fall back to a generic template. Set one per author to improve search appearance.', 'statute-seo' ),
                 'posts'   => $missing_title,
             );
@@ -795,7 +795,7 @@ class SiteAuditEngine {
             $issues['warning'][] = array(
                 'type'    => 'users_missing_meta_description',
                 /* translators: %d is the number of authors missing a meta description */
-                'title'   => sprintf( __( '%d author archive(s) missing meta description', 'statute-seo' ), count( $missing_desc ) ),
+                'title'   => sprintf( _n( '%d author archive missing meta description', '%d author archives missing meta description', count( $missing_desc ), 'statute-seo' ), count( $missing_desc ) ),
                 'message' => __( 'Add a meta description for each author so their archive page surfaces a useful snippet in search results.', 'statute-seo' ),
                 'posts'   => $missing_desc,
             );
@@ -861,7 +861,7 @@ class SiteAuditEngine {
             $issues['warning'][] = array(
                 'type'    => 'terms_missing_seo_title',
                 /* translators: %d is the number of terms missing an SEO title */
-                'title'   => sprintf( __( '%d taxonomy term(s) missing SEO title', 'statute-seo' ), count( $missing_title ) ),
+                'title'   => sprintf( _n( '%d taxonomy term missing SEO title', '%d taxonomy terms missing SEO title', count( $missing_title ), 'statute-seo' ), count( $missing_title ) ),
                 'message' => __( 'Term archive pages (categories, tags, custom taxonomies) without an SEO title fall back to a generic template.', 'statute-seo' ),
                 'posts'   => $missing_title,
             );
@@ -870,7 +870,7 @@ class SiteAuditEngine {
             $issues['warning'][] = array(
                 'type'    => 'terms_missing_meta_description',
                 /* translators: %d is the number of terms missing a meta description */
-                'title'   => sprintf( __( '%d taxonomy term(s) missing meta description', 'statute-seo' ), count( $missing_desc ) ),
+                'title'   => sprintf( _n( '%d taxonomy term missing meta description', '%d taxonomy terms missing meta description', count( $missing_desc ), 'statute-seo' ), count( $missing_desc ) ),
                 'message' => __( 'Add a meta description for each term so the archive page surfaces a useful snippet in search results.', 'statute-seo' ),
                 'posts'   => $missing_desc,
             );
