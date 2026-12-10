@@ -2,7 +2,7 @@
 Contributors: mahlamusa
 Tags: seo, schema, sitemap, redirects, ai
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 1.0.0
 License: GPL-2.0-or-later
@@ -264,6 +264,10 @@ Each minified script has a source map beside it (for example `assets/dist/js/das
 8. XML sitemap settings.
 9. Add a redirect: 301, 302, 307, 410 or 451.
 10. Structured data in the Schema tab, with a live JSON-LD preview.
+11. Content AI in the SEO drawer: the article wizard and the writing tools.
+12. Modules, with AI Agent Access: a credit limit for each agent call and a log of every change.
+13. The AI agent log: which ability an agent ran, on what, the credits it could spend and the result.
+14. The 404 Monitor: missed addresses ranked by hits, ready to redirect.
 
 == Changelog ==
 
