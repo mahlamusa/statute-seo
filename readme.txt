@@ -255,7 +255,7 @@ In the SVN trunk, each minified script has a source map beside it (for example `
 
 1. The SEO drawer in the block editor: SEO score, search preview and SEO title.
 2. The SEO score checks: what passes and what still needs work.
-3. The dashboard: Authority Score, credits and what to fix first.
+3. The dashboard: Authority Score, the latest review and free Statute Cloud credits to get started.
 4. The Site Auditor: site health and issues grouped by severity.
 5. The AI page: credits, your Statute Cloud account and the AI tools.
 6. Keyword research in the SEO drawer: volume, difficulty and intent, added to focus keywords in one click.
