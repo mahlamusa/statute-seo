@@ -67,12 +67,12 @@ class BrokenLinkQuery {
         $args    = array_merge( $args, $post_ids );
         $where   = implode( ' AND ', $where );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
         $total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", $args ) );
 
         $args[] = $per_page;
         $args[] = ( max( 1, $page ) - 1 ) * $per_page;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
         $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, post_id, url, status_code, error_message, first_detected, last_checked FROM %i WHERE {$where} ORDER BY last_checked DESC, id DESC LIMIT %d OFFSET %d", $args ), ARRAY_A );
 
         return array(
@@ -117,7 +117,7 @@ class BrokenLinkQuery {
         if ( $post_id > 0 ) {
             $post_ids = array( $post_id );
         } else {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; $where holds only fixed clauses with placeholders, whose values are in $args.
             $post_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM %i WHERE {$where}", $args ) ) );
         }
         _prime_post_caches( $post_ids, false, false );

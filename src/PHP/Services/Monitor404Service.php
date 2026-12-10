@@ -339,10 +339,10 @@ class Monitor404Service {
         $table = Database::get_404_logs_table();
 
         if ( $keep_redirected ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write; the cached reads of the table are invalidated below.
             $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE status != 'redirected'", $table ) );
         } else {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write; the cached reads of the table are invalidated below.
             $wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $table ) );
         }
 

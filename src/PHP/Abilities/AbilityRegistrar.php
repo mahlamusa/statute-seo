@@ -206,7 +206,7 @@ class AbilityRegistrar {
          *
          * @param AbilityDefinition[] $definitions Definitions to register.
          */
-        $filtered = apply_filters( self::FILTER, $definitions );
+        $filtered = apply_filters( self::FILTER, $definitions ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- self::FILTER is statute_seo_abilities, which carries the prefix.
 
         return array_values(
             array_filter(

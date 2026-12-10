@@ -53,6 +53,11 @@ class SiteAuditEngineCacheTest extends TestCase {
         Monkey\setUp();
         $this->stub_object_cache();
         Functions\when( '__' )->returnArg();
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === $number ? $single : $plural;
+            }
+        );
 
         $this->db        = new CountingWpdb();
         $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
