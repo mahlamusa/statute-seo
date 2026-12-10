@@ -35,13 +35,13 @@ The plugin contacts no other site until you turn a feature on that needs it. [re
 
 ## Installation
 
-1. Install **Statute SEO** from **Plugins > Add New Plugin** once it is listed on WordPress.org, or upload a zip from [Releases](https://github.com/mahlamusa/statute-seo/releases) in **Plugins > Add New Plugin > Upload Plugin**.
+1. Install **Statute SEO** from **Plugins > Add New Plugin**, or download it from [WordPress.org](https://wordpress.org/plugins/statute-seo/) and upload the zip in **Plugins > Add New Plugin > Upload Plugin**.
 2. Activate it.
 3. Follow the setup wizard, then review **Statute SEO > Modules** and **Statute SEO > Settings**.
 
 ## Development
 
-The repository holds the full, human-readable source. The minified files in `assets/dist/` are built from it.
+The repository holds the full, human-readable source. The minified files in `assets/dist/` are built from it. Each release is also published in the WordPress.org SVN repository at https://plugins.svn.wordpress.org/statute-seo/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/).
 
 | Path | What it holds |
 | --- | --- |
