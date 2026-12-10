@@ -226,7 +226,7 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**.
 
 == Development and source code ==
 
-Source code: https://github.com/mahlamusa/statute-seo
+Source code: https://plugins.svn.wordpress.org/statute-seo/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/).
 
 The same human-readable sources and build configuration also ship inside the plugin, next to the minified files under `assets/dist/` that are built from them:
 
@@ -240,8 +240,6 @@ To rebuild `assets/dist/` from the plugin folder:
 
 1. Run `npm ci` to install the JavaScript build dependencies pinned in `package-lock.json`.
 2. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. It runs Vite with `vite.config.js`, then with `vite.licensio-kb.config.js`. Run `npm run dev` for the Vite development server.
-
-Once the plugin is published on WordPress.org, the same source will also be available in its SVN repository at https://plugins.svn.wordpress.org/statute-seo/ and can be browsed at https://plugins.trac.wordpress.org/browser/statute-seo/.
 
 = How files under `assets/dist/` map to readable source =
 
