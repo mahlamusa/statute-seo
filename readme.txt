@@ -226,7 +226,7 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**.
 
 == Development and source code ==
 
-Source code: https://plugins.svn.wordpress.org/statute-seo/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/).
+Source code: https://plugins.svn.wordpress.org/statute-seo/trunk/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/trunk/).
 
 The installed plugin holds the PHP code in `src/PHP/` (plain readable PHP, PSR-4 autoloaded), its runtime dependency in `vendor/` with `composer.json`, and the minified scripts and styles under `assets/dist/`. The human-readable sources of the minified files and their build configuration are in the SVN trunk:
 
