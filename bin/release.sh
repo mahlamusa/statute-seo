@@ -16,7 +16,9 @@
 #      producing a pristine production vendor/ with an optimized autoloader.
 #   6. Replace the staged composer.json with a minimal runtime manifest and
 #      drop composer.lock.
-#   7. Zip the stage into releases/statute-seo-<version>.zip.
+#   7. Leave out the readable sources, build configuration and source maps
+#      (bin/release-strip-paths.sh), as the wp.org SVN tag does.
+#   8. Zip the stage into releases/statute-seo-<version>.zip.
 
 set -euo pipefail
 
@@ -102,6 +104,18 @@ cat > "$STAGE_DIR/composer.json" <<EOF
 }
 EOF
 rm -f "$STAGE_DIR/composer.lock"
+
+echo "==> Leaving out the readable sources, build configuration and source maps..."
+# They are published in the wp.org SVN trunk; the zip holds the same files as the
+# SVN release tag.
+# shellcheck source=bin/release-strip-paths.sh
+source "$SCRIPT_DIR/release-strip-paths.sh"
+for p in "${RELEASE_STRIP_PATHS[@]}"; do
+    rm -rf "${STAGE_DIR:?}/$p"
+done
+for pattern in "${RELEASE_STRIP_SOURCEMAP_PATTERNS[@]}"; do
+    find "$STAGE_DIR/assets/dist" -name "$pattern" -delete
+done
 
 echo "==> Writing zip..."
 mkdir -p "$ROOT/releases"

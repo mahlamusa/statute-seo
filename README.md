@@ -41,7 +41,7 @@ The plugin contacts no other site until you turn a feature on that needs it. [re
 
 ## Development
 
-The repository holds the full, human-readable source. The minified files in `assets/dist/` are built from it. The full source of each release is published in the WordPress.org SVN repository at https://plugins.svn.wordpress.org/statute-seo/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/).
+The repository holds the full, human-readable source. The minified files in `assets/dist/` are built from it. The full source is published in the trunk of the WordPress.org SVN repository at https://plugins.svn.wordpress.org/statute-seo/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/). Release tags there hold only the built plugin, without `assets/js/`, `assets/css/`, the build configuration or source maps.
 
 | Path | What it holds |
 | --- | --- |
