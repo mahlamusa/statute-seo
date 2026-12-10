@@ -226,24 +226,23 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**.
 
 == Development and source code ==
 
-Source code: https://plugins.svn.wordpress.org/statute-seo/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/).
+Source code: https://plugins.svn.wordpress.org/statute-seo/trunk/ (browse it at https://plugins.trac.wordpress.org/browser/statute-seo/trunk/).
 
-The same human-readable sources and build configuration also ship inside the plugin, next to the minified files under `assets/dist/` that are built from them:
+The installed plugin holds the PHP code in `src/PHP/` (plain readable PHP, PSR-4 autoloaded), its runtime dependency in `vendor/` with `composer.json`, and the minified scripts and styles under `assets/dist/`. The human-readable sources of the minified files and their build configuration are in the SVN trunk:
 
-* `src/PHP/`: the PHP code (PSR-4 autoloaded, plain readable PHP).
-* `assets/js/` and `assets/css/`: the Vue 3 and JavaScript sources for the admin screens, the SEO drawer and the writing tools, compiled into the minified files under `assets/dist/`.
+* `assets/js/` and `assets/css/`: the Vue 3 and JavaScript sources for the admin screens, the SEO drawer and the writing tools, and the design system styles, compiled into the minified files under `assets/dist/`.
 * `package.json`, `package-lock.json`, `vite.config.js` and `vite.licensio-kb.config.js`: the build configuration and pinned build dependencies needed to reproduce the `assets/dist/` files.
-* `composer.json`: the PHP autoloader and runtime dependency (Action Scheduler). The installed PHP dependencies ship in `vendor/`.
-* The current `assets/dist/` build, with a source map (`*.js.map`) beside every script.
+* `assets/dist/`: the same build, with a source map (`*.js.map`) beside every script.
 
-To rebuild `assets/dist/` from the plugin folder:
+To rebuild `assets/dist/`:
 
-1. Run `npm ci` to install the JavaScript build dependencies pinned in `package-lock.json`.
-2. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. It runs Vite with `vite.config.js`, then with `vite.licensio-kb.config.js`. Run `npm run dev` for the Vite development server.
+1. Check out the trunk: `svn checkout https://plugins.svn.wordpress.org/statute-seo/trunk/ statute-seo`.
+2. In that folder, run `npm ci` to install the JavaScript build dependencies pinned in `package-lock.json`.
+3. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. It runs Vite with `vite.config.js`, then with `vite.licensio-kb.config.js`. Run `npm run dev` for the Vite development server.
 
 = How files under `assets/dist/` map to readable source =
 
-Each minified script has a source map beside it (for example `assets/dist/js/dashboard.min.js` with `assets/dist/js/dashboard.min.js.map`), which browser developer tools use to show the original source line by line. The entry points are listed in `vite.config.js`:
+In the SVN trunk, each minified script has a source map beside it (for example `assets/dist/js/dashboard.min.js` with `assets/dist/js/dashboard.min.js.map`), which browser developer tools use to show the original source line by line. The entry points are listed in `vite.config.js`:
 
 * `assets/dist/js/{entry}.min.js`: one admin screen or editor integration. Source: `assets/js/entries/{entry}.js` (for example `dashboard.min.js` comes from `assets/js/entries/dashboard.js`). Entries: `dashboard`, `site-auditor`, `status-tools`, `modules`, `ai`, `settings`, `onboarding`, `search-console`, `redirections`, `list-table-scores`, `media-alt-text`, `writing-block-editor`, `writing-classic`, `writing-elementor`, `writing-product`.
 * `assets/dist/js/statute-seo-drawer.min.js`: the SEO drawer. Source: `assets/js/seo-drawer/main.js`.

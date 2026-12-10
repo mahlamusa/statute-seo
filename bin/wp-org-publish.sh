@@ -23,9 +23,10 @@
 #      ship with the plugin), and composer install --no-dev INTO the stage to
 #      produce a pristine production vendor/. rsync the stage into trunk/.
 #      Sync .wordpress.org/ into assets/ (if present), except the src/ sources.
-#   5. svn cp trunk -> tags/<version>, then svn rm the build-time-only files
-#      from the tag (package*.json, the vite configs, dist/*.map). Trunk keeps
-#      them so wp.org Trac stays browsable.
+#   5. svn cp trunk -> tags/<version>, then svn rm the readable sources and
+#      build-time-only files from the tag (bin/release-strip-paths.sh: assets/js,
+#      assets/css, package*.json, the vite configs, dist/*.map). Trunk keeps them
+#      as the published source code, so trunk and the tag always differ.
 #   6. Print `svn status` and the exact `svn ci` command. STOPS HERE — you run
 #      `svn commit` so the wp.org credential prompt is interactive.
 #
@@ -46,15 +47,10 @@ TMP_DIR="/tmp/${SLUG}-clean"
 # Default wp.org committer username. Override with `WP_ORG_USERNAME=other npm run wporg:publish`.
 WP_ORG_USERNAME="${WP_ORG_USERNAME:-mahlamusa}"
 
-# Files / directories that ship in trunk/ but are stripped from tags/<version>/.
-TAG_STRIP_PATHS=(
-    "assets/js"
-    "package.json"
-    "package-lock.json"
-    "vite.config.js"
-    "vite.licensio-kb.config.js"
-)
-TAG_STRIP_SOURCEMAP_PATTERNS=( "*.js.map" "*.css.map" )
+# Files / directories that ship in trunk/ but are stripped from tags/<version>/,
+# shared with bin/release.sh so the tag and the release zip hold the same files.
+# shellcheck source=bin/release-strip-paths.sh
+source "$SCRIPT_DIR/release-strip-paths.sh"
 
 # Allowed-dirty paths in `git status --porcelain` output. The build steps below
 # regenerate assets/dist/, and vendor/ is untracked, so those are
@@ -207,7 +203,7 @@ cat > "$TMP_DIR/composer.json" <<EOF
     "license": "GPL-2.0-or-later",
     "require": {
         "php": ">=8.1",
-        "woocommerce/action-scheduler": "^3.8"
+        "woocommerce/action-scheduler": "^4.2"
     },
     "autoload": {
         "psr-4": {
@@ -261,13 +257,13 @@ svn cp "$SVN_DIR/trunk" "$SVN_DIR/tags/$VERSION"
 # is to delete these build-time-only files from the tag, --force is correct.
 echo "==> Slimming tags/$VERSION/ (removing build configs + sourcemaps)..."
 TAG_DIR="$SVN_DIR/tags/$VERSION"
-for p in "${TAG_STRIP_PATHS[@]}"; do
+for p in "${RELEASE_STRIP_PATHS[@]}"; do
     if [[ -e "$TAG_DIR/$p" ]]; then
         svn rm --force "$TAG_DIR/$p" > /dev/null
     fi
 done
 if [[ -d "$TAG_DIR/assets/dist" ]]; then
-    for pattern in "${TAG_STRIP_SOURCEMAP_PATTERNS[@]}"; do
+    for pattern in "${RELEASE_STRIP_SOURCEMAP_PATTERNS[@]}"; do
         while IFS= read -r mp; do
             [[ -n "$mp" ]] && svn rm --force "$mp" > /dev/null
         done < <( find "$TAG_DIR/assets/dist" -name "$pattern" )
